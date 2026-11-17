@@ -772,7 +772,7 @@ const CHANGELOG = [
       {
         emoji: '🖨️',
         what: 'Print / Save PDF works in the iPhone home-screen app',
-        eli5: 'Newer iPhones quietly ignore the app\'s print command when the app was added to the home screen, so the button looked dead for some staff and worked for others. The button now prepares the very same bill as a PDF and opens the iPhone share sheet, where Print and Save to Files both live. Desktop and Safari keep the normal print window.',
+        eli5: 'Newer iPhones quietly ignore the app\'s print command when the app was added to the home screen, so the button looked dead for some staff and worked for others. The button now prepares the very same bill as a PDF and opens the iPhone share sheet, where Print and Save to Files both live. Desktop keeps the normal print window.',
       },
       {
         emoji: '📤',
@@ -782,7 +782,7 @@ const CHANGELOG = [
       {
         emoji: '🌗',
         what: 'A bill prints on white paper, never black',
-        eli5: 'If the phone was in night mode, some iPhones printed the dark screen instead of the invoice. Every invoice page is now pinned to paper colours, so night mode cannot reach the printer.',
+        eli5: 'If the phone was in night mode, printing the page could hand the printer a dark screen. Every iPhone print now uses the pre-rendered PDF, which is always paper-white, from both Safari and the home-screen app; desktop keeps the normal print window.',
       },
       {
         emoji: '📱',

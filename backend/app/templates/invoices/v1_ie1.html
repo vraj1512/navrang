@@ -470,10 +470,6 @@
       return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     }
-    function isStandalone() {
-      return window.navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches === true);
-    }
     function button() { return document.getElementById('print-btn'); }
     function status(text) {
       var el = document.getElementById('print-status');
@@ -486,8 +482,11 @@
       if (el) { el.textContent = text; el.disabled = false; }
     }
 
-    var IOS_PWA = PDF_URL && isIOS() && isStandalone();
-    var DEFAULT_LABEL = IOS_PWA ? 'Print / Share PDF' : 'Print / Save PDF';
+    /* iOS prints the page through the WebView, which picks up dark mode in
+       Safari just as it does in a home-screen app. Share the pre-rendered PDF
+       (always paper-white) on every iOS device; desktop keeps window.print(). */
+    var IOS_PRINT = PDF_URL && isIOS();
+    var DEFAULT_LABEL = IOS_PRINT ? 'Print / Share PDF' : 'Print / Save PDF';
     var readyFile = null;
     var pdfFilePromise = null;
 
@@ -560,7 +559,7 @@
     var preparingPdf = false;
 
     window.printInvoice = function () {
-      if (!IOS_PWA) { window.print(); return; }
+      if (!IOS_PRINT) { window.print(); return; }
       if (readyFile) { shareOrSave(readyFile); return; }
       if (preparingPdf) return;
       preparingPdf = true;
@@ -581,7 +580,7 @@
     };
 
     setLabel(DEFAULT_LABEL);
-    if (IOS_PWA) {
+    if (IOS_PRINT) {
       setTimeout(function () {
         getPdfFile().then(function (file) {
           if (!file) return;
