@@ -29,10 +29,10 @@ const BalanceBridge = ({
 
   const fineEquation = `${grams(totals.entriesFine)} − ${grams(totals.settledFine)} − ${grams(
     totals.returnedFine
-  )}`;
+  )}${totals.fineFromMoney ? ` + ${grams(totals.fineFromMoney)}` : ''}`;
 
   const cashEquation = `${rupees(totals.entriesCash)} + ${rupees(totals.rateCutCash)} − ${rupees(
-    totals.cashPaid + totals.rateCutPaid
+    totals.cashPaid + totals.rateCutPaid + (totals.cashToFinePaid || 0)
   )}`;
 
   return (
@@ -42,7 +42,10 @@ const BalanceBridge = ({
           <h2>
             {supplier?.name || 'Supplier'}
             {!loading && (
-              <span className={`led-bpill ${overall}`}>{STATUS_WORD[overall]}</span>
+              <span className={`led-bstatus ${overall}`}>
+                <span className={`led-dot ${overall}`} />
+                {STATUS_WORD[overall]}
+              </span>
             )}
           </h2>
           <div className="led-bsub">

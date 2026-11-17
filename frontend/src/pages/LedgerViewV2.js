@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
+  ChevronDown,
   ChevronLeft,
   Download,
   FileSpreadsheet,
@@ -570,20 +571,29 @@ const LedgerViewV2 = () => {
           <div className="led-titleblock">
             <div className="led-kicker">Navrang Jewellers · Ledger</div>
             <h1>Supplier Ledger</h1>
-            <select
-              className="led-switcher"
-              aria-label="Choose supplier"
-              value={selectedSupplierId}
-              onChange={(event) => selectSupplier(event.target.value)}
-              style={{ border: 0, background: 'transparent', maxWidth: '100%' }}
-            >
-              <option value="">Choose a supplier…</option>
-              {suppliers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+            <details className="led-supdd">
+              <summary className="led-switcher" aria-label="Choose supplier">
+                {supplier?.name || 'Choose a supplier…'}
+                <ChevronDown className="led-ic led-supchev" aria-hidden="true" />
+              </summary>
+              <div className="led-dd-menu led-supmenu" role="listbox" aria-label="Suppliers">
+                {suppliers.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="led-dd-item"
+                    role="option"
+                    aria-selected={item.id === selectedSupplierId}
+                    onClick={(event) => {
+                      selectSupplier(item.id);
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                    }}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            </details>
           </div>
 
           <div className="led-topclub">
