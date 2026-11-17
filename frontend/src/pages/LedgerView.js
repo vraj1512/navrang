@@ -231,7 +231,7 @@ const LedgerView = () => {
     setConfirmDialog({
       open: true,
       title: 'Delete Entry',
-      description: `Are you sure you want to delete the jewellery entry from ${formattedDate}?\n\nThis action cannot be undone.`,
+      description: `Are you sure you want to delete the jewellery entry from ${formattedDate}?\n\nVoucher images are deleted; jewellery photos are kept in the supplier gallery. This action cannot be undone.`,
       confirmText: 'Delete',
       confirmVariant: 'destructive',
       onConfirm: async () => {
