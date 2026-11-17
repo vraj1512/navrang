@@ -26,6 +26,7 @@ _entry_guard = firm_document_guard(
 )
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
+from app.routers.supplier_purge import _copy_to_gallery, _safe_r2_key, _to_r2_key
 from app.utils.audit import create_audit_log
 import os
 
@@ -498,6 +499,22 @@ async def attach_jewellery_entry_images(
     return {"message": f"Attached {len(cleaned)} {target}", "entry_id": entry_id}
 
 
+def _entry_jewellery_images(entry: dict) -> list:
+    """(supplier_id, image_url) for every item photo, deduped."""
+    pairs = []
+    for item in entry.get("items") or []:
+        supplier_id = str(item.get("supplier_id") or "")
+        if not supplier_id:
+            continue
+        urls = list(item.get("jewellery_images") or [])
+        if item.get("jewellery_image"):
+            urls.append(item["jewellery_image"])
+        for url in urls:
+            if url and (supplier_id, url) not in pairs:
+                pairs.append((supplier_id, url))
+    return pairs
+
+
 @router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(
     entry_id: str,
@@ -514,6 +531,36 @@ async def delete_jewellery_entry(
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
 
+    # Keep the item photos: copy them into the supplier gallery before the
+    # entry leaves the ledger. Voucher images are still deleted below.
+    jewellery_pairs = _entry_jewellery_images(entry)
+    jewellery_images_saved = 0
+    client = None
+    if jewellery_pairs or entry.get('voucher_images') or entry.get('voucher_image'):
+        try:
+            client = get_r2_client()
+        except Exception as exc:
+            if jewellery_pairs:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not reach image storage to save the jewellery photos. Nothing was deleted; try again.",
+                )
+            logging.warning("Could not reach image storage for entry %s: %s", entry_id, exc)
+
+    if jewellery_pairs and client is not None:
+        for supplier_id, url in jewellery_pairs:
+            result = await _copy_to_gallery(client, supplier_id, url)
+            if result.get("ok"):
+                jewellery_images_saved += 1
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        f"Could not save a jewellery photo to the supplier gallery: {result.get('reason')}. "
+                        "Nothing was deleted; try again."
+                    ),
+                )
+
     # Soft-delete: mark as deleted instead of removing the record (financial records must never be hard-deleted)
     soft_delete_result = await database.db.jewellery_entries.update_one(
         {"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id}]},
@@ -526,51 +573,32 @@ async def delete_jewellery_entry(
     if soft_delete_result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
 
-    # Delete images from R2 storage (best effort - don't fail if image deletion fails)
+    # Delete voucher images from R2 (best effort - don't fail if image deletion fails)
     images_deleted = 0
-    try:
-        client = get_r2_client()
+    if client is not None:
+        try:
+            # Support both single and multi-voucher formats.
+            voucher_images = list(entry.get('voucher_images') or [])
+            if entry.get('voucher_image'):
+                voucher_images.append(entry['voucher_image'])
 
-        # Delete voucher images if exists (support both single and multi-voucher formats)
-        voucher_images = entry.get('voucher_images', [])
-        if entry.get('voucher_image'):
-            voucher_images.append(entry['voucher_image'])
-        
-        for url in voucher_images:
-            try:
-                key = extract_r2_key_from_url(url)
-                if key and '/' not in key and '..' not in key:
-                    client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
-                    images_deleted += 1
-                    logging.info(f"Deleted voucher image: {key}")
-                else:
-                    logging.warning(f"Invalid or suspicious file key in URL: {url}")
-            except Exception as img_error:
-                logging.warning(f"Failed to delete voucher image from R2: {img_error}")
+            for url in dict.fromkeys(voucher_images):
+                try:
+                    key = _to_r2_key(url)
+                    if _safe_r2_key(key):
+                        client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
+                        images_deleted += 1
+                        logging.info(f"Deleted voucher image: {key}")
+                    else:
+                        logging.warning(f"Invalid or suspicious file key in URL: {url}")
+                except Exception as img_error:
+                    logging.warning(f"Failed to delete voucher image from R2: {img_error}")
 
-        # Delete jewellery images from items
-        if entry.get('items'):
-            for item in entry['items']:
-                if item.get('jewellery_image'):
-                    try:
-                        url = item['jewellery_image']
-                        # 🚨 P0 FIX: Extract R2 key from any URL format (handles /api/images/, old R2 URLs, etc.)
-                        key = extract_r2_key_from_url(url)
-                        # Validate: key must not be empty and must not contain path separators
-                        if key and '/' not in key and '..' not in key:
-                            client.delete_object(Bucket=R2_BUCKET_NAME, Key=key)
-                            images_deleted += 1
-                            logging.info(f"Deleted jewellery image: {key}")
-                        else:
-                            logging.warning(f"Invalid or suspicious file key in URL: {url}")
-                    except Exception as img_error:
-                        logging.warning(f"Failed to delete jewellery image from R2: {img_error}")
+            logging.info(f"Deleted entry {entry_id} and {images_deleted} voucher images from R2")
 
-        logging.info(f"Deleted entry {entry_id} and {images_deleted} images from R2")
-
-    except Exception as e:
-        logging.error(f"Error deleting images for entry {entry_id}: {e}")
-        # Continue - entry is already deleted from DB
+        except Exception as e:
+            logging.error(f"Error deleting voucher images for entry {entry_id}: {e}")
+            # Continue - entry is already deleted from DB
 
     # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
     supplier_ids = set(item.get("supplier_id") for item in entry.get("items", []) if item.get("supplier_id"))
@@ -588,11 +616,16 @@ async def delete_jewellery_entry(
             "entry_date": entry.get("entry_date"),
             "supplier_id": entry.get("items", [{}])[0].get("supplier_id") if entry.get("items") else None,
             "images_deleted": images_deleted,
+            "jewellery_images_saved": jewellery_images_saved,
             **cross_firm_write_note(request),
         }
     )
 
-    return {"message": "Entry deleted successfully", "images_deleted": images_deleted}
+    return {
+        "message": "Entry deleted successfully",
+        "images_deleted": images_deleted,
+        "jewellery_images_saved": jewellery_images_saved,
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────

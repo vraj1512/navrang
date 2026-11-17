@@ -258,7 +258,7 @@ const LedgerViewV2 = () => {
       }
       askDelete(
         'Delete entry',
-        `${crossFirmWarning(row)}Delete entry ${row.shortId}? This removes ${grams(row.fine)} g of fine metal from the ledger. It cannot be undone.`,
+        `${crossFirmWarning(row)}Delete entry ${row.shortId}? This removes ${grams(row.fine)} g of fine metal from the ledger. Voucher images are deleted; jewellery photos are kept in the supplier gallery. It cannot be undone.`,
         () => apiClient.delete(`/jewellery-entries/${row.id}`)
       );
     },

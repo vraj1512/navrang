@@ -85,6 +85,8 @@ async def _copy_to_gallery(r2_client, supplier_id: str, url: str) -> dict:
     if not _safe_r2_key(source_key):
         return {"url": url, "ok": False, "reason": "invalid key"}
     target_key = _gallery_key_for(supplier_id, source_key)
+    if source_key == target_key:
+        return {"url": url, "ok": True, "key": target_key}
     try:
         await asyncio.to_thread(
             r2_client.copy_object,
