@@ -251,6 +251,225 @@ async def _materialize_supplier_return_approval(approval: dict, session=None) ->
     return return_data, False
 
 
+_WEIGHT_CHANGE_APPROVAL_TYPE = "stock_weight_change"
+
+
+async def _validate_weight_change_approval(approval: dict) -> None:
+    """Ensure the admin reviews the same bill weights the staff requested.
+
+    The request is bound to a fingerprint of the bill (items, totals, payments).
+    If the bill or the stock record moved after the request, the approval is
+    stale and must be raised again — otherwise an admin could approve weights
+    nobody is actually billing.
+    """
+    from app.routers import billing
+
+    data = approval.get("data") or {}
+    invoice_id = str(data.get("invoice_id") or "").strip()
+    if not invoice_id:
+        raise HTTPException(status_code=400, detail="Invalid weight change approval: missing invoice")
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice:
+        raise HTTPException(status_code=409, detail="This bill is no longer available for weight approval")
+    if invoice.get("status") not in {"Draft", "Estimate"}:
+        raise HTTPException(status_code=409, detail="Only an unfinalized bill can be approved for a weight change")
+    if data.get("invoice_fingerprint") != billing._weight_change_fingerprint(invoice):
+        raise HTTPException(
+            status_code=409,
+            detail="The bill changed after this request. Review the current bill and request approval again.",
+        )
+    requested = {
+        (str(change.get("barcode") or ""), round(float(change.get("billed_net_weight") or 0), 3))
+        for change in (data.get("weight_changes") or [])
+    }
+    current = {
+        (str(change.get("barcode") or ""), round(float(change.get("billed_net_weight") or 0), 3))
+        for change in await billing._invoice_weight_change_lines(invoice.get("items") or [])
+    }
+    if not requested or requested != current:
+        raise HTTPException(
+            status_code=409,
+            detail="The billed weights changed after this request. Request approval again.",
+        )
+
+
+async def _apply_weight_change_approval(approval: dict, session, reviewer: dict | None = None) -> dict:
+    """Move each approved tag to the billed weight, keeping the original one.
+
+    The stock item ends up with:
+      * gross/net weights = the approved (physically true) weights
+      * original_* = the scale weights from before the change, once
+      * billed_* = the weights on the bill, plus who approved and why
+      * weight_change_history = one auditable entry per change
+    """
+    from app.routers import billing
+
+    data = approval.get("data") or {}
+    changes = data.get("weight_changes") or []
+    if not changes:
+        raise HTTPException(status_code=409, detail="This weight change request has no changed weights")
+    approver = (reviewer or {}).get("username") or approval.get("reviewed_by") or "admin"
+    reason_label = data.get("reason_label") or billing._weight_change_reason_label(data.get("reason"))
+    note = str(data.get("note") or "").strip()
+    now = get_ist_now_isoformat()
+    applied = []
+    for change in changes:
+        barcode = str(change.get("barcode") or "").strip()
+        if not barcode:
+            raise HTTPException(status_code=409, detail="A weight change line is missing its stock tag")
+        stock = await database.db.stock_items.find_one(
+            {"id": barcode, "deleted_at": None},
+            session=session,
+        )
+        if not stock:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} was not found")
+        if stock.get("status") != "in_stock" or stock.get("invoice_id"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {change.get('tag_number') or barcode} is no longer available to sell",
+            )
+        try:
+            stock_net = float(stock.get("net_weight_grams") or 0)
+            approved_net = float(change.get("billed_net_weight") or 0)
+            approved_gross = float(change.get("billed_gross_weight") or 0)
+            approved_less = float(change.get("billed_less_weight") or 0)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} has invalid weight data") from exc
+        if abs(approved_net - float(change.get("stock_net_weight") or 0)) <= 0.005:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {barcode} already matches the billed weight; request again from the current bill",
+            )
+        if abs(stock_net - float(change.get("stock_net_weight") or 0)) > 0.005:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {barcode} weight changed after this request. Request approval again.",
+            )
+        update_fields = {
+            "gross_weight_grams": round(approved_gross, 3),
+            "less_weight_grams": round(approved_less, 3),
+            "net_weight_grams": round(approved_net, 3),
+            "billed_gross_weight_grams": round(approved_gross, 3),
+            "billed_net_weight_grams": round(approved_net, 3),
+            "weight_link_reason": f"{reason_label}{f' — {note}' if note else ''} (approved by {approver})",
+            "weight_linked_by": approver,
+            "weight_linked_at": now,
+            "last_modified": now,
+            "modified_by": approver,
+        }
+        update_ops = {"$set": update_fields}
+        if stock.get("original_gross_weight_grams") is None and stock.get("original_net_weight_grams") is None:
+            update_fields["original_gross_weight_grams"] = round(float(stock.get("gross_weight_grams") or 0), 3)
+            update_fields["original_net_weight_grams"] = round(stock_net, 3)
+        update_ops["$push"] = {
+            "weight_change_history": {
+                "at": now,
+                "by": approver,
+                "approval_id": approval.get("id"),
+                "reason": data.get("reason"),
+                "reason_label": reason_label,
+                "note": note,
+                "from_gross_weight": round(float(stock.get("gross_weight_grams") or 0), 3),
+                "from_net_weight": round(stock_net, 3),
+                "to_gross_weight": round(approved_gross, 3),
+                "to_net_weight": round(approved_net, 3),
+            }
+        }
+        result = await database.db.stock_items.update_one(
+            {
+                "id": barcode,
+                "deleted_at": None,
+                "status": "in_stock",
+                "invoice_id": None,
+            },
+            update_ops,
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {change.get('tag_number') or barcode} changed while approving — refresh and retry",
+            )
+        applied.append({
+            "barcode": barcode,
+            "tag_number": change.get("tag_number"),
+            "from_net_weight": round(stock_net, 3),
+            "to_net_weight": round(approved_net, 3),
+        })
+    return {
+        "invoice_id": str(data.get("invoice_id") or ""),
+        "firm_id": approval.get("firm_id") or "NJ",
+        "applied": applied,
+    }
+
+
+async def _finalize_weight_change_bill(invoice_id: str, firm_id: str, current_user: dict) -> dict:
+    """Finalize the approved bill; a failure here never undoes the approval.
+
+    The weights are physically true once the piece is altered, so they stay
+    applied even if the bill cannot be finalized yet (for example a payment
+    figure an admin still has to correct). The staff member is told exactly
+    what is left to do.
+    """
+    from app.routers import billing
+
+    client = database.get_mongo_client()
+    if client is None:
+        return {
+            "finalized": False,
+            "warning": "Weight approved, but the bill could not be finalized automatically. Open the bill and finalize it.",
+        }
+    try:
+        async with await client.start_session() as session:
+            updated, replayed = await session.with_transaction(
+                lambda active_session: billing._finalize_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    None,
+                    current_user,
+                    session=active_session,
+                )
+            )
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        logging.warning("Weight change approved but bill %s not finalized: %s", invoice_id, detail)
+        return {
+            "finalized": False,
+            "warning": f"Weight approved, but the bill still needs attention: {detail}",
+        }
+    except Exception as exc:  # pragma: no cover - defensive
+        logging.exception("Weight change approval could not finalize bill %s", invoice_id)
+        return {
+            "finalized": False,
+            "warning": f"Weight approved, but the bill could not be finalized automatically: {exc}",
+        }
+    if not replayed:
+        try:
+            await create_audit_log(
+                action="finalize",
+                resource_type="invoice",
+                resource_id=invoice_id,
+                user=current_user,
+                details={
+                    "invoice_number": updated.get("invoice_number"),
+                    "grand_total": updated.get("grand_total"),
+                    "via": "weight_change_approval",
+                },
+                firm_id=firm_id,
+            )
+        except Exception as audit_error:  # pragma: no cover - defensive
+            logging.warning("Audit failed for weight-change finalize %s: %s", invoice_id, audit_error)
+        try:
+            await billing._push_sold_huids_to_manager(updated, current_user)
+        except Exception as push_error:  # pragma: no cover - defensive
+            logging.warning("HUID push failed after weight-change finalize %s: %s", invoice_id, push_error)
+    return {
+        "finalized": True,
+        "invoice_number": updated.get("invoice_number"),
+        "grand_total": updated.get("grand_total"),
+    }
+
+
 async def _validate_ie1_huid_sale_approval(approval: dict) -> None:
     """Ensure an admin reviews the same live bill and HUID tags that were requested."""
     from app.routers import billing
@@ -391,6 +610,11 @@ async def approve_entry(
                 raise HTTPException(status_code=403, detail="Only an admin can approve a restricted HUID sale")
             await _validate_ie1_huid_sale_approval(approval)
 
+        if approval["type"] == _WEIGHT_CHANGE_APPROVAL_TYPE:
+            if current_user.get("role") != UserRole.ADMIN.value:
+                raise HTTPException(status_code=403, detail="Only an admin can approve a stock weight change")
+            await _validate_weight_change_approval(approval)
+
         # 🚨 P0 FIX: Validate data BEFORE marking as approved (prevent race condition)
         # Previous code marked as approved first, then validated, then rolled back on error
         # This created a window where invalid data was marked as approved
@@ -421,6 +645,8 @@ async def approve_entry(
                 await _materialize_supplier_return_approval(approval, session)
             elif approval["type"] == "ie1_huid_sale":
                 pass  # approval only; bill conversion happens separately
+            elif approval["type"] == _WEIGHT_CHANGE_APPROVAL_TYPE:
+                await _apply_weight_change_approval(approval, session, current_user)
             else:
                 raise HTTPException(
                     status_code=400,
@@ -453,6 +679,17 @@ async def approve_entry(
 
         await run_in_transaction(_apply_approval)
 
+        # A weight change is the one approval that also finishes the bill: the
+        # stock weights now match the bill, so finalization cannot fail on the
+        # weight gate any more. A finalize refusal never undoes the approval.
+        weight_change_result = None
+        if approval["type"] == _WEIGHT_CHANGE_APPROVAL_TYPE:
+            weight_change_result = await _finalize_weight_change_bill(
+                str((approval.get("data") or {}).get("invoice_id") or ""),
+                approval.get("firm_id") or "NJ",
+                current_user,
+            )
+
         # AUDIT LOG
         await create_audit_log(
             action="approve_entry",
@@ -472,6 +709,7 @@ async def approve_entry(
                 "settlement": "settlement",
                 "supplier_return": "supplier return",
                 "ie1_huid_sale": "restricted HUID sale",
+                "stock_weight_change": "weight change",
             }.get(approval.get("type"), "jewellery entry")
             await notify_username(
                 approval.get("submitted_by"),
@@ -482,6 +720,29 @@ async def approve_entry(
         except Exception as e:
             logging.warning(f"approve notify failed: {e}")
 
+        if weight_change_result is not None:
+            response = {
+                "message": "Weight change approved",
+                **weight_change_result,
+            }
+            if weight_change_result.get("finalized"):
+                response["message"] = (
+                    f"Weight change approved and bill {weight_change_result.get('invoice_number') or ''} finalized"
+                ).strip()
+                try:
+                    from app.utils.notify import notify_username
+                    await notify_username(
+                        approval.get("submitted_by"),
+                        title="Bill finalized",
+                        body=(
+                            f"Weight change approved. Bill {weight_change_result.get('invoice_number') or ''} "
+                            "was finalized."
+                        ),
+                        url="/invoices", ntype="approval", tag="weight-change",
+                    )
+                except Exception as notify_error:
+                    logging.warning(f"weight change finalize notify failed: {notify_error}")
+            return response
         return {"message": "Entry approved and processed"}
     except HTTPException:
         raise
@@ -552,6 +813,13 @@ async def bulk_approve_entries(
                 results["failed"].append({
                     "id": approval_id,
                     "reason": "Restricted HUID sales must be reviewed one at a time by an admin",
+                })
+                continue
+
+            if approval["type"] == _WEIGHT_CHANGE_APPROVAL_TYPE:
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Weight changes finalize a bill and must be reviewed one at a time by an admin",
                 })
                 continue
 
