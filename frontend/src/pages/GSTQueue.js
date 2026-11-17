@@ -283,6 +283,10 @@ export default function GSTQueue() {
                 const quotationUrl = `${process.env.REACT_APP_BACKEND_URL}/api/invoices/${item.id}/html${firmQ}&format=quotation`;
                 const printQ = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
                 const invoiceUrl = `${process.env.REACT_APP_BACKEND_URL}/api/invoices/${item.id}/html${printQ}`;
+                const pdfBase = `${process.env.REACT_APP_BACKEND_URL}/api/invoices/${item.id}/print.pdf`;
+                const quotationPdfUrl = `${pdfBase}${printQ}${printQ ? '&' : '?'}format=quotation`;
+                const invoicePdfUrl = `${pdfBase}${printQ}`;
+                const fileName = (item.invoice_number || item.quotation_number || 'quotation').replace(/\//g, '-');
 
                 const shareQuotation = () => {
                   const phone = item.customer_whatsapp || item.customer_phone || '';
@@ -388,7 +392,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); window.open(quotationUrl, '_blank'); }}
+                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(quotationUrl, { pdfUrl: quotationPdfUrl, filename: `${fileName}.pdf`, title: 'GST Quotation' }); }}
                         className="flex items-center gap-1.5 bg-stone-800 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Quotation
                       </button>
@@ -396,7 +400,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Share2 size={11} /> Share
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(invoiceUrl); }}
+                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(invoiceUrl, { pdfUrl: invoicePdfUrl, filename: `${fileName}.pdf`, title: `Invoice ${item.invoice_number || ''}` }); }}
                         className="flex items-center gap-1.5 bg-stone-100 text-stone-600 dark:text-stone-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Invoice
                       </button>

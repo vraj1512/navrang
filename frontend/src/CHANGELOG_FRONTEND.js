@@ -764,6 +764,43 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.6.3',
+    date: '2026-11-17',
+    title: 'Print Works on the iPhone — and the Invoice Fits the Phone',
+    changes: [
+      {
+        emoji: '🖨️',
+        what: 'Print / Save PDF works in the iPhone home-screen app',
+        eli5: 'Newer iPhones quietly ignore the app\'s print command when the app was added to the home screen, so the button looked dead for some staff and worked for others. The button now prepares the very same bill as a PDF and opens the iPhone share sheet, where Print and Save to Files both live. Desktop and Safari keep the normal print window.',
+      },
+      {
+        emoji: '🌗',
+        what: 'A bill prints on white paper, never black',
+        eli5: 'If the phone was in night mode, some iPhones printed the dark screen instead of the invoice. Every invoice page is now pinned to paper colours, so night mode cannot reach the printer.',
+      },
+      {
+        emoji: '📱',
+        what: 'The bill fits the phone screen',
+        eli5: 'An A4 bill is three times wider than a phone, so staff had to drag sideways to read it. The page now shrinks to the phone width on screen, and still prints at full A4 size.',
+      },
+      {
+        emoji: '🧭',
+        what: 'The Dashboard button goes where it says',
+        eli5: 'For staff, the Dashboard tab only bounced back to the same staff screen, so tapping it looked like nothing happened. The phone menu for staff now reads Home, Invoices, POS, Customers and Menu — every tab opens a real screen. The old Main Dashboard link is gone from the side menu too.',
+      },
+      {
+        emoji: '🪟',
+        what: 'A calmer staff home',
+        eli5: 'The four loud coloured boxes at the top are now quiet cards with one wine-coloured New Invoice button, so the screen reads like a ledger instead of a traffic light. Counts stay big and easy to tap.',
+      },
+      {
+        emoji: '🧾',
+        what: 'Ghat and Less columns line up with their headings',
+        eli5: 'On bills with ghat or less-weight, the printed PDF could shift every number one column to the left, so rate sat under labour. The columns now land under their own headings, and the subtotal includes ghat like the screen does.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

@@ -3,16 +3,18 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import {
-  Home, Users, IndianRupee, BarChart3, Menu, LayoutDashboard,
+  Home, Users, IndianRupee, BarChart3, Menu, LayoutDashboard, FileText,
 } from 'lucide-react';
 import { hapticFeedback } from '../utils/mobileUtils';
 
 /**
  * BottomNavigation – Navrang ERP mobile bottom tab bar.
  *
- * 6 tabs: Home | Dashboard | POS | Customers | Reports | Menu
- * Home = role landing (admin → Command Center). Dashboard = the main
- * business dashboard (/dashboard) for every role.
+ * 6 tabs: Home | Dashboard/Invoices | POS | Customers | Reports | Menu
+ * Home = role landing (admin → Command Center, staff → Staff Dashboard).
+ * Second tab: the owner's business dashboard (/dashboard) for admins, and
+ * Invoices for staff. Staff tapping a "/dashboard" tab only ever bounced
+ * through a redirect back to their own dashboard, so the tab looked dead.
  * The Menu tab opens the full sidebar drawer (via 'navrang:open-sidebar' event),
  * which contains all navigation + the IE1 firm switcher.
  * Active: gold icon + label. Inactive: muted. POS = raised wine/gold FAB.
@@ -62,9 +64,12 @@ const BottomNavigation = () => {
   if (!user) return null;
   if (!hasSlot) return null;
 
+  const adminView = Boolean(isAdmin?.());
   const allItems = [
     { id: 'home',      label: 'Home',      Icon: Home,            path: '/',          module: null },
-    { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard, path: '/dashboard', module: null },
+    adminView
+      ? { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard, path: '/dashboard', module: null }
+      : { id: 'dashboard', label: 'Invoices',  Icon: FileText,        path: '/invoices',  module: 'billing.view' },
     { id: 'pos',       label: 'POS',       Icon: IndianRupee,     path: '/pos',       module: 'billing.create' },
     { id: 'customers', label: 'Customers', Icon: Users,           path: '/customers', module: 'customers' },
     { id: 'reports',   label: 'Reports',   Icon: BarChart3,       path: '/reports',   module: 'reports' },

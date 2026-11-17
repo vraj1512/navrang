@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { get } from '../utils/api';
+import { roleHomePath } from '../utils/roleHome';
 import NotificationSystem from './NotificationSystem';
 import { ArrowLeft, Sun, Moon } from 'lucide-react';
 
@@ -64,7 +65,7 @@ const Header = ({ title, subtitle }) => {
           {/* Back Button & Title */}
           <div className="flex items-center space-x-1.5 sm:space-x-4 flex-1 min-w-0 overflow-hidden">
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(roleHomePath(user))}
               className="flex items-center space-x-1 text-primary hover:text-primary/80 transition-colors flex-shrink-0 font-medium"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />

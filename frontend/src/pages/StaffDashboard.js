@@ -12,7 +12,7 @@ import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut, IndianRupee,
   PlusCircle, Sparkles, Moon, Sun, Camera,
   LayoutGrid, Activity, ShoppingCart, Truck, FileText,
-  Clock, CheckCircle, AlertCircle, ArrowLeft, CreditCard, Coins, Wallet
+  Clock, CheckCircle, AlertCircle, ArrowLeft, ArrowRight, CreditCard, Coins, Wallet
 } from 'lucide-react';
 
 /**
@@ -229,10 +229,10 @@ const StaffDashboard = () => {
   // Format activity item for display
   const formatActivity = (item) => {
     const typeConfig = {
-      entry: { icon: Sparkles, color: 'text-[#5C4A3F] dark:text-[#CBBBA9]', bg: 'bg-[#F1ECE3] dark:bg-muted' },
-      settlement: { icon: HandCoins, color: 'text-[hsl(var(--success))]', bg: 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]' },
-      order: { icon: ShoppingCart, color: 'text-[#5C4A3F] dark:text-[#CBBBA9]', bg: 'bg-[#F1ECE3] dark:bg-muted' },
-      approval: { icon: CheckCircle, color: 'text-[hsl(var(--success))]', bg: 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]' }
+      entry: { icon: Sparkles, color: 'text-muted-foreground' },
+      settlement: { icon: HandCoins, color: 'text-[var(--nj-paid)]' },
+      order: { icon: ShoppingCart, color: 'text-muted-foreground' },
+      approval: { icon: CheckCircle, color: 'text-[var(--nj-paid)]' }
     };
 
     const config = typeConfig[item.type] || typeConfig.entry;
@@ -241,8 +241,7 @@ const StaffDashboard = () => {
     return {
       ...item,
       Icon,
-      color: config.color,
-      bg: config.bg
+      color: config.color
     };
   };
 
@@ -252,25 +251,40 @@ const StaffDashboard = () => {
     navigate(path);
   };
 
+  // A monogram is quieter than a generic grid glyph and tells staff whose
+  // screen this is at a glance.
+  const initials = String(user?.full_name || 'Staff')
+    .trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((word) => word[0]).join('').toUpperCase();
+
   return (
     <AppLayout>
-    <div className="min-h-screen bg-muted">
-      {/* Header — with GlobalSearch + Notifications */}
-      <div className="bg-card border-b border-stone-200 dark:border-stone-700 sticky top-0 z-50">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
-                <LayoutGrid className="w-5 h-5 text-white" />
+    <div className="min-h-screen bg-background">
+      {/* Header — name, search, notifications, theme, logout */}
+      <div
+        className="sticky top-0 z-50 border-b border-border bg-card"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
+        <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 flex-none items-center justify-center rounded-card bg-primary text-sm font-semibold tracking-wide text-primary-foreground">
+                {initials || 'S'}
               </div>
-              <div>
-                <h1 className="font-display text-base sm:text-lg font-bold text-stone-900 dark:text-white">{user?.full_name || 'Staff'}</h1>
-                <p className="text-[10px] sm:text-xs text-stone-500 dark:text-stone-400">
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-base font-semibold text-foreground sm:text-lg">
+                  {user?.full_name || 'Staff'}
+                </h1>
+                <p className="truncate text-xs text-muted-foreground">
                   {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                 </p>
               </div>
             </div>
-            <div className="flex-1 mx-3 hidden sm:block max-w-md">
+            <div className="hidden max-w-md flex-1 sm:block">
               <GlobalSearch modules={searchModules} />
             </div>
             <div className="flex items-center gap-1">
@@ -278,11 +292,19 @@ const StaffDashboard = () => {
                 <GlobalSearch modules={searchModules} />
               </div>
               <NotificationSystem />
-              <button onClick={toggleDarkMode} className="p-1.5 sm:p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors" title="Toggle theme">
-                {darkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
+              <button
+                onClick={toggleDarkMode}
+                className="rounded-card p-2.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Toggle theme"
+              >
+                {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
               </button>
-              <button onClick={handleLogout} className="p-1.5 sm:p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors" title="Logout">
-                <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
+              <button
+                onClick={handleLogout}
+                className="rounded-card p-2.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Log out"
+              >
+                <LogOut className="h-5 w-5" />
               </button>
             </div>
           </div>
@@ -290,143 +312,165 @@ const StaffDashboard = () => {
       </div>
 
       {/* Main Content */}
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
+      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
 
         {/* 1. PRIMARY CTA — New Invoice (POS) */}
-        {canAccess('billing.create') && <button
-          onClick={() => handleNavigate('/pos')}
-          className="w-full mb-4 py-4 bg-[hsl(var(--success))] rounded-card flex items-center justify-center gap-3 active:scale-[0.98] transition-transform shadow-lg shadow-card"
-        >
-          <IndianRupee className="w-6 h-6 text-white" />
-          <span className="text-white text-lg font-bold">New Invoice / POS</span>
-        </button>}
+        {canAccess('billing.create') && (
+          <button
+            onClick={() => handleNavigate('/pos')}
+            className="mb-4 flex w-full items-center justify-between gap-3 rounded-card bg-primary px-5 py-4 text-left text-primary-foreground shadow-card transition-transform active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-card bg-white/10">
+                <IndianRupee className="h-5 w-5" />
+              </span>
+              <span>
+                <span className="block text-base font-semibold">New invoice</span>
+                <span className="block text-xs text-primary-foreground/70">Create a bill or POS sale</span>
+              </span>
+            </span>
+            <ArrowRight className="h-5 w-5 opacity-60" />
+          </button>
+        )}
 
-        {/* 2. QUICK ACTIONS — Most-used buttons */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5">
+        {/* 2. QUICK ACTIONS — most-used destinations */}
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {quickActions.filter(a => a.path !== '/pos').map((action) => (
             <button
               key={action.path}
               onClick={() => handleNavigate(action.path)}
-              className="group flex flex-col items-center justify-center p-3 bg-white dark:bg-stone-800 rounded-xl shadow-sm border border-stone-200 dark:border-stone-700 hover:shadow-md active:scale-[0.97] transition-colors"
+              className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card border border-border bg-card p-3 transition-colors hover:border-[var(--nj-gold)] active:scale-[0.98]"
             >
-              <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center mb-1.5">
-                <action.icon className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
-              </div>
-              <span className="text-xs font-medium text-stone-900 dark:text-white text-center leading-tight">{action.title}</span>
+              <action.icon className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-[var(--nj-gold-ink)]" />
+              <span className="text-center text-xs font-medium leading-tight text-foreground">{action.title}</span>
             </button>
           ))}
         </div>
 
         {/* 3. TODAY'S KPI — If permitted */}
         {showKPI && todaySummary && (
-          <div className="flex gap-2 mb-5 overflow-x-auto no-scrollbar">
-            <div className="flex-1 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-xl px-3 py-2.5 text-center min-w-0">
-              <div className="text-[9px] font-bold tracking-wider text-[hsl(var(--success))] uppercase">Bills</div>
-              <div className="text-lg font-bold text-[hsl(var(--success))]">{todaySummary.todayCount}</div>
+          <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="min-w-0 rounded-card border border-border bg-card px-3 py-2.5">
+              <div className="text-[11px] font-medium text-muted-foreground">Bills</div>
+              <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">{todaySummary.todayCount}</div>
             </div>
-            {isOwner && <div className="flex-1 bg-[#F1ECE3] dark:bg-muted rounded-xl px-3 py-2.5 text-center min-w-0">
-              <div className="text-[9px] font-bold tracking-wider text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Amount</div>
-              <div className="text-lg font-bold text-[#5C4A3F] dark:text-[#A08D7B]">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            {isOwner && <div className="min-w-0 rounded-card border border-border bg-card px-3 py-2.5">
+              <div className="text-[11px] font-medium text-muted-foreground">Amount</div>
+              <div className="mt-0.5 truncate font-mono text-lg font-semibold tabular-nums text-foreground">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
-            {isOwner && <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl px-3 py-2.5 text-center min-w-0">
-              <div className="text-[9px] font-bold tracking-wider text-[#7A591D] dark:text-[#C89B4B] uppercase">Cash Due</div>
-              <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+            {isOwner && <div className="min-w-0 rounded-card border border-border bg-card px-3 py-2.5">
+              <div className="text-[11px] font-medium text-muted-foreground">Cash due</div>
+              <div className="mt-0.5 truncate font-mono text-lg font-semibold tabular-nums text-[var(--nj-owed)]">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
-            {isOwner && <div className="flex-1 bg-[#F1ECE3] dark:bg-muted rounded-xl px-3 py-2.5 text-center min-w-0">
-              <div className="text-[9px] font-bold tracking-wider text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Fine Due</div>
-              <div className="text-lg font-bold text-[#5C4A3F] dark:text-[#A08D7B]">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
+            {isOwner && <div className="min-w-0 rounded-card border border-border bg-card px-3 py-2.5">
+              <div className="text-[11px] font-medium text-muted-foreground">Fine due</div>
+              <div className="mt-0.5 truncate font-mono text-lg font-semibold tabular-nums text-foreground">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
             </div>}
           </div>
         )}
 
         {/* Load failures must be visible: a broken request is not "nothing pending". */}
         {Object.values(errors).some(Boolean) && (
-          <div role="alert" className="mb-4 flex items-center gap-3 rounded-xl border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-3 text-sm text-destructive dark:border-[hsl(var(--destructive)/0.3)] dark:bg-[hsl(var(--destructive)/0.1)]">
+          <div role="alert" className="mb-4 flex items-center gap-3 rounded-card border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-3 text-sm text-destructive">
             <AlertCircle className="h-5 w-5 flex-shrink-0" />
             <span className="flex-1">Some numbers could not be loaded, so they show as — instead of 0.</span>
             <button
               type="button"
               onClick={() => setRetryToken(t => t + 1)}
-              className="rounded-lg bg-destructive px-3 py-1.5 font-medium text-white"
+              className="rounded-card bg-destructive px-3 py-1.5 font-medium text-white"
             >
               Retry
             </button>
           </div>
         )}
 
-        {/* 4. STATS CARDS — each count opens the queue it counts */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5">
+        {/* 4. QUEUE COUNTS — each card opens the queue it counts */}
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {canManageApprovals && (
-            <button type="button" onClick={() => handleNavigate('/notifications')} className="w-full text-left active:scale-[0.98] transition-transform">
-              <Card className="bg-[#B58A3A] p-3 sm:p-4 text-white">
-                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Approvals</p>
-                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.approvals ? '—' : stats.pendingApprovals)}</p>
-              </Card>
+            <button
+              type="button"
+              onClick={() => handleNavigate('/notifications')}
+              className="w-full rounded-card border border-border bg-card p-4 text-left transition-colors hover:border-[var(--nj-gold)] active:scale-[0.99]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Approvals</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">{loading ? '…' : (errors.approvals ? '—' : stats.pendingApprovals)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Waiting for review</p>
             </button>
           )}
           {canAccess('jewellery') && (
-            <button type="button" onClick={() => handleNavigate('/jewellery-entry')} className="w-full text-left active:scale-[0.98] transition-transform">
-              <Card className="bg-primary p-3 sm:p-4 text-white">
-                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Entries</p>
-                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.entries ? '—' : stats.todayEntries)}</p>
-              </Card>
+            <button
+              type="button"
+              onClick={() => handleNavigate('/jewellery-entry')}
+              className="w-full rounded-card border border-border bg-card p-4 text-left transition-colors hover:border-[var(--nj-gold)] active:scale-[0.99]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Entries today</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">{loading ? '…' : (errors.entries ? '—' : stats.todayEntries)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Jewellery entered</p>
             </button>
           )}
           {canAccess('orders') && (
-            <button type="button" onClick={() => handleNavigate('/orders')} className="w-full text-left active:scale-[0.98] transition-transform">
-              <Card className="bg-primary p-3 sm:p-4 text-white">
-                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Orders</p>
-                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.orders ? '—' : stats.todayOrders)}</p>
-              </Card>
+            <button
+              type="button"
+              onClick={() => handleNavigate('/orders')}
+              className="w-full rounded-card border border-border bg-card p-4 text-left transition-colors hover:border-[var(--nj-gold)] active:scale-[0.99]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Orders today</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">{loading ? '…' : (errors.orders ? '—' : stats.todayOrders)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">New work booked</p>
             </button>
           )}
-          <button type="button" onClick={() => handleNavigate('/parcel-delivery')} className="w-full text-left active:scale-[0.98] transition-transform">
-            <Card className="bg-[hsl(var(--success))] p-3 sm:p-4 text-white">
-              <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
-              <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (errors.delivery ? '—' : (deliveryStatus.pending?.total || 0))}</p>
-            </Card>
+          <button
+            type="button"
+            onClick={() => handleNavigate('/parcel-delivery')}
+            className="w-full rounded-card border border-border bg-card p-4 text-left transition-colors hover:border-[var(--nj-gold)] active:scale-[0.99]"
+          >
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Deliveries</p>
+            <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${(deliveryStatus.pending?.total || 0) > 0 ? 'text-[var(--nj-owed)]' : 'text-foreground'}`}>
+              {loadingDelivery ? '…' : (errors.delivery ? '—' : (deliveryStatus.pending?.total || 0))}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Waiting to be handed over</p>
           </button>
         </div>
 
         {/* 5. DELIVERY STATUS */}
         {(errors.delivery || deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
           <div className="mb-6">
-            <h3 className="text-lg font-semibold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
-              <Truck className="w-5 h-5" />
-              Delivery Status
-              {loadingDelivery && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-border"></div>}
-            </h3>
+            <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <Truck className="h-4 w-4" />
+              Delivery status
+              {loadingDelivery && <span className="h-3.5 w-3.5 animate-spin rounded-full border-b-2 border-muted-foreground" />}
+            </h2>
 
             {errors.delivery && (
-              <Card className="border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-4 text-sm text-destructive dark:border-[hsl(var(--destructive)/0.3)] dark:bg-[hsl(var(--destructive)/0.1)]">
+              <Card className="mb-3 rounded-card border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-4 text-sm text-destructive shadow-none">
                 Deliveries could not be loaded. This is not the same as having none.
               </Card>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {/* Pending Deliveries */}
               {deliveryStatus.pending.total > 0 && (
-                <Card className="bg-muted border border-border p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-semibold text-[#5C4A3F] dark:text-[#A08D7B] flex items-center gap-2">
-                      <Clock className="w-4 h-4" />
-                      Pending Deliveries
-                    </h4>
-                    <span className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-sm px-2 py-0.5 rounded-full">
+                <Card className="rounded-card border border-border bg-card p-4 shadow-none">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <Clock className="h-4 w-4 text-muted-foreground" />
+                      Pending
+                    </h3>
+                    <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">
                       {deliveryStatus.pending.total}
                     </span>
                   </div>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                  <div className="max-h-40 space-y-1.5 overflow-y-auto">
                     {deliveryStatus.pending.settlements.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
-                        <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
-                        <span className="text-stone-500 dark:text-stone-400">{s.amount?.toFixed(3)}g</span>
+                      <div key={s.id} className="flex items-center justify-between rounded-card bg-secondary px-3 py-2 text-sm">
+                        <span className="font-medium text-foreground">{s.supplier_name}</span>
+                        <span className="font-mono tabular-nums text-muted-foreground">{s.amount?.toFixed(3)}g</span>
                       </div>
                     ))}
                     {deliveryStatus.pending.supplier_returns.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
-                        <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
-                        <span className="text-stone-500 dark:text-stone-400">{s.fine_metal_returned?.toFixed(3)}g</span>
+                      <div key={s.id} className="flex items-center justify-between rounded-card bg-secondary px-3 py-2 text-sm">
+                        <span className="font-medium text-foreground">{s.supplier_name}</span>
+                        <span className="font-mono tabular-nums text-muted-foreground">{s.fine_metal_returned?.toFixed(3)}g</span>
                       </div>
                     ))}
                   </div>
@@ -435,32 +479,32 @@ const StaffDashboard = () => {
 
               {/* Recently Confirmed */}
               {(deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
-                <Card className="bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-semibold text-[hsl(var(--success))] flex items-center gap-2">
-                      <CheckCircle className="w-4 h-4" />
-                      Recently Confirmed
-                    </h4>
+                <Card className="rounded-card border border-border bg-card p-4 shadow-none">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <CheckCircle className="h-4 w-4 text-[var(--nj-paid)]" />
+                      Recently confirmed
+                    </h3>
                   </div>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                  <div className="max-h-40 space-y-1.5 overflow-y-auto">
                     {deliveryStatus.recently_delivered.settlements.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between rounded-card bg-secondary px-3 py-2 text-sm">
                         <div>
-                          <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
-                          <p className="text-xs text-stone-500 dark:text-stone-400">by {s.delivery_confirmed_by}</p>
+                          <span className="font-medium text-foreground">{s.supplier_name}</span>
+                          <p className="text-xs text-muted-foreground">by {s.delivery_confirmed_by}</p>
                         </div>
-                        <span className="text-[hsl(var(--success))] text-xs">
+                        <span className="font-mono text-xs tabular-nums text-[var(--nj-paid)]">
                           {s.delivered_at ? new Date(s.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
                         </span>
                       </div>
                     ))}
                     {deliveryStatus.recently_delivered.supplier_returns.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between rounded-card bg-secondary px-3 py-2 text-sm">
                         <div>
-                          <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
-                          <p className="text-xs text-stone-500 dark:text-stone-400">by {s.delivery_confirmed_by}</p>
+                          <span className="font-medium text-foreground">{s.supplier_name}</span>
+                          <p className="text-xs text-muted-foreground">by {s.delivery_confirmed_by}</p>
                         </div>
-                        <span className="text-[hsl(var(--success))] text-xs">
+                        <span className="font-mono text-xs tabular-nums text-[var(--nj-paid)]">
                           {s.delivered_at ? new Date(s.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
                         </span>
                       </div>
@@ -473,45 +517,44 @@ const StaffDashboard = () => {
         )}
 
         {/* Two Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
           {/* Left Column - Modules */}
-          <div className="lg:col-span-2 space-y-6">
-            <h3 className="text-lg font-semibold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
-              <LayoutGrid className="w-5 h-5" />
-              Your Modules
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          <div className="lg:col-span-2">
+            <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <LayoutGrid className="h-4 w-4" />
+              Modules
+            </h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
               {staffModules.map((module) => (
                 <button
                   key={module.path}
                   onClick={() => handleNavigate(module.path)}
-                  className="group relative overflow-hidden bg-white dark:bg-stone-800 rounded-xl shadow-md border border-stone-200 dark:border-stone-700 hover:shadow-lg hover:border-border active:scale-[0.98] transition-colors text-left"
+                  className="group flex min-h-[84px] flex-col justify-between rounded-card border border-border bg-card p-3 text-left transition-colors hover:border-[var(--nj-gold)] active:scale-[0.99]"
                 >
-                  
-                  <div className="relative p-4 sm:p-5">
-                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center mb-3">
-                      <module.icon className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
-                    </div>
-                    <p className="font-semibold text-stone-900 dark:text-white">{module.label}</p>
-                    <p className="text-sm text-stone-500 dark:text-stone-400 line-clamp-1">{module.desc}</p>
-                  </div>
+                  <module.icon className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-[var(--nj-gold-ink)]" />
+                  <span>
+                    <span className="block text-sm font-medium leading-tight text-foreground">{module.label}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{module.desc}</span>
+                  </span>
                 </button>
               ))}
             </div>
 
             {/* Pending Approvals Alert */}
             {canManageApprovals && stats.pendingApprovals > 0 && (
-              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4">
+              <div className="mt-4 rounded-card border border-[var(--nj-gold-soft)] bg-[#F5EAD6] p-4">
                 <div className="flex items-center gap-3">
-                  <AlertCircle className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
-                  <div className="flex-1">
-                    <p className="font-semibold text-[#7A591D] dark:text-[#E9D9B4]">You have {stats.pendingApprovals} pending approval(s)</p>
-                    <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">Your submissions are waiting for admin review</p>
+                  <AlertCircle className="h-5 w-5 flex-shrink-0 text-[var(--nj-gold-ink)]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      {stats.pendingApprovals} pending {stats.pendingApprovals === 1 ? 'approval' : 'approvals'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Your submissions are waiting for admin review</p>
                   </div>
                   <button
                     onClick={() => handleNavigate('/notifications')}
-                    className="px-4 py-2 bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded-lg text-sm font-medium transition-colors"
+                    className="rounded-card bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-[var(--nj-wine-soft)]"
                   >
                     View
                   </button>
@@ -522,51 +565,46 @@ const StaffDashboard = () => {
 
           {/* Right Column - Recent Activity */}
           <div className="lg:col-span-1">
-            <Card className="bg-card p-4 relative z-0">
-              <h3 className="font-semibold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
-                <Activity className="w-5 h-5" />
-                Recent Activity
-              </h3>
+            <Card className="rounded-card border border-border bg-card p-4 shadow-none">
+              <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <Activity className="h-4 w-4" />
+                Recent activity
+              </h2>
 
               {recentActivity.length > 0 ? (
-                <div className="space-y-2">
+                <div className="-my-1">
                   {recentActivity.slice(0, 6).map((activity) => {
                     const formatted = formatActivity(activity);
                     return (
-                      <div
-                        key={activity.id}
-                        className={`${formatted.bg} rounded-lg p-3 border border-transparent`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className={`p-1.5 rounded-lg ${formatted.color} bg-white dark:bg-stone-800`}>
-                            <formatted.Icon className="h-3.5 w-3.5" />
-                          </div>
-                          <p className="flex-1 text-sm font-medium text-stone-800 dark:text-white line-clamp-2">
+                      <div key={activity.id} className="flex items-start gap-2.5 border-b border-border py-2.5 last:border-0">
+                        <formatted.Icon className={`mt-0.5 h-4 w-4 flex-none ${formatted.color}`} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium leading-snug text-foreground line-clamp-2">
                             {activity.description}
                           </p>
+                          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                            {activity.date && !isNaN(new Date(activity.date))
+                              ? new Date(activity.date).toLocaleString('en-IN', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })
+                              : ''}
+                          </p>
                         </div>
-                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 ml-8">
-                          {activity.date && !isNaN(new Date(activity.date))
-                            ? new Date(activity.date).toLocaleString('en-IN', {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })
-                            : ''}
-                        </p>
                       </div>
                     );
                   })}
                 </div>
               ) : errors.activity ? (
-                <div className="text-center py-8 text-stone-500 dark:text-stone-400">
-                  <AlertCircle className="h-10 w-10 mx-auto mb-2 opacity-50" />
+                <div className="py-8 text-center text-muted-foreground">
+                  <AlertCircle className="mx-auto mb-2 h-8 w-8 opacity-40" />
                   <p className="text-sm">Activity could not be loaded</p>
                 </div>
               ) : (
-                <div className="text-center py-8 text-stone-500 dark:text-stone-400">
-                  <Clock className="h-10 w-10 mx-auto mb-2 opacity-50" />
+                <div className="py-8 text-center text-muted-foreground">
+                  <Clock className="mx-auto mb-2 h-8 w-8 opacity-40" />
                   <p className="text-sm">No recent activity</p>
                 </div>
               )}

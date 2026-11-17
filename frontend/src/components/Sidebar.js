@@ -58,7 +58,6 @@ export const navConfig = [
     icon: LayoutDashboard,
     children: [
       { label: 'Home', icon: LayoutGrid, path: '/', exact: true },
-      { label: 'Main Dashboard', icon: BarChart2, path: '/dashboard', exact: true },
     ],
   },
   {

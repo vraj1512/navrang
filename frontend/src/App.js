@@ -19,6 +19,7 @@ import PageLoader from "./components/PageLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import InstallAppPrompt from "./components/InstallAppPrompt";
 import RouteTransition from "./components/RouteTransition";
+import { roleHomePath } from "./utils/roleHome";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
@@ -148,9 +149,17 @@ export const API = `${BACKEND_URL}/api`;
 function HomeRedirect() {
   const { user } = useAuth();
   if (!user) return null;
-  if (user.role === 'admin') return <Navigate to="/command-center" replace />;
-  if (user.role === 'karigar') return <Navigate to="/karigar-dashboard" replace />;
-  return <Navigate to="/staff-dashboard" replace />;
+  return <Navigate to={roleHomePath(user)} replace />;
+}
+
+// /dashboard is the owner's business dashboard. Staff and karigars used to
+// render it for a frame and then bounce through a redirect, which is why a
+// "Dashboard" tap felt dead. Send them straight to their own screen.
+function BusinessDashboardRoute() {
+  const { user } = useAuth();
+  if (!user) return null;
+  if (user.role !== 'admin') return <Navigate to={roleHomePath(user)} replace />;
+  return <Dashboard />;
 }
 
 function App() {
@@ -245,7 +254,7 @@ function App() {
                         path="/dashboard"
                         element={
                           <ProtectedRoute>
-                            <Dashboard />
+                            <BusinessDashboardRoute />
                           </ProtectedRoute>
                         }
                       />

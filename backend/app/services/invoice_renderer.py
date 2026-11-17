@@ -100,12 +100,48 @@ def _num_to_words(n: float) -> str:
     return 'Rupees ' + ' '.join(parts) + ' Only'
 
 
-def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
+def _purity_display(raw) -> str:
+    """Normalize purity to the '22K (916)' form the HTML endpoint prints.
+
+    The shared renderer used to pass the raw value through, so the same invoice
+    could read '22K' in the browser and '916' in the CA-pack PDF.
+    """
+    if not raw:
+        return raw or ""
+    s = str(raw).strip()
+    if "(" in s and ")" in s:
+        return s
+    m = re.match(r"^(\d+)\s*(?:[KkCc][Tt]?)?\s*$", s)
+    if m:
+        n = int(m.group(1))
+        if n in _KARAT_FINENESS:
+            return f"{n}K ({_KARAT_FINENESS[n]})"
+        if n in _FINENESS_TO_KARAT:
+            k = _FINENESS_TO_KARAT[n]
+            return f"{k}K ({n})"
+        return s
+    return s
+
+
+def _ghat_display(item: dict) -> str:
+    """Raw ghat input as printed: grams or rupees, never a computed value."""
+    ghat_type = item.get("ghat_type")
+    ghat_value = float(item.get("ghat_value", 0) or 0)
+    ghat_amount = float(item.get("ghat_amount", 0) or 0)
+    if ghat_type == "weight" and ghat_value > 0:
+        return f"{ghat_value:.3f}g"
+    if ghat_type == "amount" and ghat_amount > 0:
+        return f"₹{_fmt_inr(ghat_amount)}"
+    return "—"
+
+
+def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_format: str = None) -> str:
     """
     Render an invoice dict as a self-contained HTML string using the existing
     Jinja2 templates. Logos are embedded as base64 so the file is printable offline.
 
     show_full_pii: if False, mask all but last 4 digits of Aadhar/PAN (for staff).
+    template_format: 'quotation' renders the GST quotation instead of the invoice.
     """
     from datetime import datetime as _dt
 
@@ -158,12 +194,18 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     for item in (invoice.get("items") or []):
         qty = item.get("qty", 1) or 1
         gross = float(item.get("gross_weight", 0) or 0)
+        less = float(item.get("less_weight", 0) or 0)
         net = float(item.get("net_weight", 0) or 0)
         rate = float(item.get("metal_rate", 0) or 0)
         making = float(item.get("making_charge_amount", 0) or 0)
         metal_val = float(item.get("metal_value", 0) or 0)
         addons_total = float(item.get("addons_total", 0) or 0)
-        pre_tax = metal_val + making + addons_total
+        other_charges = float(item.get("other_charges", 0) or 0)
+        ghat_amount = float(item.get("ghat_amount", 0) or 0)
+        # Subtotal = metal + ghat + making + all item charges (before tax).
+        # Ghat was missing here, so every ghat invoice in the CA-pack PDF
+        # printed a subtotal below its own line totals.
+        pre_tax = metal_val + ghat_amount + making + addons_total + other_charges
         addons_formatted = []
         for addon in (item.get("addons") or []):
             amt = float(addon.get("amount", 0) or 0)
@@ -173,6 +215,13 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             calc_text = f"{qty_a} × ₹ {rate_a}" if qty_a and rate_a else "flat charge"
             addons_formatted.append({"label": label, "addon_type": addon.get("addon_type", ""),
                                      "calc_text": calc_text, "amount_formatted": _fmt_inr(amt)})
+        if other_charges > 0:
+            addons_formatted.append({
+                "label": "Other item charges",
+                "addon_type": "Other",
+                "calc_text": "flat charge",
+                "amount_formatted": _fmt_inr(other_charges),
+            })
         total_qty += qty
         total_gross += gross
         total_net += net
@@ -183,9 +232,15 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             "sub_description": item.get("sub_description", ""),
             "huid": item.get("huid", ""),
             "qty": qty,
-            "purity": item.get("purity", "22K"),
+            "purity": _purity_display(item.get("purity", "22K")),
             "gross_weight": f"{gross:.3f}",
+            # Both fields must be present: the template decides whether to show
+            # the Less/Ghat columns by comparing them with '—'. An undefined
+            # value compares as different, which printed a phantom column and
+            # shifted every number one cell to the left.
+            "less_weight": f"{less:.3f}" if less > 0 else "—",
             "net_weight": f"{net:.3f}",
+            "ghat_display": _ghat_display(item),
             "rate_per_10g": _fmt_num(rate * 10),
             "making_formatted": _fmt_num(making),
             "amount_formatted": _fmt_inr(pre_tax),
@@ -290,7 +345,14 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
         },
     }
 
-    template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
+    if template_format == "quotation":
+        template_file = "v1_quotation.html"
+    elif invoice.get("firm_id") == "IE1":
+        template_file = "v1_ie1.html"
+    elif invoice.get("irn"):
+        template_file = "v1_einvoice.html"
+    else:
+        template_file = "v1_editorial.html"
     # 🔒 SECURITY (Sep 21 review #1): autoescape ON — same rule as billing.py.
     env = Environment(
         loader=FileSystemLoader(_TEMPLATE_DIR),
@@ -319,6 +381,13 @@ html, body { margin: 0 !important; padding: 0 !important; }
 }
 .sheet > * { max-width: 192mm !important; }
 table.items { width: 100% !important; max-width: 192mm !important; table-layout: fixed !important; }
+/* WeasyPrint computes fixed table columns slightly tighter than the browser,
+   so the last digits of Labour and Amount could touch. Shrink the type a
+   little rather than the columns: the PDF is only the iOS fallback and the
+   CA-pack export, and both read better with breathing room. */
+table.items { font-size: 7.4pt !important; }
+table.items thead th { font-size: 5.9pt !important; letter-spacing: 0.1em !important; }
+table.items thead th .sub { font-size: 5.6pt !important; letter-spacing: 0.1em !important; }
 .summary, .totals, .pay-table, .signoff, .trust, .footrule, .masthead, .parties, .items-wrap { max-width: 192mm !important; }
 """
 
@@ -364,14 +433,16 @@ def _cached_url_fetcher(url: str) -> dict:
     return default_url_fetcher(url)
 
 
-def render_invoice_pdf(invoice: dict, show_full_pii: bool = True) -> bytes:
+def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_format: str = None) -> bytes:
     """
     Convert an invoice to PDF bytes using WeasyPrint.
     Fonts are cached in-process so CDN is only hit once across all invoices in a batch.
     """
     from weasyprint import HTML, CSS  # imported lazily so the module loads without weasyprint installed
 
-    html_content = render_invoice_html(invoice, show_full_pii=show_full_pii)
+    html_content = render_invoice_html(
+        invoice, show_full_pii=show_full_pii, template_format=template_format
+    )
     return (
         HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)
         .write_pdf(stylesheets=[CSS(string=_PDF_CSS)])
