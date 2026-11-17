@@ -88,8 +88,10 @@ export const AuthProvider = ({ children }) => {
     if (!user) return undefined;
     const beat = () => {
       if (document.visibilityState !== 'visible') return;
-      axios.post(`${API_BASE_URL}/api/sessions/update-activity`, {}, { withCredentials: true })
-        .catch(() => { /* heartbeat is advisory */ });
+      axios.post(`${API_BASE_URL}/api/sessions/update-activity`, {}, {
+        withCredentials: true,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      }).catch(() => { /* heartbeat is advisory */ });
     };
     beat();
     const interval = setInterval(beat, 5 * 60 * 1000);
