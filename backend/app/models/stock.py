@@ -388,6 +388,13 @@ class StockItem(StockItemBase):
     weight_linked_by: Optional[str] = Field(None, description="Admin who linked this stock item to the invoice")
     weight_linked_at: Optional[str] = Field(None, description="IST timestamp when the invoice link was created")
 
+    # Approved weight change (gold hook removed / length altered / pech removed).
+    # The current gross/net weights become the approved ones; these keep the
+    # original scale weight so both stay readable forever.
+    original_gross_weight_grams: Optional[float] = Field(None, ge=0, description="Gross weight from before the first approved weight change")
+    original_net_weight_grams: Optional[float] = Field(None, ge=0, description="Net weight from before the first approved weight change")
+    weight_change_history: List[Dict[str, Any]] = Field(default_factory=list, description="One entry per approved weight change (reason, note, approver, from/to weights)")
+
     # Audit
     entry_date: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
     entered_by: str = Field(..., description="User who entered this item")

@@ -3,7 +3,7 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
@@ -2068,6 +2068,219 @@ async def request_ie1_huid_sale_approval(
     except Exception as notify_error:
         logging.warning("Restricted HUID sale approval notification failed: %s", notify_error)
     return {"approval_id": approval["id"], "status": "pending", "message": "Sent to an admin for HUID sale review"}
+
+
+# ── Weight-change approval (hook removed / length altered / pech removed) ─────
+#
+# The stock record holds the scale weight. A piece altered after it was tagged
+# (gold hook cut off, chain shortened, pech/fitting removed) is physically
+# lighter, so the bill can never match the stock weight and finalization is
+# blocked on purpose. Instead of letting anyone silently overwrite a weight,
+# staff request the change with a reason and an admin approves it. On approval
+# the stock item keeps the original weight next to the approved/billed one, and
+# the bill is finalized.
+
+_WEIGHT_CHANGE_APPROVAL_TYPE = "stock_weight_change"
+
+WEIGHT_CHANGE_REASONS = {
+    "gold_hook_removed": "Gold hook removed",
+    "length_altered": "Length altered",
+    "pech_removed": "Pech / fitting removed",
+    "other": "Other weight change",
+}
+
+
+def _weight_change_reason_label(reason_key: str) -> str:
+    return WEIGHT_CHANGE_REASONS.get(str(reason_key or "").strip(), WEIGHT_CHANGE_REASONS["other"])
+
+
+def _weight_change_fingerprint(invoice: dict) -> str:
+    """Bind the request to the exact billed weights it was raised for."""
+    fields = (
+        "firm_id", "items", "subtotal", "discount_percent", "discount_amount",
+        "tax_details", "grand_total", "round_off", "payments", "advance_amount",
+        "balance_due", "customer_id", "customer_name",
+    )
+    return _invoice_operation_fingerprint({field: invoice.get(field) for field in fields})
+
+
+async def _invoice_weight_change_lines(items: list[dict], *, session=None) -> list[dict]:
+    """Every tracked bill line whose billed weight differs from its stock record."""
+    lines: list[dict] = []
+    for index, item in enumerate(items or []):
+        barcode = str(item.get("barcode") or "").strip()
+        if not barcode or item.get("is_unstock", False):
+            continue
+        stock = await database.db.stock_items.find_one(
+            {"id": barcode, "deleted_at": None},
+            session=session,
+        )
+        if not stock:
+            continue
+        try:
+            billed_gross = float(item.get("gross_weight") or 0)
+            billed_less = float(item.get("less_weight") or 0)
+            billed_net = float(item.get("net_weight") or 0)
+            stock_gross = float(stock.get("gross_weight_grams") or 0)
+            stock_less = float(stock.get("less_weight_grams") or 0)
+            stock_net = float(stock.get("net_weight_grams") or 0)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {barcode} has invalid weight data",
+            ) from exc
+        if (
+            not math.isfinite(billed_net)
+            or not math.isfinite(stock_net)
+            or abs(billed_net - stock_net) <= 0.005
+        ):
+            continue
+        lines.append({
+            "item_index": index,
+            "barcode": barcode,
+            "tag_number": str(stock.get("tag_number") or barcode),
+            "description": str(item.get("description") or stock.get("item_name") or "Stock item"),
+            "purity": item.get("purity") or stock.get("purity"),
+            "huid": item.get("huid") or stock.get("huid") or None,
+            "billed_gross_weight": round(billed_gross, 3),
+            "billed_less_weight": round(billed_less, 3),
+            "billed_net_weight": round(billed_net, 3),
+            "stock_gross_weight": round(stock_gross, 3),
+            "stock_less_weight": round(stock_less, 3),
+            "stock_net_weight": round(stock_net, 3),
+            "difference_grams": round(billed_net - stock_net, 3),
+        })
+    return lines
+
+
+@router.post("/invoices/{invoice_id}/weight-change-approval")
+async def request_weight_change_approval(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    payload: Optional[dict] = Body(None),
+    current_user: dict = Depends(require_billing_finalize),
+):
+    """Ask an admin to approve billed weights that differ from the stock record.
+
+    Staff cannot edit an inventory weight, and a bill whose line weight does not
+    match the tagged piece is refused at finalization. This request carries the
+    reason (hook removed / length altered / pech removed / other) and the exact
+    weights. On approval the stock item keeps both the original and the approved
+    weight, and the bill is finalized.
+    """
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice or (invoice.get("firm_id") or "NJ") != firm_id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if invoice.get("status") not in {InvoiceStatus.DRAFT.value, InvoiceStatus.ESTIMATE.value}:
+        raise HTTPException(status_code=409, detail="Only an unfinalized bill can request a weight change")
+
+    body = payload or {}
+    reason_key = str(body.get("reason") or "").strip()
+    if reason_key not in WEIGHT_CHANGE_REASONS:
+        raise HTTPException(
+            status_code=422,
+            detail="Choose why the weight changed: gold hook removed, length altered, pech removed, or other",
+        )
+    note = str(body.get("note") or "").strip()[:300]
+
+    lines = await _invoice_weight_change_lines(invoice.get("items") or [])
+    if not lines:
+        raise HTTPException(
+            status_code=409,
+            detail="This bill already matches the stock weights; no approval is needed",
+        )
+    for line in lines:
+        stock = await database.db.stock_items.find_one(
+            {"id": line["barcode"], "deleted_at": None},
+            {"status": 1, "invoice_id": 1, "tag_number": 1},
+        )
+        if not stock or stock.get("status") != "in_stock" or stock.get("invoice_id"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {line['tag_number']} is no longer available to sell; remove it from this bill",
+            )
+
+    fingerprint = _weight_change_fingerprint(invoice)
+    existing = await database.db.pending_approvals.find_one({
+        "type": _WEIGHT_CHANGE_APPROVAL_TYPE,
+        "data.invoice_id": invoice_id,
+        "data.invoice_fingerprint": fingerprint,
+        "status": "pending",
+    })
+    if existing:
+        return {
+            "approval_id": existing.get("id"),
+            "status": "pending",
+            "message": "This exact weight change is already waiting for admin approval",
+            "weight_changes": lines,
+        }
+
+    now = get_ist_now_isoformat()
+    approval = {
+        "id": str(uuid.uuid4()),
+        "firm_id": invoice.get("firm_id") or "NJ",
+        "type": _WEIGHT_CHANGE_APPROVAL_TYPE,
+        "data": {
+            "invoice_id": invoice_id,
+            "invoice_number": invoice.get("invoice_number"),
+            "invoice_fingerprint": fingerprint,
+            "customer_name": invoice.get("customer_name") or "Walk-in customer",
+            "grand_total": invoice.get("grand_total") or 0,
+            "reason": reason_key,
+            "reason_label": _weight_change_reason_label(reason_key),
+            "note": note,
+            "weight_changes": lines,
+        },
+        "submitted_by": current_user.get("username"),
+        "submitted_by_name": current_user.get("full_name") or current_user.get("username"),
+        "submitted_at": now,
+        "status": "pending",
+        "reviewed_by": None,
+        "reviewed_at": None,
+        "rejection_reason": None,
+    }
+    await database.db.pending_approvals.insert_one(approval)
+    await create_audit_log(
+        action="request_weight_change_approval",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        firm_id=invoice.get("firm_id") or "NJ",
+        details={
+            "approval_id": approval["id"],
+            "reason": reason_key,
+            "note": note,
+            "weight_changes": lines,
+        },
+    )
+    tag_list = ", ".join(str(line["tag_number"]) for line in lines)
+    try:
+        from app.utils.notify import notify_user
+        admins = await database.db.users.find(
+            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+        ).to_list(length=50)
+        for admin in admins:
+            await notify_user(
+                admin.get("id"),
+                title="Weight change needs your approval",
+                body=(
+                    f"{approval['submitted_by_name']} asks to bill tag {tag_list} at a changed weight "
+                    f"({_weight_change_reason_label(reason_key)})."
+                ),
+                url="/approvals",
+                ntype="approval",
+                tag="weight-change",
+            )
+    except Exception as notify_error:
+        logging.warning("Weight change approval notification failed: %s", notify_error)
+    return {
+        "approval_id": approval["id"],
+        "status": "pending",
+        "message": "Sent to an admin. The bill is finalized once the weight change is approved.",
+        "weight_changes": lines,
+    }
 
 
 async def _delete_finalized_invoice_in_transaction(
