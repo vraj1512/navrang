@@ -56,8 +56,11 @@ async def notify_admins(title: str, body: str = "", url: str = "/",
                         ntype: str = "general", tag: str = "") -> None:
     """Notify every active admin (in-app feed + push). Best-effort, never raises."""
     try:
+        # Legacy admin rows carry is_active = null (missing), not True. Filtering
+        # on True silently notified nobody: every approval request landed with no
+        # alert for the owner. Treat only an explicit False as inactive.
         admins = await database.db.users.find(
-            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+            {"role": "admin", "is_active": {"$ne": False}, "deleted_at": None}, {"id": 1}
         ).to_list(length=50)
         for admin in admins:
             await notify_user(admin.get("id"), title, body, url, ntype, tag)

@@ -2053,7 +2053,7 @@ async def request_ie1_huid_sale_approval(
     try:
         from app.utils.notify import notify_user
         admins = await database.db.users.find(
-            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+            {"role": "admin", "is_active": {"$ne": False}, "deleted_at": None}, {"id": 1}
         ).to_list(length=50)
         for admin in admins:
             await notify_user(
@@ -2259,7 +2259,7 @@ async def request_weight_change_approval(
     try:
         from app.utils.notify import notify_user
         admins = await database.db.users.find(
-            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+            {"role": "admin", "is_active": {"$ne": False}, "deleted_at": None}, {"id": 1}
         ).to_list(length=50)
         for admin in admins:
             await notify_user(

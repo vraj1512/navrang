@@ -625,3 +625,37 @@ def test_weight_change_row_from_production_serializes():
     approval = PendingApproval(**row).dict()
     assert approval["type"] == "stock_weight_change"
     assert approval["data"]["weight_changes"][0]["billed_net_weight"] == pytest.approx(11.18)
+
+
+def test_admin_alerts_include_admins_with_is_active_null(monkeypatch):
+    """Production admin rows store is_active = null, not true.
+
+    notify_admins filtered on is_active: True, so a new approval request
+    notified nobody at all. Only an explicit False may be treated as inactive.
+    """
+    from app.utils import notify as notify_mod
+
+    sent = []
+    captured = {}
+
+    class Users:
+        def find(self, query, projection=None, **kwargs):
+            captured["query"] = query
+
+            class Cursor:
+                async def to_list(self, length=None):
+                    return [{"id": "admin-1"}, {"id": "admin-2"}]
+
+            return Cursor()
+
+    monkeypatch.setattr(notify_mod.database, "db", SimpleNamespace(users=Users()))
+
+    async def fake_notify_user(user_id, title, body, url="/", ntype="general", tag=""):
+        sent.append(user_id)
+
+    monkeypatch.setattr(notify_mod, "notify_user", fake_notify_user)
+
+    asyncio.run(notify_mod.notify_admins("New approval pending", "Weight change"))
+
+    assert captured["query"]["is_active"] == {"$ne": False}
+    assert sent == ["admin-1", "admin-2"]
