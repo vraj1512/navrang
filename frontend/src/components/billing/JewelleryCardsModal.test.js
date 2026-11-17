@@ -76,8 +76,10 @@ async function render() {
   return { container, root };
 }
 
-function sendButton(container) {
-  return Array.from(container.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Send');
+function sendButton() {
+  // Modal portals into document.body, so the sheet is not inside `container`.
+  const dialog = document.querySelector('[role="dialog"]') || document.body;
+  return Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Send');
 }
 
 test('the photo is fetched before any click', async () => {
@@ -90,10 +92,10 @@ test('the photo is fetched before any click', async () => {
 });
 
 test('clicking Send shares the photo with the message, without fetching again', async () => {
-  const { container, root } = await render();
+  const { root } = await render();
 
   await act(async () => {
-    sendButton(container).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    sendButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
   expect(shareMock).toHaveBeenCalledTimes(1);
@@ -141,10 +143,10 @@ test('an untracked bill fetches nothing until the operator asks to send', async 
 test('a photo that failed to load is handed over instead of being denied', async () => {
   fetchMock.mockRejectedValue(new Error('network'));
   const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
-  const { container, root } = await render();
+  const { root } = await render();
 
   await act(async () => {
-    sendButton(container).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    sendButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
   const opened = openSpy.mock.calls.map((call) => String(call[0]));

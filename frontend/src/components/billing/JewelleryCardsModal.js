@@ -112,7 +112,12 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
         Object.entries(replaced).forEach(([id, file]) => { map[id] = URL.createObjectURL(file); });
         return map;
     }, [replaced]);
-    useEffect(() => () => Object.values(replacedUrls).forEach(URL.revokeObjectURL), [replacedUrls]);
+    useEffect(() => () => {
+        Object.values(replacedUrls).forEach((url) => {
+            // jsdom (and a few old WebViews) do not implement revokeObjectURL.
+            if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+        });
+    }, [replacedUrls]);
 
     const markSent = (itemId, sentAt) => setData(prev => ({
         ...prev,
