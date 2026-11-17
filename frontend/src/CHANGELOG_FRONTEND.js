@@ -603,6 +603,28 @@ const CHANGELOG = [
     ],
   },
   {
+    version: 'v2.6.1',
+    date: '2026-11-17',
+    title: 'Approvals Opens Again — One Waiting Request No Longer Breaks the Queue',
+    changes: [
+      {
+        emoji: '🛠️',
+        what: 'The approvals queue loads while a weight change is waiting',
+        eli5: 'A single pending weight-change request made the whole approvals page show "Network Error" for everyone, because the page only recognised the older request types. It now knows this one too, so the queue opens and lists it like any other request.',
+      },
+      {
+        emoji: '🧹',
+        what: 'The review panel stops showing technical codes',
+        eli5: 'A weight-change review used to print an internal fingerprint code and an empty note. It now shows only what matters: the tag, the stock weight, the billed weight, the grams saved, and the customer.',
+      },
+      {
+        emoji: '🔁',
+        what: 'A failed approvals load tells you what to do',
+        eli5: 'Instead of "Network Error" you get a plain sentence explaining that the server did not answer and a Try again button, so nobody is left guessing.',
+      },
+    ],
+  },
+  {
     version: 'v2.6.0',
     date: '2026-11-17',
     title: 'Hook Cut Off? Your Admin Approves the Weight — The Bill Finishes Itself',
