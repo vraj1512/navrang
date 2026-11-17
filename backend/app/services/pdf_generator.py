@@ -526,7 +526,13 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         voucher_id = voucher_number  # Use human-readable voucher number
     else:
         voucher_id = full_voucher_id[-6:].upper() if len(full_voucher_id) > 6 else full_voucher_id.upper()
-    settlement_type = sanitize_pdf_text(settlement_data.get('settlement_type', 'Fine'))
+    raw_settlement_type = settlement_data.get('settlement_type', 'Fine')
+    settlement_type = sanitize_pdf_text({
+        'fine_metal': 'Fine Metal',
+        'rate_cut': 'Rate Cut',
+        'money': 'Money',
+        'money_to_fine': 'Money to Fine',
+    }.get(raw_settlement_type, raw_settlement_type))
 
     try:
         date_obj = datetime.fromisoformat(voucher_date.replace('Z', '+00:00'))
@@ -554,7 +560,11 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     customer_address = ', '.join(address_parts) if address_parts else 'N/A'
 
     # Financials - sanitize numeric values
-    insurance_amount = sanitize_pdf_number(settlement_data.get('insurance_value') or settlement_data.get('fine_paid'))
+    insurance_amount = sanitize_pdf_number(
+        settlement_data.get('insurance_value')
+        or settlement_data.get('fine_paid')
+        or (settlement_data.get('cash_paid') if raw_settlement_type == 'money_to_fine' else None)
+    )
     weight_grams = sanitize_pdf_number(settlement_data.get('amount'))
     courier_name = validate_dict_field(settlement_data, 'courier', '', 'courier')
     remarks = validate_dict_field(settlement_data, 'notes', '', 'notes')

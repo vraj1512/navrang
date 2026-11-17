@@ -139,6 +139,12 @@ async def get_dashboard_metrics(
                 if not isinstance(cash_paid, (int, float)):
                     cash_paid = 0
                 total_cash_pending -= cash_paid
+            elif s_type == 'money_to_fine':
+                total_fine_pending += amount
+                cash_paid = settlement.get('cash_paid') or 0
+                if not isinstance(cash_paid, (int, float)):
+                    cash_paid = 0
+                total_cash_pending -= cash_paid
 
         # 2. Today's entries count
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -418,6 +424,12 @@ async def get_top_suppliers(
                     cash_pending -= cash_paid
                 elif s_type == "money":
                     cash_paid = settlement.get("cash_paid") or settlement.get("amount", 0)
+                    if not isinstance(cash_paid, (int, float)):
+                        cash_paid = 0
+                    cash_pending -= cash_paid
+                elif s_type == "money_to_fine":
+                    fine_pending += amount
+                    cash_paid = settlement.get("cash_paid") or 0
                     if not isinstance(cash_paid, (int, float)):
                         cash_paid = 0
                     cash_pending -= cash_paid

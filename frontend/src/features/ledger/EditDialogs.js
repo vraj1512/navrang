@@ -295,9 +295,12 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
         amount: parseFloat(draft.amount) || 0,
         notes: draft.notes || null,
         settlement_date: draft.settlement_date || draft.date,
-        rate_per_gram: type === 'rate_cut' ? parseFloat(draft.rate_per_gram) || null : null,
+        rate_per_gram:
+          type === 'rate_cut' || type === 'money_to_fine'
+            ? parseFloat(draft.rate_per_gram) || null
+            : null,
         cash_paid:
-          type === 'rate_cut'
+          type === 'rate_cut' || type === 'money_to_fine'
             ? parseFloat(draft.cash_paid) || null
             : type === 'money'
               ? parseFloat(draft.cash_paid) || parseFloat(draft.amount) || 0
@@ -327,7 +330,15 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
         {draft && (
           <div style={{ display: 'grid', gap: 14, marginTop: 8 }}>
             <Field
-              label={type === 'money' ? 'Cash amount (₹)' : type === 'rate_cut' ? 'Grams to convert' : 'Fine metal (g)'}
+              label={
+                type === 'money'
+                  ? 'Cash amount (₹)'
+                  : type === 'rate_cut'
+                    ? 'Grams to convert'
+                    : type === 'money_to_fine'
+                      ? 'Fine grams (g)'
+                      : 'Fine metal (g)'
+              }
             >
               <input
                 type="number"
@@ -338,7 +349,7 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
               />
             </Field>
 
-            {type === 'rate_cut' && (
+            {(type === 'rate_cut' || type === 'money_to_fine') && (
               <>
                 <Field label="Rate per gram (₹)">
                   <input
@@ -349,7 +360,7 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
                     onChange={(event) => setDraft({ ...draft, rate_per_gram: event.target.value })}
                   />
                 </Field>
-                <Field label="Cash paid on this rate cut (₹)">
+                <Field label={type === 'money_to_fine' ? 'Cash converted (₹)' : 'Cash paid on this rate cut (₹)'}>
                   <input
                     type="number"
                     step="0.01"

@@ -526,6 +526,9 @@ const LedgerView = () => {
       } else if (settlementType === 'money') {
         updateData.cash_paid = editingSettlement.cash_paid || editingSettlement.amount || 0;
         updateData.rate_per_gram = null;
+      } else if (settlementType === 'money_to_fine') {
+        updateData.rate_per_gram = editingSettlement.rate_per_gram ? parseFloat(editingSettlement.rate_per_gram) : null;
+        updateData.cash_paid = editingSettlement.cash_paid ? parseFloat(editingSettlement.cash_paid) : null;
       } else {
         // fine_metal
         updateData.rate_per_gram = null;
@@ -1268,11 +1271,13 @@ const LedgerView = () => {
                     <option value="fine_metal">Fine Metal (999 equivalent)</option>
                     <option value="rate_cut">Rate Cut (Convert to Cash)</option>
                     <option value="money">Money (Cash Payment)</option>
+                    <option value="money_to_fine">Money to Fine (Cash → Fine)</option>
                   </select>
                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                     {editingSettlement.settlement_type === 'fine_metal' && 'Subtracts fine gold from balance'}
                     {editingSettlement.settlement_type === 'rate_cut' && 'Converts fine gold to cash at given rate'}
                     {editingSettlement.settlement_type === 'money' && 'Direct cash payment'}
+                    {editingSettlement.settlement_type === 'money_to_fine' && 'Pays cash and reduces fine payable by the grams'}
                   </p>
                 </div>
 
@@ -1290,12 +1295,12 @@ const LedgerView = () => {
               {/* Amount field - always in grams for fine_metal and rate_cut */}
               <div>
                 <Label className="text-base font-semibold dark:text-stone-200">
-                  Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut') && '(in grams)'}
+                  Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut' || editingSettlement.settlement_type === 'money_to_fine') && '(in grams)'}
                   {editingSettlement.settlement_type === 'money' && '(in grams - will be converted at rate)'}
                 </Label>
                 <Input
                   type="number"
-                  step="0.01"
+                  step={editingSettlement.settlement_type === 'money' ? "0.01" : "0.001"}
                   value={editingSettlement.amount || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
                   className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
@@ -1306,8 +1311,8 @@ const LedgerView = () => {
                 </p>
               </div>
 
-              {/* Rate per gram - for rate_cut */}
-              {editingSettlement.settlement_type === 'rate_cut' && (
+              {/* Rate per gram - for rate_cut and money_to_fine */}
+              {(editingSettlement.settlement_type === 'rate_cut' || editingSettlement.settlement_type === 'money_to_fine') && (
                 <div>
                   <Label className="text-base font-semibold dark:text-stone-200">Rate per Gram (₹)</Label>
                   <Input
@@ -1325,6 +1330,22 @@ const LedgerView = () => {
                       </span>
                     )}
                   </p>
+                </div>
+              )}
+
+              {/* Cash converted - for money_to_fine */}
+              {editingSettlement.settlement_type === 'money_to_fine' && (
+                <div>
+                  <Label className="text-base font-semibold dark:text-stone-200">Cash Converted (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editingSettlement.cash_paid || ''}
+                    onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
+                    className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
+                    placeholder="e.g., 3019"
+                  />
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Reduces cash payable; the grams above are added to fine payable.</p>
                 </div>
               )}
 
@@ -1427,6 +1448,14 @@ const LedgerView = () => {
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
                     </span>
                   </div>
+                  {(supplierDetails.calculation_breakdown.fine_calculation.total_money_to_fine_added || 0) > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-stone-700 dark:text-stone-300">Money to Fine Added:</span>
+                      <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">
+                        +{supplierDetails.calculation_breakdown.fine_calculation.total_money_to_fine_added.toFixed(3)}g
+                      </span>
+                    </div>
+                  )}
                   <hr className="border-[#D9C9A8] dark:border-[#6B5836] my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
                     <span className="text-[#7A591D] dark:text-[#E9D9B4]">BALANCE:</span>
@@ -1460,7 +1489,7 @@ const LedgerView = () => {
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-stone-700 dark:text-stone-300">Total Cash Paid:</span>
+                    <span className="text-stone-700 dark:text-stone-300">Total Cash Paid / Converted:</span>
                     <span className="font-bold text-destructive text-lg">
                       -₹{supplierDetails.calculation_breakdown.cash_calculation.total_cash_paid.toLocaleString()}
                     </span>

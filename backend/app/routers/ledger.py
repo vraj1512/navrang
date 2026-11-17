@@ -210,6 +210,11 @@ async def get_ledger(
                     cash_paid = settlement.get('cash_paid') or 0  # Handle None and missing values
                     if cash_paid > 0:
                         total_cash -= cash_paid  # Subtract actual cash paid
+                elif settlement['settlement_type'] == 'money_to_fine':
+                    # Translation, not a payment: the cash debt is replaced by
+                    # a fine debt at the agreed rate. Cash down, fine up.
+                    total_fine += settlement['amount']
+                    total_cash -= settlement.get('cash_paid') or 0
                 elif settlement['settlement_type'] == 'money':
                     # CRITICAL FIX: Use cash_paid for money settlements (more explicit)
                     cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
@@ -416,6 +421,40 @@ async def get_supplier_ledger(
                     "created_by": settlement.get('created_by'),
                     "created_by_name": settlement.get('created_by_name')
                 })
+            elif settlement['settlement_type'] == 'money_to_fine':
+                fine_grams = settlement['amount']
+                cash_paid = settlement.get('cash_paid') or 0
+                rate = settlement.get('rate_per_gram')
+                if not rate and fine_grams:
+                    rate = round(cash_paid / fine_grams, 2)
+
+                # Cash is converted into fine, so the fine balance grows.
+                total_fine += fine_grams
+                total_cash -= cash_paid
+
+                amount_str = f"₹{cash_paid:,.2f} → +{fine_grams:g}g"
+                if rate:
+                    amount_str += f" @ ₹{rate:g}/g"
+
+                settlement_details.append({
+                    "id": settlement['id'],
+                    "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
+                    "date": settlement['settlement_date'],
+                    "firm_id": settlement.get('firm_id') or 'NJ',
+                    "display_order": settlement.get('display_order'),
+                    "type": "Money to Fine",
+                    "settlement_type": "money_to_fine",
+                    "amount": fine_grams,
+                    "rate_per_gram": rate,
+                    "cash_paid": cash_paid,
+                    "amount_display": amount_str,
+                    "notes": settlement.get('notes', ''),
+                    "voucher_image": settlement.get('voucher_image'),
+                    "courier": settlement.get('courier'),
+                    "insurance_value": settlement.get('insurance_value'),
+                    "created_by": settlement.get('created_by'),
+                    "created_by_name": settlement.get('created_by_name')
+                })
 
         # 🚨 CRITICAL FIX: Get supplier returns and subtract from fine balance
         # IMPORTANT: Only fetch non-deleted returns
@@ -470,10 +509,17 @@ async def get_supplier_ledger(
         total_entries_fine = sum(e['entry_fine_total'] for e in entry_details)
         total_entries_cash = sum(e['entry_cash_total'] for e in entry_details)
 
-        total_settlements_fine = sum(s['amount'] for s in settlement_details if s['settlement_type'] in ['fine_metal', 'rate_cut'])
+        total_settlements_fine = sum(
+            s['amount'] for s in settlement_details
+            if s['settlement_type'] in ['fine_metal', 'rate_cut']
+        )
+        total_money_to_fine_fine = sum(
+            s['amount'] for s in settlement_details if s['settlement_type'] == 'money_to_fine'
+        )
         total_settlements_cash = sum(s['amount'] for s in settlement_details if s['settlement_type'] == 'money')
         total_rate_cut_cash = sum(s.get('cash_equivalent', 0) for s in settlement_details if s['settlement_type'] == 'rate_cut')
         total_rate_cut_cash_paid = sum(s.get('cash_paid', 0) for s in settlement_details if s['settlement_type'] == 'rate_cut')
+        total_money_to_fine_cash = sum(s.get('cash_paid', 0) for s in settlement_details if s['settlement_type'] == 'money_to_fine')
 
         total_returns_fine = sum(r['amount'] for r in return_details)
 
@@ -490,15 +536,29 @@ async def get_supplier_ledger(
                 "fine_calculation": {
                     "total_from_entries": round(total_entries_fine, 3),
                     "total_settled": round(total_settlements_fine, 3),
+                    "total_money_to_fine_added": round(total_money_to_fine_fine, 3),
                     "total_returned": round(total_returns_fine, 3),
-                    "formula": f"{total_entries_fine:.3f}g (entries) - {total_settlements_fine:.3f}g (settlements) - {total_returns_fine:.3f}g (returns) = {total_fine:.3f}g",
+                    "formula": (
+                        f"{total_entries_fine:.3f}g (entries) - {total_settlements_fine:.3f}g (settlements)"
+                        f" - {total_returns_fine:.3f}g (returns) + {total_money_to_fine_fine:.3f}g (money to fine)"
+                        f" = {total_fine:.3f}g"
+                    ),
                     "balance": round(total_fine, 3)
                 },
                 "cash_calculation": {
                     "total_from_entries": round(total_entries_cash, 2),
                     "total_rate_cut_added": round(total_rate_cut_cash, 2),
-                    "total_cash_paid": round(total_settlements_cash + total_rate_cut_cash_paid, 2),
-                    "formula": f"₹{total_entries_cash:.2f} (entries) + ₹{total_rate_cut_cash:.2f} (rate cuts) - ₹{total_settlements_cash + total_rate_cut_cash_paid:.2f} (payments) = ₹{total_cash:.2f}",
+                    "total_cash_paid": round(
+                        total_settlements_cash + total_rate_cut_cash_paid + total_money_to_fine_cash, 2
+                    ),
+                    "total_money_to_fine": round(total_money_to_fine_cash, 2),
+                    "formula": (
+                        f"₹{total_entries_cash:.2f} (entries) + ₹{total_rate_cut_cash:.2f} (rate cuts)"
+                        f" - ₹{total_settlements_cash:.2f} (cash payments)"
+                        f" - ₹{total_rate_cut_cash_paid:.2f} (rate-cut payments)"
+                        f" - ₹{total_money_to_fine_cash:.2f} (money to fine)"
+                        f" = ₹{total_cash:.2f}"
+                    ),
                     "balance": round(total_cash, 2)
                 },
                 "counts": {
@@ -535,7 +595,7 @@ async def supplier_statement_pdf(
     balance, for reconciling against the supplier's handwritten diary.
 
     Read-only. Mirrors the same fine-balance maths as GET /ledger/supplier/{id}
-    (fine = entries.fine_payable − settlements(fine_metal+rate_cut) − returns)
+    (fine = entries.fine_payable − settlements(fine_metal+rate_cut+money_to_fine) − returns)
     so the closing balance matches the dashboard. Optional ?from=&to= (YYYY-MM-DD)
     narrows the period; transactions before `from` roll into the opening balance.
     """
@@ -598,6 +658,15 @@ async def supplier_statement_pdf(
             txns.append({"date": d, "ref": f"S-{s['id'][-6:]}", "particulars": part,
                          "purity": "", "gross": 0.0, "net": 0.0, "fine_in": 0.0, "fine_out": amt,
                          "cash_delta": cdelta})
+        elif st == "money_to_fine":
+            amt = _f(s.get("amount"))
+            cash = _f(s.get("cash_paid"))
+            rate = _f(s.get("rate_per_gram"))
+            rate_txt = f" @ Rs.{rate:g}/g" if rate else ""
+            txns.append({"date": d, "ref": f"S-{s['id'][-6:]}",
+                         "particulars": f"Money converted to fine Rs.{cash:,.2f} -> +{amt:g}g{rate_txt}",
+                         "purity": "", "gross": 0.0, "net": 0.0, "fine_in": amt, "fine_out": 0.0,
+                         "cash_delta": -cash})
         elif st == "money":
             cash = _f(s.get("cash_paid")) or _f(s.get("amount"))
             txns.append({"date": d, "ref": f"S-{s['id'][-6:]}", "particulars": f"Cash payment Rs.{cash:,.2f}",

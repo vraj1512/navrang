@@ -49,6 +49,7 @@ export const SETTLEMENT_KIND = {
   fine_metal: 'metal',
   rate_cut: 'rate',
   money: 'cash',
+  money_to_fine: 'm2f',
 };
 
 export const toSettlement = (settlement, supplierId, supplierName) => {
@@ -160,6 +161,11 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     settledRows.filter((s) => s.kind === 'metal' || s.kind === 'rate'),
     (s) => s.amount
   );
+  // Money-to-fine translates cash into fine, so these grams ADD to the balance.
+  const fineFromMoney = sum(
+    settledRows.filter((s) => s.kind === 'm2f'),
+    (s) => s.amount
+  );
   const returnedFine = sum(
     settledRows.filter((s) => s.kind === 'ret'),
     (s) => s.amount
@@ -176,28 +182,38 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     settledRows.filter((s) => s.kind === 'cash'),
     (s) => s.amount
   );
+  // Money-to-fine rows store grams in `amount`, so their cash lives in cashPaid.
+  const cashToFinePaid = sum(
+    settledRows.filter((s) => s.kind === 'm2f'),
+    (s) => s.cashPaid || 0
+  );
 
   const finePending = Number(payload?.total_fine_pending) || 0;
   const cashPending = Number(payload?.total_cash_pending) || 0;
 
-  const computedFinePending = entriesFine - settledFine - returnedFine;
-  const computedCashPending = entriesCash + rateCutCash - cashPaid - rateCutPaid;
+  const computedFinePending = entriesFine - settledFine - returnedFine + fineFromMoney;
+  const computedCashPending =
+    entriesCash + rateCutCash - cashPaid - rateCutPaid - cashToFinePaid;
 
   const fineClearedPct =
-    entriesFine > 0 ? Math.min(100, ((settledFine + returnedFine) / entriesFine) * 100) : 0;
+    entriesFine > 0
+      ? Math.max(0, Math.min(100, ((settledFine + returnedFine - fineFromMoney) / entriesFine) * 100))
+      : 0;
 
   const cashObligation = entriesCash + rateCutCash;
-  const cashCleared = cashPaid + rateCutPaid;
+  const cashCleared = cashPaid + rateCutPaid + cashToFinePaid;
   const cashClearedPct = cashObligation > 0 ? Math.min(100, (cashCleared / cashObligation) * 100) : 0;
 
   return {
     entriesFine,
     entriesCash,
     settledFine,
+    fineFromMoney,
     returnedFine,
     rateCutCash,
     rateCutPaid,
     cashPaid,
+    cashToFinePaid,
     finePending,
     cashPending,
     computedFinePending,

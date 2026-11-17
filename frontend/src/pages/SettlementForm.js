@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getSettlementAmountError } from "../features/settlements/settlementValidation";
+import { getSettlementAmountError, moneyToFineRate } from "../features/settlements/settlementValidation";
 import apiClient from "../utils/api";
 import { convertToApiUrl } from "../utils/imageUtils";
 import { Button } from "../components/ui/button";
@@ -33,6 +33,7 @@ const SettlementForm = () => {
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [settlementType, setSettlementType] = useState("");
   const [amount, setAmount] = useState("");
+  const [cashAmount, setCashAmount] = useState("");
   const [ratePerGram, setRatePerGram] = useState("11150");
   const [notes, setNotes] = useState("");
   const [voucherImages, setVoucherImages] = useState([]);
@@ -138,6 +139,9 @@ const SettlementForm = () => {
       newCash = current.cash + cashEquivalent;
     } else if (settlementType === "money") {
       newCash = current.cash - amountNum;
+    } else if (settlementType === "money_to_fine") {
+      newFine = current.fine + amountNum;
+      newCash = current.cash - (parseFloat(cashAmount) || 0);
     }
 
     return { newFine, newCash };
@@ -266,7 +270,16 @@ const SettlementForm = () => {
           toast.error("Please enter a valid rate per gram");
           return false;
         }
-        const amountError = getSettlementAmountError(settlementType, amount, getCurrentBalance());
+        if (settlementType === "money_to_fine" && (!cashAmount || parseFloat(cashAmount) <= 0)) {
+          toast.error("Please enter the cash to convert");
+          return false;
+        }
+        const amountError = getSettlementAmountError(
+          settlementType,
+          amount,
+          getCurrentBalance(),
+          cashAmount
+        );
         if (amountError) {
           toast.error(amountError);
           return false;
@@ -314,8 +327,18 @@ const SettlementForm = () => {
         supplier_name: selectedSupplier.name,
         settlement_type: settlementType,
         amount: parseFloat(amount),
-        rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) || null : null,
-        cash_paid: settlementType === "money" ? parseFloat(amount) : null,
+        rate_per_gram:
+          settlementType === "rate_cut"
+            ? parseFloat(ratePerGram) || null
+            : settlementType === "money_to_fine"
+              ? moneyToFineRate(cashAmount, amount) || null
+              : null,
+        cash_paid:
+          settlementType === "money"
+            ? parseFloat(amount)
+            : settlementType === "money_to_fine"
+              ? parseFloat(cashAmount)
+              : null,
         notes: notes || null,
         voucher_image: voucherImages[0] || null,  // legacy field: ledger/PDF paths read this
         voucher_images: voucherImages,  // full list (new multi-voucher support)
@@ -385,6 +408,7 @@ const SettlementForm = () => {
       setSelectedSupplier(null);
       setSettlementType("");
       setAmount("");
+      setCashAmount("");
       setRatePerGram("11150");
       setNotes("");
       setVoucherImages([]);
@@ -546,7 +570,7 @@ const SettlementForm = () => {
                   <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-3 block">
                     Settlement Type <span className="text-destructive">*</span>
                   </Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <button
                       type="button"
                       onClick={() => setSettlementType("fine_metal")}
@@ -583,6 +607,18 @@ const SettlementForm = () => {
                       <div className="font-semibold text-stone-900 dark:text-stone-100">Money</div>
                       <div className="text-xs text-stone-600 dark:text-stone-400 mt-1">Cash payment</div>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSettlementType("money_to_fine")}
+                      className={`p-4 rounded-lg border-2 transition-colors text-left ${
+                        settlementType === "money_to_fine"
+                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] ring-2 ring-[#D9C9A8] dark:ring-[#4A3D2A]'
+                          : 'border-stone-300 dark:border-stone-600 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:hover:border-[#4A3D2A]'
+                      }`}
+                    >
+                      <div className="font-semibold text-stone-900 dark:text-stone-100">Money to Fine</div>
+                      <div className="text-xs text-stone-600 dark:text-stone-400 mt-1">Convert cash to fine</div>
+                    </button>
                   </div>
                 </div>
 
@@ -594,15 +630,44 @@ const SettlementForm = () => {
                       {settlementType === "fine_metal" && " (in grams)"}
                       {settlementType === "rate_cut" && " (in grams to convert)"}
                       {settlementType === "money" && " (in ₹)"}
+                      {settlementType === "money_to_fine" && " (fine grams)"}
                     </Label>
                     <Input
                       type="number"
-                      step="0.01"
+                      step={settlementType === "money" ? "0.01" : "0.001"}
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       className="text-lg dark:bg-stone-700 dark:text-white dark:border-stone-600"
                       placeholder="0.00"
                     />
+                  </div>
+                )}
+
+                {/* Cash converted (for money_to_fine) */}
+                {settlementType === "money_to_fine" && (
+                  <div>
+                    <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                      Cash converted (₹) <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={cashAmount}
+                      onChange={(e) => setCashAmount(e.target.value)}
+                      className="text-lg dark:bg-stone-700 dark:text-white dark:border-stone-600"
+                      placeholder="0.00"
+                    />
+                    {amount && cashAmount && parseFloat(amount) > 0 && parseFloat(cashAmount) > 0 && (
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                        ₹{parseFloat(cashAmount).toFixed(2)} ÷ {amount}g =
+                        {' '}₹{moneyToFineRate(cashAmount, amount).toFixed(2)}/g
+                      </p>
+                    )}
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                      This reduces cash payable by the rupees above and adds the grams to fine payable.
+                      If each entry has its own rate, record one settlement per entry and put its id
+                      (for example E-577755) in Notes.
+                    </p>
                   </div>
                 )}
 
@@ -654,6 +719,12 @@ const SettlementForm = () => {
                       <p className="text-sm text-[hsl(var(--success))] mt-4 flex items-center">
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Subtracting ₹{amount} from cash payable
+                      </p>
+                    )}
+                    {settlementType === "money_to_fine" && (
+                      <p className="text-sm text-[hsl(var(--success))] mt-4 flex items-center">
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        Converting ₹{cashAmount || 0} into {amount}g fine (added to fine payable)
                       </p>
                     )}
                   </div>
@@ -888,18 +959,31 @@ const SettlementForm = () => {
                       {settlementType === "fine_metal" && "Fine Metal (999 eqv)"}
                       {settlementType === "rate_cut" && "Rate Cut ₹"}
                       {settlementType === "money" && "Money ₹"}
+                      {settlementType === "money_to_fine" && "Money to Fine"}
                     </span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                     <span className="text-stone-600 dark:text-stone-400">Amount:</span>
                     <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">
-                      {settlementType === "money" ? `₹${amount}` : `${amount}g`}
+                      {settlementType === "money"
+                        ? `₹${amount}`
+                        : settlementType === "money_to_fine"
+                          ? `₹${cashAmount} → ${amount}g`
+                          : `${amount}g`}
                     </span>
                   </div>
                   {settlementType === "rate_cut" && (
                     <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                       <span className="text-stone-600 dark:text-stone-400">Rate per Gram:</span>
                       <span className="font-semibold text-stone-900 dark:text-white">₹{ratePerGram}</span>
+                    </div>
+                  )}
+                  {settlementType === "money_to_fine" && (
+                    <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
+                      <span className="text-stone-600 dark:text-stone-400">Rate per Gram:</span>
+                      <span className="font-semibold text-stone-900 dark:text-white">
+                        ₹{moneyToFineRate(cashAmount, amount).toFixed(2)}
+                      </span>
                     </div>
                   )}
                 </div>

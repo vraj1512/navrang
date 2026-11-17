@@ -172,6 +172,22 @@ def test_settlement_validator_quantizes_wobbly_input():
     assert s.amount == 52300.0
 
 
+def test_money_to_fine_keeps_milligram_precision_and_derives_rate():
+    from app.models.settlement import SettlementCreate
+
+    s = SettlementCreate(
+        supplier_id="sup-1",
+        supplier_name="Samor Gold",
+        settlement_type="money_to_fine",
+        amount="0.201",
+        cash_paid="3019",
+    )
+
+    assert s.amount == 0.201
+    assert s.cash_paid == 3019.0
+    assert s.rate_per_gram == 15019.9
+
+
 def test_order_totals_quantity_never_creates_dust():
     from app.models.order import OrderItem
     item = OrderItem(

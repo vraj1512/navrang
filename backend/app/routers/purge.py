@@ -78,6 +78,9 @@ async def _calculate_supplier_balance(supplier_id: str) -> dict:
         elif settlement['settlement_type'] == 'money':
             cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
             total_cash -= cash_paid
+        elif settlement['settlement_type'] == 'money_to_fine':
+            total_fine += settlement['amount']
+            total_cash -= settlement.get('cash_paid') or 0
 
     # Subtract supplier returns
     returns_aggregation = [

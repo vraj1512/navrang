@@ -96,9 +96,12 @@ const MasterLedgerAnalytics = () => {
     const totalFineOutSettlements = settlements
       .filter(s => ['fine_metal', 'rate_cut'].includes(s.settlement_type))
       .reduce((sum, s) => sum + (s.amount || 0), 0);
+    const totalFineInMoneyToFine = settlements
+      .filter(s => s.settlement_type === 'money_to_fine')
+      .reduce((sum, s) => sum + (s.amount || 0), 0);
     const totalFineOutReturns = returns.reduce((sum, r) => sum + (r.amount || 0), 0);
     const totalFineOut = totalFineOutSettlements + totalFineOutReturns;
-    const netFineBalance = totalFineIn - totalFineOut;
+    const netFineBalance = totalFineIn + totalFineInMoneyToFine - totalFineOut;
 
     // Cash Calculations
     const totalCashIn = entries.reduce((sum, entry) => sum + (entry.entry_cash_total || 0), 0);
@@ -108,7 +111,10 @@ const MasterLedgerAnalytics = () => {
     const totalCashOutRateCuts = settlements
       .filter(s => s.settlement_type === 'rate_cut')
       .reduce((sum, s) => sum + (s.cash_paid || 0), 0);
-    const totalCashOut = totalCashOutPayments + totalCashOutRateCuts;
+    const totalCashOutMoneyToFine = settlements
+      .filter(s => s.settlement_type === 'money_to_fine')
+      .reduce((sum, s) => sum + (s.cash_paid || 0), 0);
+    const totalCashOut = totalCashOutPayments + totalCashOutRateCuts + totalCashOutMoneyToFine;
 
     // Rate cut conversions add to cash pending
     const rateCutConversions = settlements
@@ -139,6 +145,7 @@ const MasterLedgerAnalytics = () => {
     const settlementsByType = {
       fine_metal: { count: 0, amount: 0 },
       rate_cut: { count: 0, amount: 0, cash: 0 },
+      money_to_fine: { count: 0, amount: 0, cash: 0 },
       money: { count: 0, amount: 0 }
     };
 
@@ -147,7 +154,7 @@ const MasterLedgerAnalytics = () => {
       if (settlementsByType[type]) {
         settlementsByType[type].count += 1;
         settlementsByType[type].amount += s.amount || 0;
-        if (type === 'rate_cut') {
+        if (type === 'rate_cut' || type === 'money_to_fine') {
           settlementsByType[type].cash += s.cash_paid || 0;
         }
       }
@@ -484,7 +491,7 @@ const MasterLedgerAnalytics = () => {
                 <HandCoins className="h-6 w-6 text-[hsl(var(--success))]" />
                 Settlement Types
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Fine Metal Payments */}
                 {analytics.settlementsByType.fine_metal.count > 0 && (
                   <Card className="p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
@@ -517,6 +524,27 @@ const MasterLedgerAnalytics = () => {
                     {analytics.settlementsByType.rate_cut.cash > 0 && (
                       <p className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] mt-2">
                         ₹{analytics.settlementsByType.rate_cut.cash.toLocaleString('en-IN')} paid
+                      </p>
+                    )}
+                  </Card>
+                )}
+
+                {/* Money to Fine */}
+                {analytics.settlementsByType.money_to_fine.count > 0 && (
+                  <Card className="p-6 bg-muted border-2 border-border">
+                    <div className="flex items-center gap-3 mb-3">
+                      <RefreshCcw className="h-8 w-8 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                      <div>
+                        <p className="text-xs font-bold text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Money to Fine</p>
+                        <p className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9]">{analytics.settlementsByType.money_to_fine.count} conversions</p>
+                      </div>
+                    </div>
+                    <p className="text-2xl font-bold text-[#5C4A3F] dark:text-purple-100">
+                      +{analytics.settlementsByType.money_to_fine.amount.toFixed(3)}g
+                    </p>
+                    {analytics.settlementsByType.money_to_fine.cash > 0 && (
+                      <p className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] mt-2">
+                        ₹{analytics.settlementsByType.money_to_fine.cash.toLocaleString('en-IN')} paid
                       </p>
                     )}
                   </Card>

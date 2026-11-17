@@ -156,3 +156,51 @@ def test_supplier_rate_cut_subtracts_fine_once(monkeypatch):
 
     assert result["total_fine_pending"] == -1.0
     assert result["calculation_breakdown"]["fine_calculation"]["total_settled"] == 1.0
+
+
+def test_supplier_money_to_fine_converts_cash_into_fine(monkeypatch):
+    settlements = FindCollection(documents=[{
+        "id": "settlement-2",
+        "supplier_id": "supplier-1",
+        "settlement_type": "money_to_fine",
+        "settlement_date": "2026-07-22",
+        "amount": 0.201,
+        "cash_paid": 3019,
+        "rate_per_gram": 15019.9,
+    }])
+    entries = FindCollection(documents=[{
+        "id": "entry-1",
+        "entry_date": "2026-07-01",
+        "items": [{
+            "supplier_id": "supplier-1",
+            "fine_payable": 1.0,
+            "extra_charges": 5000,
+        }],
+    }])
+    monkeypatch.setattr(
+        ledger.database,
+        "db",
+        SimpleNamespace(
+            suppliers=FindCollection(one={"id": "supplier-1", "name": "Supplier One"}),
+            jewellery_entries=entries,
+            settlements=settlements,
+            supplier_returns=FindCollection(),
+        ),
+    )
+    monkeypatch.setattr(ledger, "get_cached", AsyncMock(return_value=None))
+    monkeypatch.setattr(ledger, "set_cached", AsyncMock())
+
+    result = asyncio.run(
+        ledger.get_supplier_ledger("supplier-1", request=test_request(), _={"id": "admin-1"})
+    )
+
+    assert result["total_fine_pending"] == 1.201
+    assert result["total_cash_pending"] == 1981.0
+    assert result["settlements"][0]["type"] == "Money to Fine"
+    assert "+0.201" in result["settlements"][0]["amount_display"]
+    assert result["calculation_breakdown"]["fine_calculation"]["total_settled"] == 0.0
+    assert (
+        result["calculation_breakdown"]["fine_calculation"]["total_money_to_fine_added"]
+        == 0.201
+    )
+    assert result["calculation_breakdown"]["cash_calculation"]["total_money_to_fine"] == 3019.0

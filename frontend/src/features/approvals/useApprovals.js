@@ -35,6 +35,9 @@ export const approvalAmount = (approval) => {
   // read like a zero-value settlement.
   if (approval.type === 'payment_deletion') return '—';
   if (data.settlement_type === 'money') return `₹${(Number(data.amount) || 0).toLocaleString('en-IN')}`;
+  if (data.settlement_type === 'money_to_fine') {
+    return `₹${(Number(data.cash_paid) || 0).toLocaleString('en-IN')} → +${(Number(data.amount) || 0).toFixed(3)} g`;
+  }
   return `${(Number(data.amount) || 0).toFixed(3)} g`;
 };
 
