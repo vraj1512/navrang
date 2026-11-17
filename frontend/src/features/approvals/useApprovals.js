@@ -15,6 +15,7 @@ export const approvalLabel = (approval) => {
     return approval.data?.items?.[0]?.supplier_name || 'Jewellery entry';
   }
   if (approval.type === 'ie1_huid_sale') return approval.data?.customer_name || 'HUID sale';
+  if (approval.type === 'stock_weight_change') return approval.data?.customer_name || 'Weight change';
   return approval.data?.supplier_name || approval.data?.supplier_id || 'Settlement';
 };
 
@@ -26,6 +27,10 @@ export const approvalAmount = (approval) => {
   }
   if (approval.type === 'supplier_return') return `${(Number(data.fine_metal_returned) || 0).toFixed(3)} g`;
   if (approval.type === 'ie1_huid_sale') return `₹${(Number(data.grand_total) || 0).toLocaleString('en-IN')}`;
+  if (approval.type === 'stock_weight_change') {
+    const grams = (data.weight_changes || []).reduce((total, change) => total + Math.abs(Number(change.difference_grams) || 0), 0);
+    return `₹${(Number(data.grand_total) || 0).toLocaleString('en-IN')} · ${grams.toFixed(3)} g`;
+  }
   // A payment deletion carries no amount: it removes one. Saying 0.000 g would
   // read like a zero-value settlement.
   if (approval.type === 'payment_deletion') return '—';
@@ -43,6 +48,7 @@ const TYPE_LABEL = {
   settlement: 'Settlement',
   supplier_return: 'Return',
   ie1_huid_sale: 'HUID sale',
+  stock_weight_change: 'Weight change',
   payment_deletion: 'Payment deletion',
 };
 

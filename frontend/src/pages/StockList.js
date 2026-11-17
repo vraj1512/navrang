@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Barcode, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Combine, Filter, ImageOff, Library, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, X } from 'lucide-react';
+import { AlertTriangle, Barcode, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Combine, Filter, ImageOff, Library, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, Weight, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -806,6 +806,14 @@ export default function StockList() {
                           OG {fmtWeight(it.og_net_weight_grams)}
                         </span>
                       )}
+                      {Number(it.original_net_weight_grams) > 0 && (
+                        <span
+                          className="ml-1.5 inline-flex items-center gap-1 rounded bg-[#F1ECE3] dark:bg-[#2A231D] px-1.5 py-0.5 font-semibold text-[#5C0E1B] dark:text-[#C89B4B]"
+                          title={it.weight_link_reason || 'Approved weight change: the tag now carries the billed weight'}
+                        >
+                          <Weight size={11} /> was {fmtWeight(it.original_net_weight_grams)}
+                        </span>
+                      )}
                       {it.huid ? ` · HUID ${it.huid}` : ''}
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}
@@ -813,6 +821,11 @@ export default function StockList() {
                     {(it.supplier_name || it.wastage_percent !== undefined) && (
                       <div className="mt-1 text-[11px] text-[#7A685C]">
                         {it.supplier_name || 'No supplier'} · supplier wastage {Number(it.wastage_percent || 0)}%
+                      </div>
+                    )}
+                    {Number(it.original_net_weight_grams) > 0 && it.weight_link_reason && (
+                      <div className="mt-1 text-[11px] text-[#5C0E1B] dark:text-[#C89B4B]">
+                        Weight approved: net {fmtWeight(it.original_net_weight_grams)} → {fmtWeight(it.net_weight_grams)} · {it.weight_link_reason}
                       </div>
                     )}
                     {it.set_group_id && (it.set_member_tags || []).length > 0 && (

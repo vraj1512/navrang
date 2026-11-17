@@ -51,4 +51,29 @@ describe('approval display helpers', () => {
     expect(approvalTypeLabel({ type: 'mystery' })).toBe('Approval');
     expect(approvalAmount({ type: 'mystery', data: { amount: 5 } })).toBe('5.000 g');
   });
+
+  test('a weight change reads as the customer, the bill, and the grams moved', () => {
+    const weightChange = {
+      type: 'stock_weight_change',
+      data: {
+        customer_name: 'Kishankumar Thesiya',
+        grand_total: 169510,
+        weight_changes: [
+          { tag_number: '15138', difference_grams: -0.66 },
+          { tag_number: '15139', difference_grams: 0.04 },
+        ],
+      },
+    };
+    expect(approvalLabel(weightChange)).toBe('Kishankumar Thesiya');
+    expect(approvalTypeLabel(weightChange)).toBe('Weight change');
+    // Absolute grams moved, both directions, never a negative total.
+    expect(approvalAmount(weightChange)).toBe('₹1,69,510 · 0.700 g');
+    expect(approvalSupplierId(weightChange)).toBe(null);
+  });
+
+  test('a weight change with no lines still shows the bill total', () => {
+    expect(
+      approvalAmount({ type: 'stock_weight_change', data: { grand_total: 0 } })
+    ).toBe('₹0 · 0.000 g');
+  });
 });

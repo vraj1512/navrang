@@ -12,6 +12,7 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import TakeMoneyModal from '../components/billing/TakeMoneyModal';
+import WeightChangeApprovalSheet from '../components/billing/WeightChangeApprovalSheet';
 import { canAdminEditFinalizedInvoice } from '../utils/invoiceCorrectionCalculations';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -56,6 +57,7 @@ export default function GSTQueue() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
   const [collectInv, setCollectInv] = useState(null); // invoice being collected
+  const [weightChange, setWeightChange] = useState(null); // { invoiceId, detail } awaiting admin approval
   const [removingId, setRemovingId] = useState(null);
   const reqIdRef = useRef(0);
   const finalizeKeysRef = useRef({});
@@ -133,7 +135,15 @@ export default function GSTQueue() {
       toast.success(`Finalized! ${data.invoice_number || ''}`);
       fetchQueue();
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Failed to finalize');
+      const detail = e?.response?.data?.detail || '';
+      // An altered piece (hook removed, length changed, pech removed) carries a
+      // lighter weight than its stock tag. Offer the admin approval right here.
+      if (/net weight does not match inventory/i.test(String(detail))) {
+        delete finalizeKeysRef.current[item.id];
+        setWeightChange({ invoiceId: item.id, detail: String(detail) });
+        return;
+      }
+      toast.error(detail || 'Failed to finalize');
     } finally { setBusy(null); }
   };
 
@@ -551,6 +561,15 @@ export default function GSTQueue() {
           invoice={collectInv}
           onClose={() => setCollectInv(null)}
           onDone={() => { fetchOutstanding(); }}
+        />
+      )}
+
+      {weightChange && (
+        <WeightChangeApprovalSheet
+          invoiceId={weightChange.invoiceId}
+          detail={weightChange.detail}
+          onRequested={setWeightChange}
+          onClose={() => { setWeightChange(null); fetchQueue(); }}
         />
       )}
 
