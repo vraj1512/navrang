@@ -400,8 +400,8 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
         },
     }
 
-    # v2 is the default; set INVOICE_TEMPLATE_VERSION=v1 for the old designs.
-    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
+    # v1 is the live design. v2 stays available for preview/iteration only.
+    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v1").strip().lower()
     if template_version == "v1":
         if template_format == "quotation":
             template_file = "v1_quotation.html"
@@ -509,11 +509,10 @@ def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_forma
         invoice, show_full_pii=show_full_pii, template_format=template_format
     )
     font_config = FontConfiguration()
-    # v1 is a fixed 210×297mm sheet and still needs the hard clamp. v2 sets its
-    # own @page margins and flows to a second page, so the clamp would clip it.
-    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
-    legacy_layout = template_version == "v1" or bool(invoice.get("irn"))
-    stylesheets = [CSS(string=_PDF_CSS)] if legacy_layout else []
+    # The editable templates now own their @page geometry. Only the legacy
+    # e-invoice clone still needs the old hard clamp; applying it to v1/v2
+    # would cut off their second page.
+    stylesheets = [CSS(string=_PDF_CSS)] if invoice.get("irn") else []
     try:
         return (
             HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)

@@ -6628,7 +6628,7 @@ async def get_invoice_html(
     # ── Render template ──
     template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
     template_dir = os.path.abspath(template_dir)
-    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
+    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v1").strip().lower()
     if template_version == "v1":
         if format == "quotation":
             template_file = "v1_quotation.html"
