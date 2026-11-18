@@ -262,11 +262,13 @@
   @page:first{@top-right{content:none;}}
   @media print{
     .sheet{
-      width:192mm!important;height:auto!important;min-height:284mm!important;
+      width:192mm!important;height:284mm!important;min-height:284mm!important;
       padding:0!important;margin:0!important;overflow:visible!important;
-      display:block!important;box-shadow:none!important;
+      display:flex!important;flex-direction:column;justify-content:space-between!important;box-shadow:none!important;
     }
     .footrule{display:none!important;}
+    .summary{flex:0 0 auto!important;margin-top:0!important;}
+    .left-stack{justify-content:flex-start!important;}
   }
   .masthead{gap:0!important;}
   .masthead > div:first-child{padding-right:8mm;}
@@ -302,7 +304,7 @@
   tr.totals-row td.num{font-size:7.2pt!important;}
   .pill.solid{background:rgba(181,138,58,.10)!important;color:var(--maroon)!important;border:0!important;border-left:1.2pt solid var(--gold)!important;padding:.25mm 1.5mm!important;text-transform:none!important;letter-spacing:0!important;}
   .stamp{display:none!important;}
-  .authority-stamp{width:18mm;height:18mm;margin:0 auto -6mm;}
+  .authority-stamp{width:14mm;height:14mm;margin:0 auto -3mm;}
   .corner{display:none!important;}
   .void-stamp{position:absolute;top:122mm;left:-12mm;right:-12mm;transform:rotate(-12deg);border-top:.9mm solid rgba(154,52,40,.22);border-bottom:.9mm solid rgba(154,52,40,.22);padding:3mm 0;text-align:center;font-family:'Cormorant Garamond';font-size:22pt;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:rgba(154,52,40,.32);z-index:20;}
 </style>
@@ -332,6 +334,7 @@
   <div class="corner bl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
   <div class="corner br"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
 
+  <div class="page-top">
   <!-- ============== MASTHEAD ============== -->
   <header class="masthead">
     <div>
@@ -472,6 +475,8 @@
     </table>
   </section>
 
+  </div>
+  <div class="page-mid">
   <!-- ============== SUMMARY ============== -->
   <section class="summary">
 
@@ -591,6 +596,7 @@
       <div class="who">Authorised Signatory</div>
     </div>
   </section>
+  </div>
 
   <!-- ============== FOOT RULE ============== -->
   <div class="footrule">
