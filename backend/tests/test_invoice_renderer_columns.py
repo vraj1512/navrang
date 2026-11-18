@@ -102,9 +102,9 @@ def test_v2_amounts_use_indian_grouping():
     assert _fmt_inr_indian("—") == "—"
 
 
-def test_v2_is_default_and_v1_is_the_rollback(monkeypatch):
+def test_v1_is_default_and_v2_is_the_preview(monkeypatch):
     monkeypatch.delenv("INVOICE_TEMPLATE_VERSION", raising=False)
-    assert 'class="endblock"' in render_invoice_html(_invoice())
-
-    monkeypatch.setenv("INVOICE_TEMPLATE_VERSION", "v1")
     assert 'class="corner tl"' in render_invoice_html(_invoice())
+
+    monkeypatch.setenv("INVOICE_TEMPLATE_VERSION", "v2")
+    assert 'class="endblock"' in render_invoice_html(_invoice())

@@ -62,8 +62,8 @@ def test_invoice_html_shows_average_rate_calculation_below_amount_words(monkeypa
     assert "6.890 g × ₹ 14,700.00/g" in html
     assert "₹ 717,405.50 ÷ 49.390 g" in html
     assert "Avg ₹ 14,525.32/g" in html
-    assert html.index("Amount Chargeable · in Words") < html.index("Average Rate Calculation")
-    assert html.index("Average Rate Calculation") < html.index("Payments Received")
+    assert html.index("Amount in words") < html.index("Average Rate Calculation")
+    assert html.index("Average Rate Calculation") < html.index("Payments received")
 
 
 @pytest.mark.parametrize("firm_id", ["NJ", "IE1"])
@@ -93,6 +93,6 @@ def test_average_rate_description_is_html_escaped(monkeypatch):
     invoice["items"][0]["description"] = '<img src=x onerror="alert(1)">'
     html = render(monkeypatch, invoice)
 
-    average_section = html[html.index("Average Rate Calculation"):html.index("Payments Received")]
+    average_section = html[html.index("Average Rate Calculation"):html.index("Payments received")]
     assert "<img src=x" not in average_section
     assert "&lt;img src=x" in average_section
