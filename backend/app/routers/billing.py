@@ -6579,10 +6579,16 @@ async def get_invoice_html(
                 else (invoice.get("invoice_number") or "DRAFT")
             ),
             "invoice_date": invoice_date,
+            "firm_id": invoice.get("firm_id") or "NJ",
+            "is_ie1": invoice.get("firm_id") == "IE1",
+            "is_quotation": format == "quotation",
+            "status": invoice.get("status") or "",
+            "is_b2b": is_b2b_html,
             "customer_display_name": customer_display_name,
             "customer_father_name": father_name,
             "customer_address_full": customer_address_full,
             "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
+            "customer_gstin": invoice_gstin,
             "customer_aadhar": aadhar,
             "customer_pan": pan,
             "line_items": items_data,
@@ -6597,6 +6603,8 @@ async def get_invoice_html(
             "taxable_formatted": fmt_inr(taxable),
             "cgst_formatted": fmt_inr(cgst_total),
             "sgst_formatted": fmt_inr(sgst_total),
+            "cgst_percent": float(tax.get("cgst_percent", 0) or 0),
+            "sgst_percent": float(tax.get("sgst_percent", 0) or 0),
             "igst_formatted": fmt_inr(igst_total),
             "igst_percent": igst_percent,
             "is_igst": is_igst,
@@ -6620,16 +6628,21 @@ async def get_invoice_html(
     # ── Render template ──
     template_dir = os.path.join(os.path.dirname(__file__), "..", "templates", "invoices")
     template_dir = os.path.abspath(template_dir)
-    if format == "quotation":
-        template_file = "v1_quotation.html"
-    elif invoice.get("firm_id") == "IE1":
-        template_file = "v1_ie1.html"
+    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
+    if template_version == "v1":
+        if format == "quotation":
+            template_file = "v1_quotation.html"
+        elif invoice.get("firm_id") == "IE1":
+            template_file = "v1_ie1.html"
+        elif invoice.get("irn"):
+            template_file = "v1_einvoice.html"
+        else:
+            template_file = "v1_editorial.html"
     elif invoice.get("irn"):
-        # NJ B2B invoice already e-invoiced → print the IRN/QR clone of the NJ
-        # template. Normal (non-e-invoiced) bills keep using v1_editorial.html.
+        # Keep the IRN/QR clone for B2B invoices that already carry an IRP QR.
         template_file = "v1_einvoice.html"
     else:
-        template_file = "v1_editorial.html"
+        template_file = "v2_invoice.html"
 
     # Embed logo images as base64 — uses module-level cache, disk read only once per startup.
     ctx["purity_decl"] = purity_decl
@@ -6646,6 +6659,8 @@ async def get_invoice_html(
         loader=FileSystemLoader(template_dir),
         autoescape=select_autoescape(enabled_extensions=("html",), default_for_string=False),
     )
+    from app.services.invoice_renderer import _fmt_inr_indian
+    env.filters["inr"] = _fmt_inr_indian
     template = env.get_template(template_file)
     html_content = template.render(**ctx)
 

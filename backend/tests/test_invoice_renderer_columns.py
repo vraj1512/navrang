@@ -12,7 +12,12 @@ import glob
 import os
 import tempfile
 
-from app.services.invoice_renderer import _ghat_display, render_invoice_html, render_invoice_pdf
+from app.services.invoice_renderer import (
+    _fmt_inr_indian,
+    _ghat_display,
+    render_invoice_html,
+    render_invoice_pdf,
+)
 
 
 def _invoice(**overrides):
@@ -88,3 +93,18 @@ def test_ghat_display_reads_the_raw_input_only():
     assert _ghat_display({"ghat_type": "weight", "ghat_value": 0.5}) == "0.500g"
     assert _ghat_display({"ghat_type": "amount", "ghat_amount": 500}) == "₹500.00"
     assert _ghat_display({}) == "—"
+
+
+def test_v2_amounts_use_indian_grouping():
+    assert _fmt_inr_indian("1209940.31") == "12,09,940.31"
+    assert _fmt_inr_indian("100000") == "1,00,000"
+    assert _fmt_inr_indian("+0.47") == "+0.47"
+    assert _fmt_inr_indian("—") == "—"
+
+
+def test_v2_is_default_and_v1_is_the_rollback(monkeypatch):
+    monkeypatch.delenv("INVOICE_TEMPLATE_VERSION", raising=False)
+    assert 'class="endblock"' in render_invoice_html(_invoice())
+
+    monkeypatch.setenv("INVOICE_TEMPLATE_VERSION", "v1")
+    assert 'class="corner tl"' in render_invoice_html(_invoice())

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates" / "invoices"
-DESIGNS = ["v1_editorial.html", "v1_einvoice.html", "v1_quotation.html", "v1_ie1.html"]
+DESIGNS = ["v1_editorial.html", "v1_einvoice.html", "v1_quotation.html", "v1_ie1.html", "v2_invoice.html"]
 
 
 @pytest.mark.parametrize("name", DESIGNS)
