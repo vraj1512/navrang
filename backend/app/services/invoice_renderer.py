@@ -69,6 +69,37 @@ def _fmt_inr(n) -> str:
     return f"{float(n):,.2f}"
 
 
+def _fmt_inr_indian(value) -> str:
+    """Regroup an already-formatted amount as 12,09,940.31 (v2 only).
+
+    The rest of the ERP keeps the western grouping it has always printed.
+    v2 opts in through the Jinja filter so old templates and API strings do
+    not change under existing callers.
+    """
+    if value is None:
+        return ""
+    s = str(value).strip()
+    if not s:
+        return s
+    sign = ""
+    if s[0] in "+-−":
+        sign, s = s[0], s[1:].strip()
+    core = re.sub(r"[^0-9.]", "", s)
+    if not core or core.count(".") > 1:
+        return str(value)
+    whole, dot, frac = core.partition(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        whole = ",".join(groups + [tail])
+    return sign + whole + (dot + frac if dot else "")
+
+
 def _fmt_num(n) -> str:
     if n is None:
         return "0"
@@ -290,6 +321,21 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
                       "amount_formatted": _fmt_inr(float(p.get("amount", 0) or 0))}
                      for p in (invoice.get("payments") or [])]
 
+    # ── Document variant ──
+    # v2 uses one template for NJ, IE1 and quotations; these flags drive the
+    # title, colour, tax rows and the "estimate" wording. v1 stays byte-for-byte
+    # untouched behind INVOICE_TEMPLATE_VERSION=v1.
+    is_quotation = template_format == "quotation"
+    firm_id = invoice.get("firm_id") or "NJ"
+    is_ie1 = firm_id == "IE1"
+    invoice_status = invoice.get("status") or ""
+    cgst_percent = float(tax.get("cgst_percent", 0) or 0)
+    sgst_percent = float(tax.get("sgst_percent", 0) or 0)
+    if cgst_total and not cgst_percent:
+        cgst_percent = 1.5
+    if sgst_total and not sgst_percent:
+        sgst_percent = 1.5
+
     # ── PII ──
     aadhar = invoice.get("customer_aadhar", "") or ""
     pan = invoice.get("customer_pan", "") or ""
@@ -309,10 +355,16 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
             "quotation_number": invoice.get("quotation_number") or "",
             "invoice_number":   invoice.get("invoice_number") or "DRAFT",
             "invoice_date":     invoice_date,
+            "firm_id":          firm_id,
+            "is_ie1":           is_ie1,
+            "is_quotation":     is_quotation,
+            "status":           invoice_status,
+            "is_b2b":           is_b2b,
             "customer_display_name": customer_display_name,
             "customer_father_name":  father_name,
             "customer_address_full": customer_address_full,
             "customer_phone":   invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
+            "customer_gstin":   invoice_gstin,
             "customer_aadhar":  aadhar,
             "customer_pan":     pan,
             "line_items":       items_data,
@@ -326,6 +378,8 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
             "taxable_formatted": _fmt_inr(taxable),
             "cgst_formatted":   _fmt_inr(cgst_total),
             "sgst_formatted":   _fmt_inr(sgst_total),
+            "cgst_percent":     cgst_percent,
+            "sgst_percent":     sgst_percent,
             "igst_formatted":   _fmt_inr(igst_total),
             "igst_percent":     igst_percent,
             "is_igst":          is_igst,
@@ -346,19 +400,28 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
         },
     }
 
-    if template_format == "quotation":
-        template_file = "v1_quotation.html"
-    elif invoice.get("firm_id") == "IE1":
-        template_file = "v1_ie1.html"
+    # v2 is the default; set INVOICE_TEMPLATE_VERSION=v1 for the old designs.
+    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
+    if template_version == "v1":
+        if template_format == "quotation":
+            template_file = "v1_quotation.html"
+        elif invoice.get("firm_id") == "IE1":
+            template_file = "v1_ie1.html"
+        elif invoice.get("irn"):
+            template_file = "v1_einvoice.html"
+        else:
+            template_file = "v1_editorial.html"
     elif invoice.get("irn"):
+        # Keep the IRN/QR clone for B2B invoices that already carry an IRP QR.
         template_file = "v1_einvoice.html"
     else:
-        template_file = "v1_editorial.html"
+        template_file = "v2_invoice.html"
     # 🔒 SECURITY (Sep 21 review #1): autoescape ON — same rule as billing.py.
     env = Environment(
         loader=FileSystemLoader(_TEMPLATE_DIR),
         autoescape=select_autoescape(enabled_extensions=("html",), default_for_string=False),
     )
+    env.filters["inr"] = _fmt_inr_indian
     return env.get_template(template_file).render(**ctx)
 
 
@@ -446,11 +509,16 @@ def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_forma
         invoice, show_full_pii=show_full_pii, template_format=template_format
     )
     font_config = FontConfiguration()
+    # v1 is a fixed 210×297mm sheet and still needs the hard clamp. v2 sets its
+    # own @page margins and flows to a second page, so the clamp would clip it.
+    template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v2").strip().lower()
+    legacy_layout = template_version == "v1" or bool(invoice.get("irn"))
+    stylesheets = [CSS(string=_PDF_CSS)] if legacy_layout else []
     try:
         return (
             HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)
             .write_pdf(
-                stylesheets=[CSS(string=_PDF_CSS)],
+                stylesheets=stylesheets,
                 font_config=font_config,
             )
         )

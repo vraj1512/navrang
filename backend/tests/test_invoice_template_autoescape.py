@@ -83,10 +83,11 @@ def _render(template_file: str, ctx: dict | None = None) -> str:
         loader=FileSystemLoader(os.path.abspath(TEMPLATE_DIR)),
         autoescape=select_autoescape(enabled_extensions=("html",), default_for_string=False),
     )
+    env.filters["inr"] = lambda value: value
     return env.get_template(template_file).render(**ctx)
 
 
-@pytest.mark.parametrize("template_file", ["v1_editorial.html", "v1_ie1.html", "v1_quotation.html"])
+@pytest.mark.parametrize("template_file", ["v1_editorial.html", "v1_ie1.html", "v1_quotation.html", "v2_invoice.html"])
 def test_customer_name_is_escaped(template_file):
     html = _render(template_file)
     assert "onerror=alert(1)" not in html, f"{template_file} rendered raw event handler"
@@ -115,3 +116,32 @@ def test_item_description_is_escaped():
     html = _render("v1_editorial.html", {"inv": invoice})
     # Escaped form keeps the text but kills the tag: &lt;img src=x onerror=alert(1)&gt;
     assert "&lt;img" in html or "&amp;lt;img" in html
+
+
+def test_v2_item_description_is_escaped():
+    invoice = dict(INVOICE)
+    invoice["line_items"] = [{
+        "description": EVIL,
+        "sub_description": "",
+        "purity": "22K",
+        "qty": 1,
+        "gross_weight": "10.000",
+        "less_weight": "0.500",
+        "net_weight": "9.500",
+        "rate_per_10g": "7000",
+        "making_formatted": "4750.00",
+        "amount_formatted": "71250.00",
+        "addons": [],
+        "ghat_display": "—",
+        "huid": "",
+    }]
+    html = _render("v2_invoice.html", {"inv": invoice})
+    assert "&lt;img" in html or "&amp;lt;img" in html
+
+
+def test_v2_customer_display_name_is_escaped():
+    invoice = dict(INVOICE)
+    invoice["customer_display_name"] = EVIL
+    html = _render("v2_invoice.html", {"inv": invoice})
+    assert "<img src=x" not in html
+    assert "&lt;img" in html

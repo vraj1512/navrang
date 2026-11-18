@@ -1,0 +1,753 @@
+<!DOCTYPE html><html lang="en"><head>
+<!-- Invoice v2: one A4 layout for NJ, IE1 and quotations. The v1 templates
+     stay untouched; set INVOICE_TEMPLATE_VERSION=v1 to roll back. -->
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ inv.invoice_number or inv.quotation_number or 'Invoice' }} — Navrang Jewellers</title>
+{% set ie1 = inv.firm_id == 'IE1' %}
+{% set quot = inv.is_quotation %}
+{% set cancelled = inv.status == 'Cancelled' %}
+{% set draft = inv.status == 'Draft' %}
+{% set doc_number = (inv.quotation_number or inv.invoice_number or '—') if quot else (inv.invoice_number or inv.quotation_number or '—') %}
+{% set doc_title = ('Estimate Quotation' if ie1 else 'GST Quotation') if quot else ('Estimate Invoice' if ie1 else 'Tax Invoice') %}
+{% set doc_kicker = ('Customer copy · not a tax invoice') if quot else ('Customer copy · estimate' if ie1 else 'Original for recipient') %}
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"></noscript>
+<style>
+  :root{
+    color-scheme:only light;
+    --paper:#FDFAF3;
+    --paper-edge:#F4EEDF;
+    --ink:#1F1612;
+    --ink-soft:#5C4A3F;
+    --ink-mute:#8A7565;
+    --maroon:#5C0E1B;
+    --maroon-soft:#7A1F2E;
+    --gold:#B58A3A;
+    --gold-soft:#D9B97A;
+    --rule:#D9C9A8;
+    --paid:#1F6A3F;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --sans:'Inter Tight', system-ui, -apple-system, sans-serif;
+    --serif:'Cormorant Garamond', Georgia, serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:#E7E0D1;
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+    font-feature-settings:"tnum";
+  }
+  /* A4 paper. No fixed height: long bills flow to page two instead of clipping. */
+  .sheet{
+    width:184mm;
+    min-height:276mm;
+    padding:12mm 13mm 8mm;
+    margin:18px auto;
+    background:var(--paper);
+    position:relative;
+    box-sizing:content-box;
+    box-shadow:0 1px 3px rgba(0,0,0,.08), 0 20px 54px rgba(50,30,10,.16);
+    font-size:7.8pt;
+    line-height:1.38;
+  }
+  .sheet > *{position:relative;z-index:2;}
+  .watermark{
+    position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;overflow:hidden;
+  }
+  .watermark span{
+    font-family:var(--serif);font-weight:600;font-size:72pt;color:var(--maroon);
+    opacity:.019;transform:rotate(-20deg);white-space:nowrap;
+  }
+  .watermark span em{font-style:italic;font-weight:500;color:var(--ink);}
+  .cancel-mark{
+    position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-weight:600;font-size:56pt;color:var(--maroon);
+    opacity:.08;transform:rotate(-18deg);pointer-events:none;white-space:nowrap;
+  }
+  /* ---------- Masthead ---------- */
+  table.masthead{width:100%;border-collapse:collapse;border-bottom:1.1pt solid var(--ink);}
+  table.masthead td{vertical-align:top;padding:0 0 3.2mm;}
+  table.masthead td.brand{padding-right:7mm;}
+  .brand-lockup{display:flex;align-items:flex-start;}
+  .brand-lockup img{width:17mm;height:17mm;object-fit:contain;flex:none;margin-right:3.4mm;}
+  .wordmark{font-family:var(--serif);font-weight:600;font-size:24pt;line-height:.92;color:var(--maroon);}
+  .wordmark em{font-style:italic;font-weight:500;color:var(--ink);}
+  .tagline{font-family:var(--serif);font-style:italic;font-size:8.2pt;color:var(--ink-soft);margin-top:1.2mm;}
+  .firm-lines{margin-top:2.2mm;font-size:6.4pt;line-height:1.5;color:var(--ink-soft);}
+  .firm-lines b{font-weight:600;color:var(--ink);}
+  .ie-mark{font-family:var(--serif);font-weight:600;font-size:38pt;line-height:.86;color:var(--maroon);}
+  .ie-sub{font-family:var(--serif);font-style:italic;font-size:9pt;color:var(--ink-soft);margin-top:1.5mm;}
+  table.masthead td.docmeta{width:78mm;text-align:right;padding-left:7mm;border-left:.5pt solid var(--rule);}
+  .kicker{font-size:6.1pt;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);}
+  .doctitle{font-family:var(--serif);font-weight:600;font-size:19pt;line-height:1;color:var(--ink);margin:1.6mm 0 2.2mm;}
+  table.metagrid{width:100%;border-collapse:collapse;text-align:left;border-top:.5pt solid var(--rule);}
+  table.metagrid td{width:50%;padding:1.25mm 0;border-bottom:.5pt solid rgba(217,201,168,.62);vertical-align:top;}
+  table.metagrid td:first-child{padding-right:3mm;}
+  .metagrid span{display:block;font-size:5.7pt;color:var(--ink-mute);line-height:1.2;}
+  .metagrid b{display:block;font-family:var(--mono);font-size:6.9pt;font-weight:600;line-height:1.3;margin-top:.2mm;overflow-wrap:break-word;}
+  .status{display:inline-block;margin-top:1.6mm;border:.6pt solid var(--maroon);color:var(--maroon);padding:.35mm 2mm;font-size:5.7pt;font-weight:600;letter-spacing:.1em;text-transform:uppercase;}
+  /* ---------- Party ---------- */
+  .party{margin-top:4mm;padding:3.2mm 4.5mm 2.2mm;background:var(--paper-edge);border-left:2pt solid var(--gold);}
+  .party-head{display:flex;align-items:baseline;justify-content:space-between;}
+  .party-head .label,.field span,.words .label,.terms h3,.payblock h3,.note-label{font-size:5.9pt;font-weight:600;color:var(--ink-mute);letter-spacing:.08em;text-transform:uppercase;}
+  .party-name{font-family:var(--serif);font-weight:600;font-size:15pt;line-height:1.05;margin-top:1mm;}
+  .party-rel{font-size:7.2pt;font-style:italic;color:var(--ink-soft);margin-top:.5mm;}
+  .party-address{margin-top:2mm;padding-top:1.3mm;border-top:.4pt solid rgba(181,138,58,.34);}
+  .party-address p{margin:.3mm 0 0;font-size:7.3pt;line-height:1.4;color:var(--ink-soft);}
+  table.party-fields{width:100%;border-collapse:collapse;margin-top:1.2mm;}
+  table.party-fields td{padding:1mm 4mm 1mm 0;border-top:.4pt solid rgba(181,138,58,.34);vertical-align:top;}
+  table.party-fields td + td{padding-left:4mm;border-left:.4pt solid rgba(181,138,58,.24);}
+  .field span{display:block;margin-bottom:.3mm;}
+  .field p{margin:0;font-size:7.3pt;line-height:1.35;color:var(--ink-soft);}
+  .field.mono p{font-family:var(--mono);font-size:7.1pt;color:var(--ink);}
+  /* ---------- Items ---------- */
+  .items{margin-top:4.2mm;}
+  .section-head{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:1.5mm;border-bottom:1pt solid var(--ink);}
+  .section-head h2{font-family:var(--serif);font-weight:600;font-size:12pt;line-height:1;color:var(--maroon);margin:0;}
+  .section-head .stats{font-size:6.2pt;color:var(--ink-mute);}
+  .section-head .stats b{color:var(--ink);font-weight:600;}
+  table.items{width:100%;border-collapse:collapse;table-layout:fixed;}
+  table.items thead{display:table-header-group;}
+  table.items thead th{
+    text-align:right;font-family:var(--sans);font-weight:600;font-size:6.1pt;color:var(--ink-soft);
+    padding:1.7mm 1mm 1.3mm;border-bottom:.7pt solid var(--gold);vertical-align:bottom;white-space:nowrap;
+  }
+  table.items thead th.left{text-align:left;}
+  table.items thead th.ctr{text-align:center;}
+  table.items thead th .sub{display:block;font-weight:400;font-size:5.5pt;color:var(--ink-mute);margin-top:.2mm;}
+  table.items tbody td{padding:1.5mm 1mm;vertical-align:top;border-bottom:.5pt dotted var(--rule);}
+  table.items tbody tr.item-row td{padding-bottom:.4mm;}
+  table.items tbody tr.sub-row td{padding-top:0;padding-bottom:1.4mm;border-bottom:.5pt solid var(--rule);}
+  tr{page-break-inside:avoid;}
+  .idx{font-family:var(--mono);font-size:6.2pt;color:var(--ink-mute);text-align:left;}
+  .desc .name{font-size:8pt;font-weight:600;line-height:1.3;color:var(--ink);}
+  .desc .meta{font-size:6.3pt;color:var(--ink-mute);line-height:1.3;margin-top:.4mm;}
+  .purity{font-size:6.8pt;text-align:center;color:var(--ink-soft);}
+  .qty{font-family:var(--mono);font-size:6.8pt;text-align:center;}
+  .num{font-family:var(--mono);font-size:7.1pt;text-align:right;white-space:nowrap;}
+  .huid{display:inline-block;font-family:var(--mono);font-size:6.1pt;color:var(--maroon);border-left:1.4pt solid var(--gold);padding-left:1.5mm;margin:0 2mm .6mm 0;overflow-wrap:break-word;}
+  .huid b{color:var(--gold);font-weight:600;letter-spacing:.06em;}
+  .addons{display:flex;flex-wrap:wrap;margin-top:.5mm;}
+  .addon{width:49%;display:flex;align-items:baseline;padding:.7mm 0;border-bottom:.4pt dotted rgba(217,201,168,.8);}
+  .addon:nth-child(odd){margin-right:2%;}
+  .a-name{flex:1;font-size:6.4pt;line-height:1.25;color:var(--ink-soft);padding-right:1.2mm;}
+  .a-calc{font-family:var(--mono);font-size:5.7pt;color:var(--ink-mute);padding-right:1.5mm;white-space:nowrap;}
+  .a-amt{font-family:var(--mono);font-size:6.3pt;color:var(--ink);white-space:nowrap;}
+  tr.subtotal td{padding:1.9mm 1mm;background:var(--paper-edge);border-top:.8pt solid var(--ink);border-bottom:.8pt solid var(--ink);font-weight:600;}
+  tr.subtotal td.label{font-size:6.7pt;text-align:left;}
+  tr.subtotal td.num{font-size:6.9pt;}
+  /* ---------- Summary ---------- */
+  table.summary{width:100%;border-collapse:collapse;margin-top:4.4mm;}
+  table.summary td{vertical-align:top;padding:0;}
+  table.summary td.summary-left{width:104mm;padding-right:7mm;}
+  table.summary td.totals-cell{width:80mm;}
+  .words{background:var(--paper-edge);border-left:2pt solid var(--gold);padding:3mm 3.6mm;}
+  .words .label{margin-bottom:.8mm;}
+  .words p{margin:0;font-family:var(--serif);font-size:8.2pt;line-height:1.45;color:var(--ink);}
+  .words p b{font-weight:600;}
+  .words small{display:block;margin-top:1mm;font-family:var(--sans);font-size:6.2pt;color:var(--ink-mute);line-height:1.35;}
+  .payblock{margin-top:4mm;page-break-inside:avoid;}
+  .payblock .section-head{padding-bottom:1.2mm;border-bottom:.6pt solid var(--gold);}
+  .payblock h3{font-family:var(--serif);font-weight:600;font-size:9.6pt;color:var(--ink);margin:0;text-transform:none;letter-spacing:0;}
+  .payblock .count{font-size:6.1pt;color:var(--ink-mute);}
+  table.pay{width:100%;border-collapse:collapse;table-layout:fixed;}
+  table.pay th{text-align:left;font-size:5.7pt;font-weight:600;color:var(--ink-mute);padding:1.3mm .6mm;border-bottom:.4pt solid var(--rule);}
+  table.pay th.num{text-align:right;}
+  table.pay td{font-size:6.6pt;padding:1.3mm .6mm;border-bottom:.4pt dotted var(--rule);vertical-align:top;}
+  table.pay td.mode{font-weight:500;color:var(--ink);}
+  table.pay td.ref{font-family:var(--mono);font-size:6pt;color:var(--ink-soft);overflow-wrap:break-word;}
+  table.pay td.num{font-family:var(--mono);font-size:6.6pt;text-align:right;white-space:nowrap;}
+  .note{margin-top:4mm;padding-left:3mm;border-left:1.4pt solid var(--rule);font-size:6.5pt;line-height:1.4;color:var(--ink-soft);}
+  .note .note-label{display:block;margin-bottom:.4mm;}
+  .totals{border-top:1.1pt solid var(--ink);align-self:start;}
+  .trow{display:flex;align-items:baseline;justify-content:space-between;padding:1.35mm 0;border-bottom:.4pt dotted var(--rule);}
+  .trow .k{font-size:6.8pt;color:var(--ink-soft);padding-right:3mm;}
+  .trow .v{font-family:var(--mono);font-size:7.3pt;font-weight:500;color:var(--ink);white-space:nowrap;}
+  .trow.total{border-top:.8pt solid var(--ink);border-bottom:0;margin-top:1mm;padding:2.1mm 0 1.6mm;}
+  .trow.total .k{font-size:8.5pt;font-weight:600;color:var(--ink);}
+  .trow.total .v{font-size:10pt;font-weight:600;}
+  .trow.balance{background:var(--maroon);border:0;margin-top:1.6mm;padding:2.5mm 3mm;}
+  .trow.balance .k{font-size:8pt;font-weight:600;color:#F4D8AA;padding-right:2mm;}
+  .trow.balance .v{font-size:12pt;font-weight:600;color:#fff;}
+  .due{margin-top:1.8mm;font-size:6.4pt;color:var(--maroon);text-align:right;}
+  .paid{
+    margin-top:3.2mm;margin-left:auto;width:38mm;text-align:center;border:1.2pt double var(--paid);color:var(--paid);
+    font-family:var(--serif);font-style:italic;font-weight:600;font-size:9.4pt;padding:1mm 5mm;
+    transform:rotate(-3deg);page-break-inside:avoid;
+  }
+  .quote-note{margin-top:2.4mm;font-size:6.3pt;line-height:1.4;color:var(--ink-mute);}
+  /* ---------- Trust ---------- */
+  table.trust{width:100%;border-collapse:collapse;margin-top:3.2mm;border-top:.5pt solid var(--rule);border-bottom:.5pt solid var(--rule);page-break-inside:avoid;}
+  table.trust td{vertical-align:top;padding:1.8mm 3mm;border-left:.5pt solid var(--rule);}
+  table.trust td:first-child{border-left:0;padding-left:0;}
+  .trust-item .k{font-size:5.7pt;font-weight:600;color:var(--gold);margin-bottom:.5mm;}
+  .trust-item .v{font-family:var(--serif);font-size:8.2pt;font-weight:600;line-height:1.2;color:var(--ink);}
+  .trust-item small{display:block;font-family:var(--sans);font-size:5.9pt;font-weight:400;line-height:1.35;color:var(--ink-mute);margin-top:.4mm;}
+  .trust-item.bis{display:flex;align-items:center;}
+  .trust-item.bis img{width:8mm;height:8mm;object-fit:contain;margin-right:2mm;flex:none;}
+  .trust-ie1{margin-top:3.2mm;padding:1.8mm 0;border-top:.5pt solid var(--rule);border-bottom:.5pt solid var(--rule);font-size:6.4pt;color:var(--ink-soft);}
+  .trust-ie1 b{font-weight:600;color:var(--ink);}
+  .endblock{page-break-inside:avoid;}
+  /* ---------- Terms + signatures ---------- */
+  table.terms-sign{width:100%;border-collapse:collapse;margin-top:2.5mm;page-break-inside:avoid;}
+  table.terms-sign td{vertical-align:top;padding:0;}
+  table.terms-sign td.terms{width:108mm;padding-right:7mm;}
+  .terms h3{font-family:var(--serif);font-weight:600;font-size:9.2pt;color:var(--ink);margin:0 0 1.6mm;text-transform:none;letter-spacing:0;}
+  .terms ol{margin:0;padding-left:4.2mm;font-size:6.2pt;line-height:1.42;color:var(--ink-soft);}
+  .terms li{margin-bottom:.8mm;padding-left:.4mm;}
+  .terms li b{font-weight:600;color:var(--ink);}
+  table.terms-sign td.sigcell{width:38mm;padding-left:5mm;border-left:.5pt solid var(--rule);vertical-align:bottom;}
+  .sig-space{height:10mm;display:flex;align-items:flex-end;justify-content:center;}
+  .sig-space img{height:14mm;width:auto;max-width:100%;object-fit:contain;display:block;margin-bottom:-3mm;opacity:.92;mix-blend-mode:multiply;}
+  .sig-line{border-top:.6pt solid var(--ink-soft);padding-top:.9mm;font-size:5.8pt;color:var(--ink-mute);}
+  .sig-who{font-family:var(--serif);font-style:italic;font-size:7.6pt;color:var(--ink);margin-top:.2mm;}
+  /* ---------- Foot ---------- */
+  .foot{margin-top:2.5mm;padding-top:3mm;border-top:.5pt solid var(--gold-soft);display:flex;justify-content:space-between;align-items:flex-end;font-size:5.7pt;line-height:1.4;color:var(--ink-mute);}
+  .foot b{font-weight:600;color:var(--ink-soft);}
+  .foot .right{text-align:right;}
+  /* ---------- Toolbar ---------- */
+  .toolbar{
+    position:fixed;top:14px;right:14px;z-index:20;display:flex;align-items:center;gap:6px;
+    max-width:calc(100vw - 28px);background:var(--ink);color:var(--paper);padding:6px;
+    border-radius:10px;font-family:var(--sans);font-size:11px;box-shadow:0 8px 22px rgba(0,0,0,.22);
+  }
+  .toolbar-title{padding:6px 8px;color:#D9C9A8;white-space:nowrap;}
+  .toolbar button{
+    background:transparent;color:inherit;border:1px solid rgba(255,255,255,.18);
+    min-height:36px;padding:0 12px;border-radius:6px;font:inherit;cursor:pointer;
+  }
+  .toolbar button:hover{background:rgba(255,255,255,.08);}
+  .toolbar .accent{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600;}
+  .toolbar .accent:hover{background:#C99C4B;}
+  .toolbar button:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px;}
+  #print-status{width:100%;text-align:center;font-size:10px;color:#F4D8AA;padding:0 6px 2px;}
+  @media (max-width:680px){
+    .toolbar{left:12px;right:12px;justify-content:center;flex-wrap:wrap;}
+    .toolbar-title{display:none;}
+    .toolbar button{flex:1;}
+  }
+  @media screen and (max-width:820px){
+    body{overflow-x:hidden;}
+    .sheet{margin-top:66px;}
+  }
+  @media (prefers-color-scheme:dark){
+    html{color-scheme:only light;}
+    body{background:#D6CBBA;}
+  }
+  @page{
+    size:A4;
+    margin:12mm 13mm 8mm;
+    background:#FDFAF3;
+    @top-right{
+      content:"{{ doc_number }} · continued";
+      font-family:'Inter Tight',sans-serif;
+      font-size:5.8pt;
+      color:#8A7565;
+      vertical-align:bottom;
+      padding-bottom:2mm;
+    }
+    @bottom-center{
+      content:"Page " counter(page) " of " counter(pages);
+      font-family:'Inter Tight',sans-serif;
+      font-size:5.8pt;
+      color:#8A7565;
+      vertical-align:top;
+      padding-top:2mm;
+    }
+    @bottom-left{
+      content:"Generated by Karat ERP · {{ doc_number }}";
+      font-family:'Inter Tight',sans-serif;
+      font-size:5.5pt;
+      color:#8A7565;
+      vertical-align:top;
+      padding-top:2mm;
+    }
+    @bottom-right{
+      content:"{{ 'IE1' if ie1 else 'Navrang Jewellers · Junagadh' }}";
+      font-family:'Inter Tight',sans-serif;
+      font-size:5.5pt;
+      color:#8A7565;
+      vertical-align:top;
+      padding-top:2mm;
+    }
+  }
+  @page:first{
+    @top-right{content:none;}
+  }
+  @media print{
+    html,body{background:#fff!important;color-scheme:only light!important;}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .sheet{
+      width:184mm;margin:0;box-shadow:none;background:var(--paper)!important;
+      min-height:274mm;padding:0;page-break-after:auto;
+      transform:none!important;margin-left:0!important;margin-bottom:0!important;
+    }
+    .toolbar{display:none!important;}
+    .foot{display:none!important;}
+    .summary,.trust,.terms-sign,.payblock,.sig{page-break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="toolbar-title">{{ doc_number }}</span>
+  <button type="button" onclick="goBack()" aria-label="Back to the app">&#8592; Back</button>
+  <button id="print-btn" class="accent" type="button" onclick="printInvoice()">Print / Save PDF</button>
+  <span id="print-status" role="status" aria-live="polite" style="display:none;"></span>
+</div>
+
+<div class="sheet">
+
+  {% if not ie1 %}
+  <div class="watermark" aria-hidden="true"><span>Navrang <em>Jewellers</em></span></div>
+  {% endif %}
+  {% if cancelled %}<div class="cancel-mark" aria-hidden="true">Cancelled</div>{% endif %}
+
+  <table class="masthead"><tr>
+    <td class="brand">
+      {% if ie1 %}
+        <div class="ie-mark">IE1</div>
+        <div class="ie-sub">Jewellery estimate</div>
+      {% else %}
+        <div class="brand-lockup">
+          {% if navrang_logo_b64 %}<img src="{{ navrang_logo_b64 }}" alt="Navrang Jewellers">{% endif %}
+          <div>
+            <div class="wordmark">Navrang <em>Jewellers</em></div>
+            <div class="tagline">Three generations of 22K trust · Junagadh, since 1992</div>
+            <div class="firm-lines">
+              Opp. COCO Bank, Choksi Bazar, Junagadh 362 001, Gujarat<br>
+              <b>+91 94294 20243</b> · +91 98982 35406<br>
+              GSTIN <b>24AAKFN2459A1ZK</b> · PAN AAKFN2459A · BIS 7817084
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </td>
+    <td class="docmeta">
+      <div class="kicker">{{ doc_kicker }}</div>
+      <div class="doctitle">{{ doc_title }}</div>
+      <table class="metagrid">
+        <tr>
+          <td><span>{{ 'Quotation no.' if quot else 'Invoice no.' }}</span><b>{{ doc_number }}</b></td>
+          <td><span>Date</span><b>{{ inv.invoice_date }}</b></td>
+        </tr>
+        {% if not ie1 %}
+        <tr>
+          <td><span>Place of supply</span><b>Gujarat (24)</b></td>
+          <td><span>HSN</span><b>7113</b></td>
+        </tr>
+        {% endif %}
+      </table>
+      {% if cancelled %}<span class="status">Cancelled</span>{% elif draft %}<span class="status">Draft</span>{% elif inv.status == 'Estimate' %}<span class="status">Estimate</span>{% endif %}
+    </td>
+  </tr></table>
+
+  <section class="party">
+    <div class="party-head">
+      <span class="label">Billed to</span>
+      {% if inv.is_b2b %}<span class="label" style="color:var(--gold);">Business</span>{% endif %}
+    </div>
+    <div class="party-name">{{ inv.customer_display_name }}</div>
+    {% if inv.customer_father_name %}<div class="party-rel">{{ inv.customer_father_name }}</div>{% endif %}
+    {% if inv.customer_address_full %}
+    <div class="party-address"><span>Address</span><p>{{ inv.customer_address_full }}</p></div>
+    {% endif %}
+    {% if inv.customer_phone or (inv.customer_gstin and not inv.is_b2b) or inv.customer_aadhar or inv.customer_pan %}
+    <table class="party-fields"><tr>
+      {% if inv.customer_phone %}<td><span>Mobile</span><p>{{ inv.customer_phone }}</p></td>{% endif %}
+      {% if inv.customer_gstin and not inv.is_b2b %}<td><span>GSTIN</span><p>{{ inv.customer_gstin }}</p></td>{% endif %}
+      {% if inv.customer_aadhar %}<td><span>Aadhaar</span><p>{{ inv.customer_aadhar }}</p></td>{% endif %}
+      {% if inv.customer_pan %}<td><span>PAN</span><p>{{ inv.customer_pan }}</p></td>{% endif %}
+    </tr></table>
+    {% endif %}
+  </section>
+
+  <section class="items">
+    <div class="section-head">
+      <h2>Particulars</h2>
+      <div class="stats"><b>{{ inv.line_items|length }}</b> {{ 'item' if inv.line_items|length == 1 else 'items' }}{% if not ie1 %} · HSN 7113{% endif %}</div>
+    </div>
+
+    {% set ns = namespace(has_ghat=false, has_less=false) %}
+    {% for item in inv.line_items %}
+      {% if item.ghat_display != '—' %}{% set ns.has_ghat = true %}{% endif %}
+      {% if item.less_weight != '—' %}{% set ns.has_less = true %}{% endif %}
+    {% endfor %}
+
+    <table class="items">
+      <colgroup>
+        <col style="width:5mm">
+        <col>
+        <col style="width:12mm">
+        <col style="width:8mm">
+        <col style="width:13mm">
+        {% if ns.has_less %}<col style="width:11mm">{% endif %}
+        <col style="width:13mm">
+        {% if ns.has_ghat %}<col style="width:13mm">{% endif %}
+        <col style="width:17mm">
+        <col style="width:17mm">
+        <col style="width:24mm">
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="left">#</th>
+          <th class="left">Description</th>
+          <th class="ctr">Purity</th>
+          <th class="ctr">Qty</th>
+          <th>Gross<span class="sub">grams</span></th>
+          {% if ns.has_less %}<th>Less<span class="sub">grams</span></th>{% endif %}
+          <th>Net<span class="sub">grams</span></th>
+          {% if ns.has_ghat %}<th>Ghat</th>{% endif %}
+          <th>Rate<span class="sub">₹ / 10g</span></th>
+          <th>Labour<span class="sub">₹</span></th>
+          <th>Amount<span class="sub">₹</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in inv.line_items %}
+        <tr class="item-row">
+          <td class="idx">{{ loop.index }}</td>
+          <td class="desc">
+            <div class="name">{{ item.description }}</div>
+            {% if item.sub_description %}<div class="meta">{{ item.sub_description }}</div>{% endif %}
+          </td>
+          <td class="purity">{{ item.purity }}</td>
+          <td class="qty">{{ item.qty }}</td>
+          <td class="num">{{ item.gross_weight }}</td>
+          {% if ns.has_less %}<td class="num">{{ item.less_weight }}</td>{% endif %}
+          <td class="num">{{ item.net_weight }}</td>
+          {% if ns.has_ghat %}<td class="num">{{ item.ghat_display }}</td>{% endif %}
+          <td class="num">{{ item.rate_per_10g|inr }}</td>
+          <td class="num">{{ item.making_formatted|inr }}</td>
+          <td class="num">{{ item.amount_formatted|inr }}</td>
+        </tr>
+        {% if item.huid or item.addons %}
+        <tr class="sub-row">
+          <td></td>
+          <td colspan="{{ 8 + (1 if ns.has_less else 0) + (1 if ns.has_ghat else 0) }}">
+            {% if item.huid %}<div class="huid"><b>HUID</b>&nbsp; {{ item.huid }}</div>{% endif %}
+            {% if item.addons %}
+            <div class="addons">
+              {% for addon in item.addons %}
+              <div class="addon">
+                <span class="a-name">{{ addon.label or addon.addon_type }}</span>
+                <span class="a-calc">{{ addon.calc_text }}</span>
+                <span class="a-amt">₹ {{ addon.amount_formatted|inr }}</span>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+        <tr class="subtotal">
+          <td></td>
+          <td class="label">Subtotal · before tax</td>
+          <td></td>
+          <td class="num">{{ inv.total_qty }}</td>
+          <td class="num">{{ inv.total_gross }}</td>
+          {% if ns.has_less %}<td></td>{% endif %}
+          <td class="num">{{ inv.total_net }}</td>
+          {% if ns.has_ghat %}<td></td>{% endif %}
+          <td></td>
+          <td class="num">{{ inv.total_making|inr }}</td>
+          <td class="num">{{ inv.subtotal_formatted|inr }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="summary">
+    <table class="summary"><tr>
+    <td class="summary-left">
+      <div class="words">
+        <div class="label">Amount in words</div>
+        <p><b>{{ inv.amount_in_words }}</b></p>
+        {% if not ie1 %}<small>Inclusive of CGST and SGST at {{ '%.2f'|format(inv.cgst_percent or 1.5) }}% each.</small>{% endif %}
+      </div>
+
+      {% if inv.notes %}
+      <div class="note"><span class="note-label">Note</span>{{ inv.notes }}</div>
+      {% endif %}
+
+      {% if inv.payments %}
+      <div class="payblock">
+        <div class="section-head">
+          <h3>{{ 'Advance received' if quot else 'Payments received' }}</h3>
+          <span class="count">{{ inv.payments|length }} {{ 'payment' if inv.payments|length == 1 else 'payments' }}</span>
+        </div>
+        <table class="pay">
+          <colgroup><col style="width:24mm"><col><col style="width:26mm"></colgroup>
+          <thead><tr><th>Mode</th><th>Reference</th><th class="num">Amount ₹</th></tr></thead>
+          <tbody>
+            {% for pay in inv.payments %}
+            <tr>
+              <td class="mode">{{ pay.mode or 'Cash' }}</td>
+              <td class="ref">{{ pay.reference or '—' }}</td>
+              <td class="num">{{ pay.amount_formatted|inr }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </td>
+
+    <td class="totals-cell"><div class="totals">
+      <div class="trow"><span class="k">Metal, labour and charges</span><span class="v">{{ inv.subtotal_formatted|inr }}</span></div>
+      {% if inv.discount_amount > 0 %}<div class="trow"><span class="k">Trade discount</span><span class="v">− {{ inv.discount_formatted|inr }}</span></div>{% endif %}
+      {% if not ie1 or inv.discount_amount > 0 or inv.cgst_formatted != '0.00' or inv.sgst_formatted != '0.00' or inv.is_igst %}
+      <div class="trow"><span class="k">Taxable value</span><span class="v">{{ inv.taxable_formatted|inr }}</span></div>
+      {% endif %}
+      {% if inv.is_igst %}
+      <div class="trow"><span class="k">IGST @ {{ '%.2f'|format(inv.igst_percent) }}%</span><span class="v">{{ inv.igst_formatted|inr }}</span></div>
+      {% elif inv.cgst_formatted != '0.00' or inv.sgst_formatted != '0.00' %}
+      <div class="trow"><span class="k">CGST @ {{ '%.2f'|format(inv.cgst_percent or 1.5) }}%</span><span class="v">{{ inv.cgst_formatted|inr }}</span></div>
+      <div class="trow"><span class="k">SGST @ {{ '%.2f'|format(inv.sgst_percent or 1.5) }}%</span><span class="v">{{ inv.sgst_formatted|inr }}</span></div>
+      {% endif %}
+      {% if inv.round_off != 0 %}<div class="trow"><span class="k">Round-off</span><span class="v">{{ inv.round_off_formatted|inr }}</span></div>{% endif %}
+
+      <div class="trow total"><span class="k">Total</span><span class="v">₹ {{ inv.grand_total_formatted|inr }}</span></div>
+
+      {% if inv.advance_amount > 0 %}
+      <div class="trow"><span class="k">Advance adjusted{% if inv.advance_method_label %} · {{ inv.advance_method_label }}{% endif %}</span><span class="v">− {{ inv.advance_formatted|inr }}</span></div>
+      {% endif %}
+      {% if inv.total_paid > 0 %}<div class="trow"><span class="k">Payments received</span><span class="v">− {{ inv.total_paid_formatted|inr }}</span></div>{% endif %}
+      <div class="trow balance"><span class="k">{{ 'Balance' if quot else 'Balance due' }}</span><span class="v">₹ {{ inv.balance_due_formatted|inr }}</span></div>
+
+      {% if inv.payment_due_date and not inv.is_paid and not quot %}
+      <div class="due">Payment due {{ inv.payment_due_date }}</div>
+      {% endif %}
+      {% if inv.is_paid and not quot and not cancelled %}<div class="paid">Paid in full</div>{% endif %}
+      {% if quot %}<div class="quote-note">This is an estimate, not a tax invoice. Metal rates follow the market on the day of sale.</div>{% endif %}
+    </div></td>
+    </tr></table>
+  </section>
+
+  <div class="endblock">
+  {% if not quot %}
+  {% if ie1 %}
+  <div class="trust">
+    <div class="trust-ie1"><b>BIS hallmarked</b> · HUID tracked · Free lifetime polish and minor repairs on production of this bill.</div>
+  </div>
+  {% else %}
+  <table class="trust"><tr>
+    <td class="trust-item bis">
+      {% if bis_logo_b64 %}<img src="{{ bis_logo_b64 }}" alt="BIS Hallmark">{% endif %}
+      <div><div class="k">BIS Hallmark</div><div class="v">916 · 833 · 750</div><small>HUID-tracked, BIS verified</small></div>
+    </td>
+    <td class="trust-item"><div class="k">In-house atelier</div><div class="v">Hand-crafted</div><small>Junagadh workshop, since 1992</small></td>
+    <td class="trust-item"><div class="k">Lifetime care</div><div class="v">Free polish</div><small>Minor repairs with this bill</small></td>
+    <td class="trust-item"><div class="k">Verify authenticity</div><div class="v">Check the HUID</div><small>BIS Care app · +91 94294 20243</small></td>
+  </tr></table>
+  {% endif %}
+  {% endif %}
+
+  <section class="terms-sign">
+    <table class="terms-sign"><tr>
+    <td class="terms">
+      <h3>Terms</h3>
+      <ol>
+        <li><b>Hallmark.</b> Every piece is BIS hallmarked with a HUID. Purity is guaranteed at the point of sale.</li>
+        {% if purity_decl.has_gold %}
+        <li><b>Purity sold.</b> Gold is sold at the purity marked on each item: 916 (22K){% if purity_decl.extra_combined %}, {{ purity_decl.extra_combined }}{% endif %}. Buy-back is at the prevailing rate of the same purity, less making and tax.</li>
+        {% endif %}
+        <li><b>Buy-back and exchange.</b> Sold pieces are accepted at the prevailing market rate, less melting and wastage of up to 8%. Stones are not refundable.</li>
+        <li><b>Repairs.</b> Free polishing and minor repairs for the life of the jewellery, on production of this bill.</li>
+        <li><b>Jurisdiction.</b> All disputes are subject to Junagadh jurisdiction only. E. and O.E.</li>
+        {% if quot %}<li><b>Estimate.</b> This quotation is not a tax invoice. Prices follow the prevailing metal rate on the day of sale.</li>{% endif %}
+      </ol>
+    </td>
+
+    <td class="sigcell">
+      <div class="sig-space"></div>
+      <div class="sig-line">Customer signature</div>
+      <div class="sig-who">{{ inv.customer_display_name }}</div>
+    </td>
+    <td class="sigcell">
+      <div class="sig-space">{% if not ie1 and stamp_b64 %}<img src="{{ stamp_b64 }}" alt="Authorised signatory stamp">{% endif %}</div>
+      <div class="sig-line">For {{ 'IE1' if ie1 else 'Navrang Jewellers' }}</div>
+      <div class="sig-who">Authorised signatory</div>
+    </td>
+    </tr></table>
+  </section>
+  </div>
+
+  <footer class="foot">
+    <div>Generated by <b>Karat ERP</b> · <b>{{ doc_number }}</b></div>
+    <div class="right">Computer-generated document; no physical seal required.<br>Navrang Jewellers · Junagadh</div>
+  </footer>
+
+</div>
+
+<script>
+  function goBack() {
+    if (window.history.length > 1) { window.history.back(); return; }
+    try { window.close(); } catch (e) { /* some browsers refuse */ }
+    window.location.assign('/');
+  }
+
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    var PDF_URL = params.get('print_pdf') || '';
+    var FILE_NAME = params.get('print_name') || 'navrang-invoice.pdf';
+
+    function isIOS() {
+      return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+    function button() { return document.getElementById('print-btn'); }
+    function status(text) {
+      var el = document.getElementById('print-status');
+      if (!el) return;
+      el.textContent = text || '';
+      el.style.display = text ? 'block' : 'none';
+    }
+    function setLabel(text) {
+      var el = button();
+      if (el) { el.textContent = text; el.disabled = false; }
+    }
+
+    var IOS_PRINT = PDF_URL && isIOS();
+    var DEFAULT_LABEL = IOS_PRINT ? 'Print / Share PDF' : 'Print / Save PDF';
+    var readyFile = null;
+    var pdfFilePromise = null;
+
+    function getPdfFile() {
+      if (!pdfFilePromise) {
+        pdfFilePromise = fetch(PDF_URL, { credentials: 'include' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.blob();
+          })
+          .then(function (blob) { return new File([blob], FILE_NAME, { type: 'application/pdf' }); })
+          .catch(function () { pdfFilePromise = null; return null; });
+      }
+      return pdfFilePromise;
+    }
+
+    function canShareFile(file) {
+      try {
+        return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+      } catch (e) { return false; }
+    }
+
+    function saveFile(file) {
+      var url = URL.createObjectURL(file);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = FILE_NAME;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+        if (a.parentNode) a.parentNode.removeChild(a);
+      }, 60000);
+    }
+
+    function shareOrSave(file) {
+      var el = button();
+      status('');
+      if (canShareFile(file)) {
+        if (el) el.textContent = 'Choose Print or Save…';
+        try {
+          var shared = navigator.share({ files: [file], title: document.title });
+          if (shared && shared.then) {
+            shared.then(function () {
+              setLabel(DEFAULT_LABEL);
+            }).catch(function (err) {
+              setLabel(DEFAULT_LABEL);
+              if (err && err.name === 'AbortError') return;
+              saveFile(file);
+              status('PDF saved. Open it in Files to print.');
+            });
+          } else {
+            setLabel(DEFAULT_LABEL);
+          }
+          return;
+        } catch (e) {
+          /* Web Share refused this file type: save it instead. */
+        }
+      }
+      saveFile(file);
+      setLabel(DEFAULT_LABEL);
+      status('PDF saved. Open it in Files to print.');
+    }
+
+    var preparingPdf = false;
+
+    window.printInvoice = function () {
+      if (!IOS_PRINT) { window.print(); return; }
+      if (readyFile) { shareOrSave(readyFile); return; }
+      if (preparingPdf) return;
+      preparingPdf = true;
+      var el = button();
+      if (el) { el.textContent = 'Preparing PDF…'; el.disabled = true; }
+      status('Preparing the PDF…');
+      getPdfFile().then(function (file) {
+        preparingPdf = false;
+        if (!file) {
+          setLabel(DEFAULT_LABEL);
+          status('Could not prepare the PDF. Check your connection and tap again.');
+          return;
+        }
+        readyFile = file;
+        setLabel(DEFAULT_LABEL);
+        status('PDF ready. Tap Print / Share PDF again.');
+      });
+    };
+
+    setLabel(DEFAULT_LABEL);
+    if (IOS_PRINT) {
+      setTimeout(function () {
+        getPdfFile().then(function (file) {
+          if (!file) return;
+          readyFile = file;
+        });
+      }, 400);
+    }
+
+    function fitSheet() {
+      var sheet = document.querySelector('.sheet');
+      if (!sheet) return;
+      var narrow = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+      if (!narrow) {
+        sheet.style.transform = '';
+        sheet.style.transformOrigin = '';
+        sheet.style.marginLeft = '';
+        sheet.style.marginBottom = '';
+        return;
+      }
+      var width = sheet.offsetWidth;
+      if (!width) return;
+      var scale = Math.min(1, (window.innerWidth - 16) / width);
+      sheet.style.transformOrigin = 'top left';
+      sheet.style.transform = 'scale(' + scale + ')';
+      sheet.style.marginLeft = Math.max(0, (window.innerWidth - width * scale) / 2) + 'px';
+      sheet.style.marginBottom = (-(sheet.offsetHeight * (1 - scale))) + 'px';
+    }
+    window.addEventListener('resize', fitSheet);
+    window.addEventListener('beforeprint', function () {
+      var sheet = document.querySelector('.sheet');
+      if (!sheet) return;
+      sheet.style.transform = '';
+      sheet.style.transformOrigin = '';
+      sheet.style.marginLeft = '';
+      sheet.style.marginBottom = '';
+    });
+    window.addEventListener('afterprint', fitSheet);
+    fitSheet();
+  })();
+</script>
+</body></html>
