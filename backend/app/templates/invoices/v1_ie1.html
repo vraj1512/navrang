@@ -235,11 +235,13 @@
   @page:first{@top-right{content:none;}}
   @media print{
     .sheet{
-      width:190mm!important;height:auto!important;min-height:282mm!important;
+      width:190mm!important;height:282mm!important;min-height:282mm!important;
       padding:0!important;margin:0!important;overflow:visible!important;
-      display:block!important;box-shadow:none!important;
+      display:flex!important;flex-direction:column;justify-content:space-between!important;box-shadow:none!important;
     }
     .footrule{display:none!important;}
+    .summary{flex:0 0 auto!important;margin-top:0!important;}
+    .left-stack{justify-content:flex-start!important;}
   }
   .doc-grid{gap:0!important;}
   .doc-grid .cell{padding:.7mm 2mm .7mm 0;}
@@ -291,6 +293,7 @@
   <div class="corner bl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A256" stroke-width="0.8"><path d="M0,28 L0,0 L28,0"/><path d="M0,14 L14,14 L14,0"/><circle cx="14" cy="14" r="2" fill="#9A6F2A" stroke="none"/></g></svg></div>
   <div class="corner br"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A256" stroke-width="0.8"><path d="M0,28 L0,0 L28,0"/><path d="M0,14 L14,14 L14,0"/><circle cx="14" cy="14" r="2" fill="#9A6F2A" stroke="none"/></g></svg></div>
 
+  <div class="page-top">
   <!-- ══ MASTHEAD ══ -->
   <header class="masthead">
     <div class="doc-kicker">Customer Copy</div>
@@ -406,6 +409,8 @@
     </table>
   </section>
 
+  </div>
+  <div class="page-mid">
   <!-- ══ SUMMARY ══ -->
   <section class="summary">
 
@@ -501,6 +506,7 @@
       <div class="line">Authorised signatory</div>
     </div>
   </section>
+  </div>
 
   <!-- ══ FOOT ══ -->
   <div class="footrule">

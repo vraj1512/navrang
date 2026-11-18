@@ -274,11 +274,13 @@
   @page:first{@top-right{content:none;}}
   @media print{
     .sheet{
-      width:192mm!important;height:auto!important;min-height:284mm!important;
+      width:192mm!important;height:284mm!important;min-height:284mm!important;
       padding:0!important;margin:0!important;overflow:visible!important;
-      display:block!important;box-shadow:none!important;
+      display:flex!important;flex-direction:column;justify-content:space-between!important;box-shadow:none!important;
     }
     .footrule{display:none!important;}
+    .summary{flex:0 0 auto!important;margin-top:0!important;}
+    .left-stack{justify-content:flex-start!important;}
   }
   /* WeasyPrint ignores flex/grid gap, so use margins and padding instead. */
   .masthead{gap:0!important;}
@@ -319,7 +321,7 @@
   tr.totals-row td.num{font-size:7.2pt!important;}
   .pill.solid{background:rgba(181,138,58,.10)!important;color:var(--maroon)!important;border:0!important;border-left:1.2pt solid var(--gold)!important;padding:.25mm 1.5mm!important;text-transform:none!important;letter-spacing:0!important;}
   .stamp{white-space:nowrap;}
-  .authority-stamp{width:12mm;height:12mm;margin:0 auto -3mm;}
+  .authority-stamp{width:10mm;height:10mm;margin:0 auto -2mm;}
   .signoff{margin-top:0!important;}
   .trust{margin-top:1mm!important;padding:.5mm 0!important;}
   .corner{display:none!important;}
@@ -353,6 +355,7 @@
   <div class="corner bl"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
   <div class="corner br"><svg viewBox="0 0 100 100"><g fill="none" stroke="#C9A24A" stroke-width="0.7"><path d="M0,25 L0,0 L25,0"/><path d="M0,12 L12,12 L12,0"/><circle cx="12" cy="12" r="1.5" fill="#B58A3A" stroke="none"/></g></svg></div>
 
+  <div class="page-top">
   <!-- ============== MASTHEAD ============== -->
   <header class="masthead">
     <div>
@@ -511,6 +514,8 @@
     </table>
   </section>
 
+  </div>
+  <div class="page-mid">
   <!-- ============== SUMMARY ============== -->
   <section class="summary{% if inv.line_items|length > 4 %} dense{% endif %}">
 
@@ -652,6 +657,7 @@
       <div class="who">Authorised Signatory</div>
     </div>
   </section>
+  </div>
 
   <!-- ============== FOOT RULE ============== -->
   <div class="footrule">
