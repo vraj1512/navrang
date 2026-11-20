@@ -3,7 +3,7 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
@@ -5120,7 +5120,6 @@ async def _finalize_invoice_in_transaction(
 async def finalize_invoice(
     invoice_id: str,
     request: Request,
-    background_tasks: BackgroundTasks,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_finalize)
 ):
@@ -5239,11 +5238,14 @@ async def finalize_invoice(
                     f"તમારો બિલ {invoice_number_text} તૈયાર છે. "
                     "કંઈ પણ જોઈએ તો આ જ નંબર પર લખો."
                 )
-                background_tasks.add_task(
-                    send_invoice_event,
-                    invoice=updated,
-                    phone=phone,
-                    message=message,
+                import asyncio
+
+                asyncio.create_task(
+                    send_invoice_event(
+                        invoice=updated,
+                        phone=phone,
+                        message=message,
+                    )
                 )
         except Exception as thank_you_error:  # noqa: BLE001
             logging.warning(
