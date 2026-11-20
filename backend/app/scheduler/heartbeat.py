@@ -48,6 +48,7 @@ JOB_MAX_AGE_SECONDS: Dict[str, int] = {
     "whatsapp_payment_reminders": 26 * 3600,   # daily 17:00
     "whatsapp_overdue_alerts": 26 * 3600,      # daily 11:00
     "book_consistency_check": 26 * 3600,    # nightly 03:30
+    "huid_nightly_recheck": 26 * 3600,      # daily 04:00 IST (BIS re-check)
     # Interval jobs re-arm on every scheduler restart: the next run waits a
     # full 4h from restart, while the last heartbeat may already be up to 4h
     # old, so a healthy post-restart stretch legitimately reaches ~8h before
