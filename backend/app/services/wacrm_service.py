@@ -215,3 +215,51 @@ async def send_payment_template(
         "message_id": whatsapp_message_id,
         "provider_ref": data.get("message_id"),
     }
+
+
+async def send_invoice_event(
+    *,
+    invoice: dict,
+    phone: str,
+    message: str,
+) -> dict:
+    """Tell WACRM that an invoice was finalized.
+
+    The customer already bought, so this is a thank-you, not marketing. It is
+    sent as free-form text only when the customer's 24h WhatsApp window is
+    open; otherwise WACRM records the event as skipped rather than inventing
+    a template. Never raises: a CRM outage must not fail a finalised invoice.
+    """
+    try:
+        api_url = str(Config.WACRM_API_URL or "").strip().rstrip("/")
+        secret = str(getattr(Config, "WACRM_EVENT_SECRET", "") or "").strip()
+        if not api_url or not secret:
+            return {"sent": False, "reason": "wacrm_event_not_configured"}
+
+        payload = {
+            "event": "invoice_finalized",
+            "invoice_number": str(invoice.get("invoice_number") or ""),
+            "phone": _e164(phone),
+            "contact_name": str(invoice.get("customer_name") or ""),
+            "idempotency_key": f"invoice:{invoice.get('id')}",
+            "message": message,
+        }
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(8.0, connect=4.0)
+        ) as client:
+            response = await client.post(
+                f"{api_url}/api/v1/events/invoice",
+                headers={"x-erp-secret": secret},
+                json=payload,
+            )
+        if response.status_code >= 400:
+            logging.warning(
+                "WACRM invoice event failed status=%s invoice=%s",
+                response.status_code,
+                invoice.get("invoice_number"),
+            )
+            return {"sent": False, "status": response.status_code}
+        return {"sent": True, **(response.json() or {})}
+    except Exception as exc:  # noqa: BLE001 - never break finalisation
+        logging.warning("WACRM invoice event error: %s", exc)
+        return {"sent": False, "reason": str(exc)}

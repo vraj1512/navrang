@@ -3,7 +3,7 @@ Billing & POS Router
 Uses UUID string IDs consistent with the rest of the codebase.
 Customer search on /billing/customer-search to avoid route conflict with customers router.
 """
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
@@ -5120,6 +5120,7 @@ async def _finalize_invoice_in_transaction(
 async def finalize_invoice(
     invoice_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_finalize)
 ):
@@ -5216,6 +5217,40 @@ async def finalize_invoice(
                 audit_error,
             )
         await _push_sold_huids_to_manager(updated, current_user)
+
+        # Thank the customer on WhatsApp. Fire-and-forget: the invoice is
+        # already committed, so a CRM outage must never affect it. WACRM only
+        # sends this inside the 24h window; otherwise it records a skip.
+        try:
+            from app.services.wacrm_service import send_invoice_event
+
+            phone = (updated.get("customer_phone") or "").strip()
+            if not phone and updated.get("customer_id"):
+                customer = await database.db.customers.find_one(
+                    {"id": updated.get("customer_id")}
+                )
+                phone = ((customer or {}).get("contact") or "").strip()
+            if phone:
+                name = (updated.get("customer_name") or "").strip()
+                greeting = f" {name}" if name else ""
+                invoice_number_text = updated.get("invoice_number") or ""
+                message = (
+                    f"નમસ્તે{greeting}! નવરંગ જ્વેલર્સમાંથી ખરીદી બદલ આભાર 🙏\n"
+                    f"તમારો બિલ {invoice_number_text} તૈયાર છે. "
+                    "કંઈ પણ જોઈએ તો આ જ નંબર પર લખો."
+                )
+                background_tasks.add_task(
+                    send_invoice_event,
+                    invoice=updated,
+                    phone=phone,
+                    message=message,
+                )
+        except Exception as thank_you_error:  # noqa: BLE001
+            logging.warning(
+                "Invoice WhatsApp thank-you skipped for %s: %s",
+                invoice_id,
+                thank_you_error,
+            )
 
     return sanitize_doc(updated)
 

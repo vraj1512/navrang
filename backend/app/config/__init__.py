@@ -222,6 +222,9 @@ class Config:
     REVIEW_SENDER: str = os.getenv('REVIEW_SENDER', 'aisensy').strip().lower()
     WACRM_API_URL: str = os.getenv('WACRM_API_URL', 'https://crm.strixlab.ai').rstrip('/')
     WACRM_API_KEY: str = os.getenv('WACRM_API_KEY', '')
+    # Shared secret for the ERP -> WACRM invoice event endpoint. When unset,
+    # finalisation simply skips the thank-you instead of failing.
+    WACRM_EVENT_SECRET: str = os.getenv('WACRM_EVENT_SECRET', '')
     WACRM_REVIEW_TEMPLATE_GUJARATI: str = os.getenv(
         'WACRM_REVIEW_TEMPLATE_GUJARATI', 'googlereview_gujarati'
     )
