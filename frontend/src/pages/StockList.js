@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Barcode, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Combine, Filter, ImageOff, Library, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, Weight, X } from 'lucide-react';
+import { AlertTriangle, Barcode, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Combine, Filter, ImageOff, Library, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, ShieldCheck, Tag, Tags, Trash2, Unlink, Weight, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockImageViewer from '../components/StockImageViewer';
+import StockBisVerifyModal from '../components/huid/StockBisVerifyModal';
 import { getBatchList } from '../features/stock/stockBatchUtils';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -155,6 +156,7 @@ export default function StockList() {
   const [locationStats, setLocationStats] = useState([]);
   const [zplBusy, setZplBusy] = useState(() => new Set());
   const [managerBusy, setManagerBusy] = useState(() => new Set());
+  const [bisVerifyTag, setBisVerifyTag] = useState(null); // { tag_number, item_name }
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [printingTags, setPrintingTags] = useState(() => new Set());
@@ -884,6 +886,16 @@ export default function StockList() {
                           <Barcode size={15} />
                         </button>
                       )}
+                      {Array.isArray(it.huids) && it.huids.some(h => h && h.huid) && (
+                        <button
+                          onClick={() => setBisVerifyTag({ tag_number: it.tag_number, item_name: it.item_name })}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]"
+                          title="Verify this tag's HUIDs with BIS"
+                          aria-label={`Verify tag ${it.tag_number} HUIDs with BIS`}
+                        >
+                          <ShieldCheck size={15} />
+                        </button>
+                      )}
                       {isAdmin && Array.isArray(it.huids) && it.huids.length > 0 && (
                         <button
                           onClick={() => pushHuidsToManager(it.tag_number)}
@@ -1198,6 +1210,14 @@ export default function StockList() {
               {imagePreview.item.location && <span>{imagePreview.item.location}</span>}
             </div>
           )}
+        />
+      )}
+
+      {bisVerifyTag && (
+        <StockBisVerifyModal
+          tagNumber={bisVerifyTag.tag_number}
+          itemName={bisVerifyTag.item_name}
+          onClose={() => setBisVerifyTag(null)}
         />
       )}
     </AppLayout>

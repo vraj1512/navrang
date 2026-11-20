@@ -1,0 +1,251 @@
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, ShieldAlert, ShieldX, RefreshCw, X, Image as ImageIcon } from 'lucide-react';
+import { get, getApiErrorMessage, post } from '../../utils/api';
+import { toast } from 'sonner';
+
+/* ── Compact per-row badge (F4/F5/F8) ─────────────────────────────────────── */
+export function BisBadge({ verification, onClick, busy = false }) {
+  if (busy) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+        <RefreshCw size={11} className="animate-spin" /> BIS…
+      </span>
+    );
+  }
+  if (!verification) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title="Verify this HUID against the BIS registry"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400 hover:bg-stone-200 transition-colors"
+      >
+        <ShieldCheck size={11} /> Verify BIS
+      </button>
+    );
+  }
+  if (!verification.found) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title="BIS has no record of this HUID. Click for details / recheck."
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[hsl(var(--destructive)/0.12)] text-destructive"
+      >
+        <ShieldX size={11} /> Not in BIS
+      </button>
+    );
+  }
+  if (verification.alert) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[hsl(var(--destructive)/0.15)] text-destructive animate-pulse"
+      >
+        <ShieldAlert size={11} /> BIS: {verification.bis_status}
+      </button>
+    );
+  }
+  if ((verification.mismatches || []).length > 0) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+      >
+        <ShieldAlert size={11} /> Mismatch ({verification.mismatches.length})
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Verified against BIS${verification.checked_at ? ` on ${String(verification.checked_at).slice(0, 10)}` : ''}`}
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[hsl(var(--success)/0.12)] text-[hsl(var(--success))]"
+    >
+      <ShieldCheck size={11} /> BIS ✓
+    </button>
+  );
+}
+
+/* ── Detail modal: BIS record, mismatches, article images (F9) ────────────── */
+const FIELD_LABELS = {
+  purity: 'Purity', weight_grams: 'Weight (g)', issue_date: 'Issue date', centre: 'Centre',
+};
+
+function BisImage({ huid, kind, label }) {
+  const [url, setUrl] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let objectUrl = null;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await get(`/huid-entries/image/${huid}`, { params: { kind }, responseType: 'blob' });
+        if (!alive) return;
+        objectUrl = URL.createObjectURL(res.data);
+        setUrl(objectUrl);
+      } catch {
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [huid, kind]);
+  if (failed) return null;
+  return (
+    <div className="flex-1 min-w-[120px]">
+      <p className="text-xs text-stone-500 dark:text-stone-400 mb-1">{label}</p>
+      {url
+        ? <img src={url} alt={`${label} ${huid}`} className="rounded-xl border border-stone-200 w-full object-cover max-h-48" />
+        : <div className="rounded-xl border border-stone-200 bg-stone-50 dark:bg-stone-800 h-32 flex items-center justify-center text-stone-400"><ImageIcon size={20} className="animate-pulse" /></div>}
+    </div>
+  );
+}
+
+export function BisDetailModal({ huid, initial, onClose, onVerified }) {
+  const [detail, setDetail] = useState(initial || null);
+  const [loading, setLoading] = useState(!initial?.bis && initial?.found !== false);
+  const [rechecking, setRechecking] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await post(`/huid-entries/verify/${huid}`);
+        if (!alive) return;
+        const d = res.data || res;
+        setDetail(d);
+        onVerified?.(huid, d);
+      } catch (err) {
+        if (alive) toast.error(getApiErrorMessage(err, 'BIS verification failed'));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+    // verify once per huid; force-recheck goes through recheck()
+  }, [huid]);
+
+  async function recheck() {
+    setRechecking(true);
+    try {
+      const res = await post(`/huid-entries/verify/${huid}`, null, { params: { force: true } });
+      const d = res.data || res;
+      setDetail(d);
+      onVerified?.(huid, d);
+      toast.success('Rechecked with BIS');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'BIS recheck failed'));
+    } finally {
+      setRechecking(false);
+    }
+  }
+
+  const bis = detail?.bis;
+  const rows = bis ? [
+    ['Product', bis.product], ['Material', bis.material],
+    ['Purity', bis.purity_raw], ['Weight', bis.weight_grams != null ? `${bis.weight_grams} g` : 'Not recorded by BIS'],
+    ['Hallmark date', bis.hallmark_date], ['BIS status', bis.bis_status],
+    ['Jeweller', `${bis.jeweller_name} (${bis.jeweller_regno})`],
+    ['Outlet', bis.outlet_name], ['AHC', `${bis.ahc_name} (${bis.ahc_regno})`],
+    ['Job no', bis.job_no],
+  ].filter(([, v]) => v && String(v).trim() && String(v) !== '()') : [];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-0 md:p-4" onClick={onClose}>
+      <div
+        className="bg-card w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-stone-100 shadow-xl p-5"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-bold text-lg text-[hsl(var(--success))]">{huid}</span>
+            {detail && <BisBadge verification={detail} onClick={() => {}} />}
+          </div>
+          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1"><X size={18} /></button>
+        </div>
+
+        {loading && <p className="text-sm text-stone-500 py-6 text-center">Checking with BIS…</p>}
+
+        {!loading && detail && !detail.found && (
+          <div className="bg-[hsl(var(--destructive)/0.08)] rounded-xl p-4 text-sm text-destructive">
+            BIS has no record of this HUID. Double-check the code on the piece. Freshly
+            hallmarked items can take a few days to appear in BIS.
+          </div>
+        )}
+
+        {!loading && detail?.found && (
+          <>
+            {detail.alert && (
+              <div className="bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] rounded-xl p-3 mb-3 text-sm font-semibold text-destructive">
+                ⚠ BIS says this piece is "{detail.bis_status}". It should not be sitting in stock.
+              </div>
+            )}
+            {(detail.mismatches || []).length > 0 && (
+              <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 mb-3">
+                <p className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1.5">Does not match our records</p>
+                {detail.mismatches.map(m => (
+                  <p key={m.field} className="text-xs text-amber-800 dark:text-amber-300">
+                    {FIELD_LABELS[m.field] || m.field}: ours <strong>{String(m.local)}</strong> · BIS <strong>{String(m.bis)}</strong>
+                  </p>
+                ))}
+              </div>
+            )}
+            <div className="divide-y divide-stone-100 dark:divide-stone-800">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3 py-1.5 text-sm">
+                  <span className="text-stone-500 dark:text-stone-400 flex-shrink-0">{label}</span>
+                  <span className="text-stone-800 dark:text-stone-100 text-right font-medium">{value}</span>
+                </div>
+              ))}
+            </div>
+            {detail.has_images && (
+              <div className="flex gap-3 mt-3">
+                <BisImage huid={huid} kind="huid" label="HUID mark" />
+                <BisImage huid={huid} kind="article" label="Article" />
+                <BisImage huid={huid} kind="article2" label="Article 2" />
+              </div>
+            )}
+            <p className="text-xs text-stone-400 mt-3">
+              Checked {detail.checked_at ? String(detail.checked_at).slice(0, 16).replace('T', ' ') : ''}{detail.cached ? ' (cached)' : ' (live)'}
+            </p>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={recheck}
+          disabled={rechecking || loading}
+          className="mt-4 w-full border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+        >
+          <RefreshCw size={14} className={rechecking ? 'animate-spin' : ''} />
+          {rechecking ? 'Rechecking…' : 'Recheck with BIS now'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Inline verify result for the Add form (F3) ───────────────────────────── */
+export function BisFormResult({ result }) {
+  if (!result) return null;
+  if (result.error) {
+    return <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">⚠ {result.error}</p>;
+  }
+  if (!result.found) {
+    return (
+      <p className="text-xs text-destructive font-semibold mt-1">
+        ✗ BIS has no record of {result.huid}. Check the code.
+      </p>
+    );
+  }
+  const b = result.bis || {};
+  return (
+    <p className="text-xs text-[hsl(var(--success))] font-semibold mt-1">
+      ✓ BIS verified · {b.product}{b.weight_grams != null ? ` · ${b.weight_grams}g` : ''} · {b.purity_raw}
+      {result.alert ? <span className="text-destructive"> · BIS: {result.bis_status}!</span> : null}
+    </p>
+  );
+}

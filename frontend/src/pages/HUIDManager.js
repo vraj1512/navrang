@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { get, getApiErrorMessage, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import { BisBadge, BisDetailModal, BisFormResult } from '../components/huid/BisVerification';
 
 const PURITY_LABELS = { '916': '916 · 22K', '833': '833 · 20K', '750': '750 · 18K' };
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
@@ -106,6 +107,15 @@ export default function HUIDManager() {
   const [editForm, setEditForm] = useState({});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
+  /* BIS live verification */
+  const [bisChecking, setBisChecking] = useState(false);      // form verify in flight
+  const [bisResult, setBisResult] = useState(null);           // form verify result
+  const [bisOverride, setBisOverride] = useState(false);      // admin save-anyway on not-found
+  const [detailHuid, setDetailHuid] = useState(null);         // detail modal target
+  const [rowBusy, setRowBusy] = useState(null);               // HUID being verified from a row
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [alerts, setAlerts] = useState([]);
+
   const { user } = useAuth();
   const { currentFirmId } = useSecondFirm();
   const isAdmin = user?.role === 'admin';
@@ -145,10 +155,98 @@ export default function HUIDManager() {
       const cData = catsRes.data || catsRes;
       setEntries(allEntries);
       setCategories(Array.isArray(cData) ? cData : []);
+      // BIS status alerts (Sold/Melted/Damaged) - non-blocking
+      try {
+        const alertsRes = await get('/huid-entries/alerts');
+        const aData = alertsRes.data || alertsRes;
+        setAlerts(aData.alerts || []);
+      } catch { /* alerts are advisory */ }
     } catch {
       toast.error('Failed to load HUID entries');
     } finally {
       setLoading(false);
+    }
+  }
+
+  /* ── BIS live verification (F3/F6) ── */
+  async function verifyFormHuid() {
+    const code = form.huid.toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) { toast.error('Enter all 6 HUID characters first'); return; }
+    setBisChecking(true);
+    setBisResult(null);
+    setBisOverride(false);
+    try {
+      const res = await post(`/huid-entries/verify/${code}`);
+      const d = res.data || res;
+      setBisResult(d);
+      if (d.found && d.bis) {
+        const b = d.bis;
+        // Autofill from BIS; only overwrite with values BIS actually carries.
+        setForm(prev => ({
+          ...prev,
+          weight_grams: b.weight_grams != null ? String(b.weight_grams) : prev.weight_grams,
+          purity: ['916', '833', '750'].includes(b.touch) ? b.touch : prev.purity,
+          category: prev.category || (b.product || '').toUpperCase(),
+          centre: b.centre || prev.centre,
+          issue_date: b.hallmark_date || prev.issue_date,
+        }));
+        toast.success(`BIS verified: ${b.product || code}`);
+        if (d.alert) toast.warning(`BIS says this piece is "${d.bis_status}"`);
+      } else {
+        toast.error(`BIS has no record of ${code}`);
+      }
+      applyRowVerification(code, d);
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'BIS verification failed');
+      setBisResult({ error: msg, huid: code });
+      toast.error(msg);
+    } finally {
+      setBisChecking(false);
+    }
+  }
+
+  function applyRowVerification(huid, d) {
+    const summary = {
+      found: d.found, checked_at: d.checked_at, mismatches: d.mismatches || [],
+      bis_status: d.bis_status || '', has_images: d.has_images, alert: d.alert,
+    };
+    setEntries(prev => prev.map(e => e.huid === huid ? { ...e, verification: summary } : e));
+  }
+
+  async function verifyRow(huid) {
+    setRowBusy(huid);
+    try {
+      const res = await post(`/huid-entries/verify/${huid}`);
+      const d = res.data || res;
+      applyRowVerification(huid, d);
+      setDetailHuid({ huid, initial: d });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'BIS verification failed'));
+    } finally {
+      setRowBusy(null);
+    }
+  }
+
+  async function bulkVerify() {
+    setBulkRunning(true);
+    try {
+      // Backend picks up to 25 oldest-unverified entries per call; loop until done.
+      let totalDone = 0;
+      for (let round = 0; round < 20; round++) {
+        const res = await post('/huid-entries/verify-bulk', {}, { timeout: 120000 });
+        const d = res.data || res;
+        const results = d.results || [];
+        results.forEach(r => { if (r.ok) applyRowVerification(r.huid, r); });
+        totalDone += results.length;
+        if (results.length === 0) break;
+        toast.info(`Verified ${totalDone} HUIDs with BIS…`);
+      }
+      toast.success(totalDone ? `BIS verification done: ${totalDone} HUIDs` : 'All entries already verified (fresh within 24h)');
+      fetchData(search.trim());
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Bulk verification failed'));
+    } finally {
+      setBulkRunning(false);
     }
   }
 
@@ -170,6 +268,13 @@ export default function HUIDManager() {
     e.preventDefault();
     const errs = validateForm(form);
     if (Object.keys(errs).length > 0) { setFormErrors(errs); return; }
+    // F3: a code BIS says does not exist needs an explicit admin override.
+    if (bisResult && bisResult.found === false && !(isAdmin && bisOverride)) {
+      toast.error(isAdmin
+        ? 'BIS has no record of this HUID. Tick "Save anyway" to override.'
+        : 'BIS has no record of this HUID. Ask an admin to review.');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -188,6 +293,8 @@ export default function HUIDManager() {
         setCategories(prev => [...prev, payload.category].sort());
       setForm({ ...EMPTY_FORM });
       setFormErrors({});
+      setBisResult(null);
+      setBisOverride(false);
       toast.success(`HUID ${payload.huid} added`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to add HUID entry'));
@@ -327,15 +434,60 @@ export default function HUIDManager() {
             <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">HUID Manager</h1>
             <p className="text-sm text-stone-500 dark:text-stone-400">{entries.length} entries</p>
           </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={bulkVerify}
+              disabled={bulkRunning || loading || entries.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-[hsl(var(--success))] text-white hover:opacity-90 disabled:opacity-50 transition-colors"
+            >
+              <ShieldCheck size={15} className={bulkRunning ? 'animate-pulse' : ''} />
+              {bulkRunning ? 'Verifying with BIS…' : 'Verify all with BIS'}
+            </button>
+          )}
         </div>
 
         {/* ── Mobile header ── */}
         <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
           <span className="font-bold text-stone-900 dark:text-stone-100 text-base">HUID Manager</span>
-          <span className="text-xs text-stone-500 dark:text-stone-400 bg-stone-100 px-2 py-1 rounded-full">{entries.length} entries</span>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={bulkVerify}
+                disabled={bulkRunning || loading || entries.length === 0}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[hsl(var(--success))] text-white disabled:opacity-50"
+              >
+                <ShieldCheck size={12} className={bulkRunning ? 'animate-pulse' : ''} />
+                {bulkRunning ? 'BIS…' : 'Verify all'}
+              </button>
+            )}
+            <span className="text-xs text-stone-500 dark:text-stone-400 bg-stone-100 px-2 py-1 rounded-full">{entries.length} entries</span>
+          </div>
         </div>
 
         <div className="px-4 py-4 pb-24 md:pb-8 max-w-2xl mx-auto space-y-4">
+
+          {/* ── BIS status alerts (F8) ── */}
+          {alerts.length > 0 && (
+            <div className="bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.25)] rounded-card p-4">
+              <p className="text-sm font-bold text-destructive flex items-center gap-2 mb-1.5">
+                <ShieldAlert size={15} /> {alerts.length} HUID{alerts.length !== 1 ? 's' : ''} flagged by BIS
+              </p>
+              {alerts.slice(0, 5).map(a => (
+                <button
+                  key={a.huid}
+                  type="button"
+                  onClick={() => setDetailHuid({ huid: a.huid })}
+                  className="block text-xs text-destructive hover:underline"
+                >
+                  <span className="font-mono font-bold">{a.huid}</span> — BIS: {a.bis_status}
+                  {a.stock ? ` · still on stock tag ${a.stock.tag_number} (${a.stock.status})` : ''}
+                </button>
+              ))}
+              {alerts.length > 5 && <p className="text-xs text-destructive mt-1">+{alerts.length - 5} more</p>}
+            </div>
+          )}
 
           {/* ── Add Form ── */}
           <div className="bg-card rounded-card border border-stone-100 shadow-card p-5">
@@ -358,6 +510,8 @@ export default function HUIDManager() {
 
                         // Reset check state on every change
                         setHuidStatus(null);
+                        setBisResult(null);
+                        setBisOverride(false);
                         clearTimeout(huidCheckTimer.current);
 
                         if (v.length === 6) {
@@ -398,6 +552,25 @@ export default function HUIDManager() {
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Enter all 6 characters to continue</p>
                   )}
                   {formErrors.huid && <p className={err}>{formErrors.huid}</p>}
+                  {/* F3: live BIS verification */}
+                  {huidStatus === 'new' && (
+                    <button
+                      type="button"
+                      onClick={verifyFormHuid}
+                      disabled={bisChecking}
+                      className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.18)] disabled:opacity-50 transition-colors"
+                    >
+                      <ShieldCheck size={13} className={bisChecking ? 'animate-pulse' : ''} />
+                      {bisChecking ? 'Checking BIS…' : 'Verify with BIS'}
+                    </button>
+                  )}
+                  <BisFormResult result={bisResult} />
+                  {bisResult && bisResult.found === false && isAdmin && (
+                    <label className="flex items-center gap-1.5 mt-1 text-xs text-stone-500 dark:text-stone-400">
+                      <input type="checkbox" checked={bisOverride} onChange={e => setBisOverride(e.target.checked)} />
+                      Save anyway (admin override)
+                    </label>
+                  )}
                 </div>
                 <div>
                   <label className={lbl}>Weight (g) *</label>
@@ -767,6 +940,13 @@ export default function HUIDManager() {
                               {entry.huid}
                             </span>
                             <div className="flex gap-1.5 flex-wrap justify-end">
+                              <BisBadge
+                                verification={entry.verification}
+                                busy={rowBusy === entry.huid}
+                                onClick={() => entry.verification
+                                  ? setDetailHuid({ huid: entry.huid, initial: entry.verification })
+                                  : verifyRow(entry.huid)}
+                              />
                               <span className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] px-2 py-0.5 rounded-full text-xs font-semibold">
                                 {PURITY_LABELS[entry.purity] || entry.purity}
                               </span>
@@ -842,6 +1022,16 @@ export default function HUIDManager() {
           )}
         </div>
       </div>
+
+      {/* ── BIS detail modal (F4/F5/F9) ── */}
+      {detailHuid && (
+        <BisDetailModal
+          huid={detailHuid.huid}
+          initial={detailHuid.initial}
+          onClose={() => setDetailHuid(null)}
+          onVerified={(huid, d) => applyRowVerification(huid, d)}
+        />
+      )}
     </AppLayout>
   );
 }
