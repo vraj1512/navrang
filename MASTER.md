@@ -4,7 +4,7 @@
 **Scope:** all 66 tracked markdown files in `downloads/navrang`.
 **Method:** six verification agents (core docs, bug and security reports, `docs/`, `Plans/`, `personal md/`, READMEs and skills) plus manual checks. Every claim was checked against current code, tests, and git history. A commit message alone was not accepted as proof.
 **What this file is:** the single list of unresolved work. Fixed, stale, duplicate, and non-actionable claims were cleared. Historical detail stays in the original files and in `docs/_verify/`.
-**Open items:** 49. Everything here is unresolved. Resolved history is deliberately absent.
+**Open items:** 50. Everything here is unresolved. Resolved history is deliberately absent.
 **Deleted sources:** 18 old status reports were removed after consolidation at the owner's request. Citations to them remain as provenance; the distilled evidence is in `docs/_verify/`. They are recoverable from git history before this deletion commit.
 **How to use:** pick an ID, do the next action, then delete the entry. Do not add resolved history here.
 
@@ -60,6 +60,7 @@
 - **[OPS-11] iOS widget output table is a dated live observation.** The medium/small/failure figures were recorded on 2026-09-28. Rerun `node widgets/ios/test-harness.mjs` against the production feed and refresh or drop the table. Evidence: `widgets/README.md:104-110`, `widgets/ios/test-harness.mjs`. Type: external.
 - **[OPS-12] BIS verification production smoke.** F1-F10 live BIS verification (`backend/app/services/bis_huid_service.py`, HUID Manager badges, stock-tag verify, hallmark-return precheck, nightly recheck) shipped 2026-11-20. After deploy: verify one real HUID through the UI, confirm the 4:00 IST `huid_nightly_recheck` job registers in scheduler logs, and watch the first nightly run for BIS rate-limit errors. Evidence: `Plans/HUID_BIS_VERIFICATION_PLAN.md`, commit `2b5da94f`. Type: external.
 - **[OPS-13] BIS credential lifecycle decision.** The BIS Care API login currently uses the public app credentials (defaults in `bis_huid_service.py`, overridable via `BIS_API_EMAIL`/`BIS_API_PASSWORD`). BIS could rotate or revoke them at any time; verification then degrades to "check failed" without blocking workflows. Decide whether to create a dedicated account and set the env vars on the VPS, and whether a login-failure alert should notify the owner. Evidence: `backend/app/services/bis_huid_service.py`, `backend/app/config/__init__.py`. Type: decision.
+- **[OPS-14] HUID sweep exceptions need physical review.** The 2026-11-20 full BIS sweep found 5 HUID codes recorded on two different in-stock tags each, 12 codes absent from BIS, and ~60 issue_date/weight mismatches on stock pieces. The 5 duplicate-code pairs need the physical pieces checked; then decide whether to bulk-correct stock issue_dates to BIS values. Evidence: `docs/HUID_BIS_SWEEP_20261120.md`, VPS `~/backups/huid-stock-sweep-20261120.log`. Type: external data.
 
 ## D. Repo and documentation cleanup
 
