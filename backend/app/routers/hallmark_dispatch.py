@@ -946,6 +946,63 @@ async def return_hallmark_items(
         ip_address=request.client.host if request.client else "unknown",
     )
     return sanitize_doc(updated)
+
+
+@router.post("/{dispatch_id}/returns/precheck")
+async def precheck_hallmark_return(
+    dispatch_id: str,
+    payload: HallmarkReturnRequest,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """F10: warn-only BIS check of return HUIDs before accepting a dispatch
+    return. Freshly hallmarked codes may not be in BIS yet, so not-found is
+    a warning, never a blocker. Results are cached in huid_verifications."""
+    import asyncio
+
+    from app.services.bis_huid_service import (
+        BULK_SPACING_SECONDS,
+        BisHuidError,
+        bis_huid_service,
+        compare_with_local,
+    )
+
+    await _load_dispatch(dispatch_id)
+    seen = set()
+    checks = []
+    for returned_item in payload.items:
+        for piece in returned_item.pieces:
+            code = piece.huid
+            if code in seen:
+                continue
+            seen.add(code)
+            if len(seen) > 25:
+                break
+            if len(checks):
+                await asyncio.sleep(BULK_SPACING_SECONDS)
+            local = piece.model_dump()
+            local["issue_date"] = str(piece.issue_date)
+            try:
+                result = await bis_huid_service.verify(code)
+            except (BisHuidError, ValueError) as exc:
+                checks.append({"huid": code, "tag_number": returned_item.tag_number,
+                               "ok": False, "error": str(exc)})
+                continue
+            bis = result.get("bis") or {}
+            mismatches = compare_with_local(bis, local) if result.get("found") else []
+            checks.append({
+                "huid": code,
+                "tag_number": returned_item.tag_number,
+                "ok": True,
+                "found": bool(result.get("found")),
+                "bis_status": bis.get("bis_status") or "",
+                "bis_weight_grams": bis.get("weight_grams"),
+                "bis_touch": bis.get("touch"),
+                "mismatches": mismatches,
+                "warning": None if result.get("found") else "Not in BIS yet (fresh codes can lag; recheck later)",
+            })
+    return {"checks": checks, "checked": len(checks)}
+
+
 @router.get("/{dispatch_id}/pdf")
 async def download_hallmark_dispatch_pdf(dispatch_id: str, _: dict = Depends(require_stock_view)):
     dispatch = await _load_dispatch(dispatch_id)

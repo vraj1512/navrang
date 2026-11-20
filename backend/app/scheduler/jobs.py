@@ -686,3 +686,75 @@ async def radhika_market_snapshot_job():
     except Exception as exc:
         logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
         return {}
+
+
+@with_job_lock("huid_nightly_recheck", ttl=600)
+async def huid_nightly_recheck_job():
+    """F6: re-verify stale BIS HUID checks nightly (max 50, oldest first).
+
+    Keeps Sold/Melted/Damaged alerts fresh without hammering BIS. Never
+    raises: a BIS outage must not disturb the scheduler.
+    """
+    job_name = "huid_nightly_recheck"
+    try:
+        import asyncio
+        from datetime import timezone
+
+        from app.services.bis_huid_service import (
+            BULK_SPACING_SECONDS,
+            NIGHTLY_MAX,
+            STALE_RECHECK_SECONDS,
+            BisHuidError,
+            bis_huid_service,
+            compare_with_local,
+        )
+
+        cutoff = datetime.now(timezone.utc).timestamp() - STALE_RECHECK_SECONDS
+        stale = await database.db.huid_verifications.find(
+            {"$or": [
+                {"checked_at_epoch": {"$lt": cutoff}},
+                {"checked_at_epoch": {"$exists": False}},
+            ]},
+            {"huid": 1},
+        ).sort("checked_at_epoch", 1).to_list(length=NIGHTLY_MAX)
+
+        checked = failed = alerts = 0
+        for index, doc in enumerate(stale):
+            if index:
+                await asyncio.sleep(BULK_SPACING_SECONDS)
+            huid = doc.get("huid")
+            try:
+                result = await bis_huid_service.verify(huid)
+            except (BisHuidError, ValueError) as exc:
+                logging.warning("[HUID] nightly recheck %s failed: %s", huid, exc)
+                failed += 1
+                continue
+            bis = result.get("bis") or {}
+            local = await database.db.huid_entries.find_one({"huid": huid, "deleted_at": None})
+            mismatches = compare_with_local(bis, local) if (result.get("found") and local) else []
+            await database.db.huid_verifications.update_one(
+                {"huid": huid},
+                {"$set": {
+                    "found": bool(result.get("found")),
+                    "bis": bis or None,
+                    "raw": result.get("raw"),
+                    "mismatches": mismatches,
+                    "bis_status": bis.get("bis_status") or "",
+                    "has_images": bool(bis.get("has_images")),
+                    "checked_at": get_ist_now_isoformat(),
+                    "checked_at_epoch": datetime.now(timezone.utc).timestamp(),
+                    "checked_by": "scheduler",
+                }},
+                upsert=True,
+            )
+            checked += 1
+            if str(bis.get("bis_status") or "").lower() in {"sold", "melted", "damaged", "melted/damaged"}:
+                alerts += 1
+        logging.info(
+            "[AUDIT:END] Job=%s checked=%s failed=%s alerts=%s",
+            job_name, checked, failed, alerts,
+        )
+        return {"checked": checked, "failed": failed, "alerts": alerts}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}

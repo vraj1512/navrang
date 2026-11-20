@@ -1,20 +1,23 @@
 """
 HUID Entry Management API Routes
-CRUD operations for BIS hallmark HUID tracking
+CRUD operations for BIS hallmark HUID tracking + live BIS verification
 """
 import asyncio
 import json
 import re
 import uuid
-from typing import Optional
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from app import database
 from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import require_huid_access, require_role
+from app.dependencies import require_huid_access, require_role, require_stock_view
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -22,6 +25,17 @@ from app.utils.huid_categories import (
     merge_huid_categories,
     normalize_huid_category,
     register_huid_categories,
+)
+from app.services.bis_huid_service import (
+    ALERT_STATUSES,
+    BULK_MAX,
+    BULK_SPACING_SECONDS,
+    VERIFY_CACHE_SECONDS,
+    BisHuidError,
+    bis_huid_service,
+    compare_with_local,
+    is_valid_huid,
+    normalize_huid,
 )
 
 from slowapi import Limiter
@@ -148,8 +162,11 @@ async def list_huid_entries(
         allowed_sort_fields=["issue_date", "created_at", "huid", "purity", "category", "weight_grams"],
     )
 
+    entries = [sanitize_doc(e) for e in result["items"]]
+    await _attach_verifications(entries)
+
     return {
-        "entries": [sanitize_doc(e) for e in result["items"]],
+        "entries": entries,
         "total": result["total"],
         "page": result["page"],
         "page_size": result["page_size"],
@@ -423,3 +440,271 @@ async def delete_huid_entry(
     )
 
     return {"message": "HUID entry deleted"}
+
+
+# ═══════════════════════ Live BIS verification (F2/F4-F9) ═══════════════════════
+
+
+class HuidBulkVerifyRequest(BaseModel):
+    huids: Optional[List[str]] = Field(None, max_length=100)
+
+
+def _verification_summary(doc: Optional[dict]) -> Optional[dict]:
+    """Compact per-row badge payload; never leaks the raw BIS blob or paths."""
+    if not doc:
+        return None
+    return {
+        "found": bool(doc.get("found")),
+        "checked_at": doc.get("checked_at"),
+        "mismatches": doc.get("mismatches") or [],
+        "bis_status": doc.get("bis_status") or "",
+        "has_images": bool(doc.get("has_images")),
+        "alert": str(doc.get("bis_status") or "").strip().lower() in ALERT_STATUSES,
+    }
+
+
+async def _attach_verifications(entries: list) -> None:
+    """Join the latest BIS verification onto HUID ledger rows (read-only)."""
+    codes = [e.get("huid") for e in entries if e.get("huid")]
+    if not codes:
+        return
+    docs = await database.db.huid_verifications.find(
+        {"huid": {"$in": codes}}
+    ).to_list(length=len(codes))
+    by_huid = {d.get("huid"): d for d in docs}
+    for entry in entries:
+        entry["verification"] = _verification_summary(by_huid.get(entry.get("huid")))
+
+
+async def _store_verification(huid: str, result: dict, local: Optional[dict], user: dict) -> dict:
+    """Upsert one verification doc per HUID. New collection only; existing
+    collections are never mutated by verification."""
+    bis = result.get("bis") or {}
+    mismatches = compare_with_local(bis, local) if (result.get("found") and local) else []
+    doc = {
+        "huid": huid,
+        "found": bool(result.get("found")),
+        "bis": bis or None,
+        "raw": result.get("raw"),
+        "mismatches": mismatches,
+        "bis_status": bis.get("bis_status") or "",
+        "has_images": bool(bis.get("has_images")),
+        "checked_at": get_ist_now_isoformat(),
+        "checked_at_epoch": datetime.now(timezone.utc).timestamp(),
+        "checked_by": user.get("username"),
+    }
+    await database.db.huid_verifications.update_one(
+        {"huid": huid}, {"$set": doc}, upsert=True
+    )
+    return doc
+
+
+async def _cached_verification(huid: str) -> Optional[dict]:
+    doc = await database.db.huid_verifications.find_one({"huid": huid})
+    if not doc:
+        return None
+    age = datetime.now(timezone.utc).timestamp() - float(doc.get("checked_at_epoch") or 0)
+    return doc if age < VERIFY_CACHE_SECONDS else None
+
+
+async def _verify_and_store(huid: str, user: dict, *, force: bool = False, local: Optional[dict] = None) -> dict:
+    """Shared verify path: cache -> BIS -> store -> audit. Returns the doc."""
+    if not force:
+        cached = await _cached_verification(huid)
+        if cached is not None:
+            # Re-evaluate mismatches against the current local row for free.
+            if cached.get("found") and local:
+                fresh_mismatches = compare_with_local(cached.get("bis") or {}, local)
+                if fresh_mismatches != (cached.get("mismatches") or []):
+                    await database.db.huid_verifications.update_one(
+                        {"huid": huid}, {"$set": {"mismatches": fresh_mismatches}}
+                    )
+                    cached["mismatches"] = fresh_mismatches
+            cached["cached"] = True
+            return cached
+
+    if local is None:
+        local = await database.db.huid_entries.find_one({"huid": huid, "deleted_at": None})
+    try:
+        result = await bis_huid_service.verify(huid)
+    except BisHuidError as exc:
+        raise HTTPException(status_code=502, detail=f"BIS verification failed: {exc}")
+
+    doc = await _store_verification(huid, result, local, user)
+    await create_audit_log(
+        action="verify",
+        resource_type="huid_entry",
+        resource_id=huid,
+        user=user,
+        details={
+            "huid": huid,
+            "found": doc["found"],
+            "bis_status": doc["bis_status"],
+            "mismatch_fields": [m["field"] for m in doc["mismatches"]],
+        },
+    )
+    doc["cached"] = False
+    return doc
+
+
+@router.post("/verify-bulk")
+async def verify_huid_bulk(
+    request: Request,
+    payload: HuidBulkVerifyRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """F6: verify up to 25 HUIDs per call, spaced to respect BIS rate limits.
+    With no explicit list, picks the oldest-unverified ledger entries."""
+    codes = [normalize_huid(c) for c in (payload.huids or [])]
+    codes = [c for c in codes if is_valid_huid(c)]
+    if not codes:
+        entries = await database.db.huid_entries.find(
+            {"deleted_at": None}, {"huid": 1}
+        ).to_list(length=2000)
+        verified = await database.db.huid_verifications.distinct(
+            "huid", {"checked_at_epoch": {"$gt": datetime.now(timezone.utc).timestamp() - VERIFY_CACHE_SECONDS}}
+        )
+        verified_set = set(verified)
+        codes = [e["huid"] for e in entries if e.get("huid") not in verified_set]
+    codes = list(dict.fromkeys(codes))[:BULK_MAX]
+
+    results = []
+    for index, code in enumerate(codes):
+        if index:
+            await asyncio.sleep(BULK_SPACING_SECONDS)
+        try:
+            doc = await _verify_and_store(code, current_user)
+            results.append({"huid": code, "ok": True, **_verification_summary(doc)})
+        except HTTPException as exc:
+            results.append({"huid": code, "ok": False, "error": str(exc.detail)})
+    return {"results": results, "requested": len(codes)}
+
+
+@router.get("/alerts")
+async def list_huid_alerts(
+    current_user: dict = Depends(require_huid_access),
+):
+    """F8: HUIDs whose BIS status says Sold/Melted/Damaged. Cross-references
+    live stock so buy-back of an already-sold/melted piece gets flagged."""
+    docs = await database.db.huid_verifications.find(
+        {"found": True, "bis_status": {"$regex": "^(Sold|Melted|Damaged|Melted/Damaged)$", "$options": "i"}}
+    ).to_list(length=500)
+    alerts = []
+    for doc in docs:
+        huid = doc.get("huid")
+        stock = await database.db.stock_items.find_one(
+            {"huids.huid": huid},
+            {"_id": 0, "tag_number": 1, "item_name": 1, "status": 1},
+        )
+        entry = await database.db.huid_entries.find_one(
+            {"huid": huid, "deleted_at": None}, {"_id": 0, "id": 1, "category": 1}
+        )
+        alerts.append({
+            "huid": huid,
+            "bis_status": doc.get("bis_status"),
+            "checked_at": doc.get("checked_at"),
+            "product": (doc.get("bis") or {}).get("product"),
+            "stock": sanitize_doc(stock) if stock else None,
+            "entry": sanitize_doc(entry) if entry else None,
+        })
+    return {"alerts": alerts, "count": len(alerts)}
+
+
+@router.get("/verifications")
+async def list_verifications(
+    huids: str = Query(..., description="Comma-separated HUID codes, max 100"),
+    current_user: dict = Depends(require_huid_access),
+):
+    """F4/F7: batch-read verification badges for ledger/stock views."""
+    codes = [normalize_huid(c) for c in huids.split(",") if is_valid_huid(c)][:100]
+    if not codes:
+        return {"verifications": {}}
+    docs = await database.db.huid_verifications.find({"huid": {"$in": codes}}).to_list(length=len(codes))
+    return {"verifications": {d["huid"]: _verification_summary(d) for d in docs}}
+
+
+@router.post("/verify-stock/{tag_number}")
+async def verify_stock_huids(
+    tag_number: int,
+    request: Request,
+    force: bool = Query(False),
+    current_user: dict = Depends(require_stock_view),
+):
+    """F7: verify every per-piece HUID on a stock tag against BIS.
+    Read-only for stock_items; results land in huid_verifications."""
+    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    pieces = [p for p in (item.get("huids") or []) if str(p.get("huid") or "").strip()]
+    if not pieces:
+        raise HTTPException(status_code=422, detail="This stock item has no recorded HUIDs")
+
+    results = []
+    for index, piece in enumerate(pieces):
+        code = normalize_huid(piece.get("huid"))
+        if index:
+            await asyncio.sleep(BULK_SPACING_SECONDS)
+        try:
+            doc = await _verify_and_store(code, current_user, force=force, local=piece)
+            results.append({
+                "huid": code,
+                "ok": True,
+                "piece_weight_grams": piece.get("weight_grams"),
+                **_verification_summary(doc),
+                "bis": doc.get("bis"),
+            })
+        except HTTPException as exc:
+            results.append({"huid": code, "ok": False, "error": str(exc.detail)})
+    return {
+        "tag_number": tag_number,
+        "item_name": item.get("item_name"),
+        "stock_status": item.get("status"),
+        "pieces": results,
+    }
+
+
+@router.get("/image/{huid}")
+async def get_huid_image(
+    huid: str,
+    kind: str = Query("huid", pattern="^(huid|article|article2)$"),
+    current_user: dict = Depends(require_huid_access),
+):
+    """F9: stream a BIS article image using the server-side bearer token.
+    The path comes only from the stored BIS record (no user-supplied URLs)."""
+    code = normalize_huid(huid)
+    doc = await database.db.huid_verifications.find_one({"huid": code, "found": True})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Verify this HUID first")
+    key = "huidurl" if kind == "huid" else kind
+    path = ((doc.get("bis") or {}).get("image_paths") or {}).get(key)
+    if not path or not path.startswith("/"):
+        raise HTTPException(status_code=404, detail="BIS has no image for this article")
+    try:
+        content, content_type = await bis_huid_service.fetch_image(path)
+    except BisHuidError as exc:
+        raise HTTPException(status_code=502, detail=f"BIS image fetch failed: {exc}")
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
+
+
+@router.post("/verify/{huid}")
+async def verify_huid(
+    huid: str,
+    request: Request,
+    force: bool = Query(False, description="Bypass the 24h fresh-cache"),
+    current_user: dict = Depends(require_huid_access),
+):
+    """F2: live BIS verification of one HUID. Cached for 24h unless forced."""
+    code = normalize_huid(huid)
+    if not is_valid_huid(code):
+        raise HTTPException(status_code=422, detail="HUID must be 6 alphanumeric characters")
+    doc = await _verify_and_store(code, current_user, force=force)
+    return {
+        "huid": code,
+        **_verification_summary(doc),
+        "bis": doc.get("bis"),
+        "cached": bool(doc.get("cached")),
+    }
