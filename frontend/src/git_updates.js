@@ -2866,5 +2866,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(billing): approved weight change finalizes the bill and keeps both weights",commit:"08bcae14"},
     {type:"fix",title:"fix(approvals): queue/review tabs so the approvals page works on a phone",commit:"1c902127"}
   ]},
+  {date:"2026-11-20",updates:[
+    {type:"feat",title:"feat(huid): live BIS verification backend (F1-F10)",commit:"2b5da94f"},
+    {type:"feat",title:"feat(huid): verify with BIS in HUID Manager, stock tags and hallmark returns",commit:"pending"}
+  ]},
 ];
 export default GIT_UPDATES;

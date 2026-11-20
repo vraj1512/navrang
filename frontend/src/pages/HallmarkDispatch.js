@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronRight,
   FileSpreadsheet, FileText, Loader2, PackageCheck, Plus, RefreshCw, Save, Search,
-  Send, Share2, Trash2, Undo2,
+  Send, Share2, ShieldCheck, Trash2, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -498,6 +498,8 @@ function DispatchDetail() {
   const [notes, setNotes] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [bisPrecheck, setBisPrecheck] = useState(null);   // F10 warn-only BIS results
+  const [prechecking, setPrechecking] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -531,6 +533,26 @@ function DispatchDetail() {
       ...current,
       [tagNumber]: (current[tagNumber] || []).map((piece, pieceIndex) => pieceIndex === index ? { ...piece, [field]: field === 'huid' ? normalizeReturnHuid(value) : value } : piece),
     }));
+  }
+
+  async function runBisPrecheck() {
+    const items = [...selectedTags].map((tagNumber) => ({ tag_number: tagNumber, pieces: returns[tagNumber] || [] }));
+    if (!items.length) return toast.error('Select at least one returned tag');
+    const incomplete = items.some((item) => item.pieces.some((piece) => piece.huid.length !== 6 || Number(piece.weight_grams) <= 0 || !piece.issue_date || !piece.category.trim()));
+    if (incomplete) return toast.error('Complete every piece row before the BIS check');
+    setPrechecking(true);
+    try {
+      const response = await post(`/hallmark-dispatches/${encodeURIComponent(dispatch.id)}/returns/precheck`, { items, notes: null }, { timeout: 120000 });
+      const d = response.data || response;
+      setBisPrecheck(d.checks || []);
+      const bad = (d.checks || []).filter((c) => !c.ok || !c.found || (c.mismatches || []).length || ['sold', 'melted', 'damaged', 'melted/damaged'].includes(String(c.bis_status || '').toLowerCase()));
+      if (bad.length) toast.warning(`BIS check: ${bad.length} of ${d.checked} codes need attention (see below)`);
+      else toast.success(`BIS check: all ${d.checked} codes verified`);
+    } catch (error) {
+      toast.error(getError(error, 'BIS precheck failed'));
+    } finally {
+      setPrechecking(false);
+    }
   }
 
   async function saveReturns() {
@@ -631,7 +653,29 @@ function DispatchDetail() {
                   </div>;
                 })}
               </div>
-              {selectedTags.size > 0 && <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[#D9C9AD] bg-[#F5EEDC] p-3"><label className="min-w-[15rem] flex-1 text-xs font-medium text-[#67564A]">Return notes<input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] bg-card px-3 py-2.5 text-sm text-[#2D211B]" /></label><button type="button" onClick={saveReturns} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#5C0E1B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-50">{saving ? <Loader2 size={17} className="animate-spin" /> : <PackageCheck size={17} />}{saving ? 'Saving' : `Save ${selectedTags.size} returned tag${selectedTags.size === 1 ? '' : 's'}`}</button></div>}
+              {selectedTags.size > 0 && <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[#D9C9AD] bg-[#F5EEDC] p-3"><label className="min-w-[15rem] flex-1 text-xs font-medium text-[#67564A]">Return notes<input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] bg-card px-3 py-2.5 text-sm text-[#2D211B]" /></label><button type="button" onClick={runBisPrecheck} disabled={prechecking || saving} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-[#B58A3A] bg-card px-4 py-2.5 text-sm font-semibold text-[#7A591D] hover:bg-[#F7EEDB] disabled:opacity-50">{prechecking ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />}{prechecking ? 'Checking BIS' : 'Check with BIS'}</button><button type="button" onClick={saveReturns} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#5C0E1B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-50">{saving ? <Loader2 size={17} className="animate-spin" /> : <PackageCheck size={17} />}{saving ? 'Saving' : `Save ${selectedTags.size} returned tag${selectedTags.size === 1 ? '' : 's'}`}</button></div>}
+              {bisPrecheck && bisPrecheck.length > 0 && (
+                <div className="border-t border-[#D9C9AD] bg-card p-3">
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#8B7767]">BIS precheck (advisory, does not block saving)</div>
+                  <div className="space-y-1.5">
+                    {bisPrecheck.map((c) => {
+                      const alertStatus = ['sold', 'melted', 'damaged', 'melted/damaged'].includes(String(c.bis_status || '').toLowerCase());
+                      const mismatch = (c.mismatches || []).length > 0;
+                      return (
+                        <div key={c.huid} className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-mono font-semibold text-[#5C0E1B]">{c.huid}</span>
+                          <span className="text-[#8B7767]">tag {c.tag_number}</span>
+                          {!c.ok ? <span className="text-amber-700">check failed: {c.error}</span>
+                            : !c.found ? <span className="text-amber-700">not in BIS yet (fresh codes can lag)</span>
+                            : alertStatus ? <span className="font-bold text-[#9B2C3D]">BIS: {c.bis_status}</span>
+                            : mismatch ? <span className="text-amber-700">{c.mismatches.map((m) => `${m.field}: ours ${m.local} / BIS ${m.bis}`).join(' · ')}</span>
+                            : <span className="font-semibold text-[hsl(var(--success))]">BIS ✓ {c.bis_weight_grams != null ? `${c.bis_weight_grams}g` : ''} {c.bis_touch || ''}</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
           )}
 

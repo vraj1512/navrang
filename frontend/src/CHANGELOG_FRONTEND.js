@@ -806,6 +806,53 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.7.0',
+    date: '2026-11-20',
+    title: 'Every HUID Now Checked Against BIS Itself',
+    changes: [
+      {
+        emoji: '🛡️',
+        what: 'Verify with BIS on every HUID entry',
+        eli5: 'A HUID is like a jewellery Aadhaar number. Before, we only wrote the number down and hoped it was right. Now one tap asks the government registry itself: is this number real, whose is it, how heavy is it? The answer fills the form for you.',
+      },
+      {
+        emoji: '✅',
+        what: 'A BIS badge on every ledger row',
+        eli5: 'Each HUID in the Manager now wears a small shield: green means BIS confirms it, amber means our weight or purity differs from BIS, red means BIS has never heard of that number. No more guessing which entries to trust.',
+      },
+      {
+        emoji: '⚖️',
+        what: 'Automatic mismatch detection',
+        eli5: 'If our book says 5 grams but BIS says 2.6 grams, the ERP points at the difference itself — purity, weight, date and centre are all compared. Like a teacher marking the wrong answers in red so you fix them before the exam.',
+      },
+      {
+        emoji: '⚡',
+        what: 'Verify all with one button',
+        eli5: 'Admins can check the whole HUID ledger against BIS in one go — the ERP queues them politely (25 at a time) so the government server is never hammered. Every night it quietly re-checks the oldest ones too.',
+      },
+      {
+        emoji: '🚨',
+        what: 'Sold or melted jewellery gets flagged',
+        eli5: 'BIS knows when a piece was already sold or melted. If such a piece is still sitting in our stock — or someone tries to sell it back to us — a red alert appears at the top of the HUID Manager. This is the guard against buying back the same jewellery twice.',
+      },
+      {
+        emoji: '📸',
+        what: 'See the actual BIS article photos',
+        eli5: 'For newer pieces, BIS keeps photos of the jewellery and the stamped mark. Open any verified HUID and the photos appear right inside the ERP, so you can compare the piece in your hand with the piece in the registry.',
+      },
+      {
+        emoji: '📦',
+        what: 'BIS check on any stock tag',
+        eli5: 'On the stock list, tags with HUIDs get a shield button. One tap checks every piece on that tag against BIS — perfect before a big sale, an audit, or taking a piece back from a customer.',
+      },
+      {
+        emoji: '🔁',
+        what: 'BIS precheck when hallmark stock returns',
+        eli5: 'When jewellery comes back from the hallmarking centre, a new Check with BIS button tests the returned codes before you save them. Fresh codes may take days to appear in BIS, so it warns but never blocks — a helpful second pair of eyes, not a gate.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
