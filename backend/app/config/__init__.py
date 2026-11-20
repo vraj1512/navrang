@@ -76,6 +76,13 @@ class Config:
     # Separate Fernet key for stock-gallery share tokens. Must NOT be derived from JWT secret.
     GALLERY_ENCRYPTION_KEY: str = os.getenv('GALLERY_ENCRYPTION_KEY', '')
 
+    # ============ BIS HUID LIVE VERIFICATION ============
+    # Public BIS Care app credentials are the built-in defaults in
+    # app/services/bis_huid_service.py; set these only if BIS issues
+    # dedicated API credentials for the ERP.
+    BIS_API_EMAIL: str = os.getenv('BIS_API_EMAIL', '')
+    BIS_API_PASSWORD: str = os.getenv('BIS_API_PASSWORD', '')
+
     # ============ CLOUDFLARE R2 STORAGE ============
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
     R2_ACCESS_KEY_ID: str = os.getenv('R2_ACCESS_KEY_ID', '')

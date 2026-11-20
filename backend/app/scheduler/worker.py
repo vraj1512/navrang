@@ -22,6 +22,7 @@ from app.scheduler.jobs import (
     run_book_consistency_check,
     refresh_rag_index,
     radhika_market_snapshot_job,
+    huid_nightly_recheck_job,
 )
 from app.scheduler.heartbeat import (
     WATCHDOG_ID,
@@ -156,6 +157,15 @@ async def setup_scheduler() -> AsyncIOScheduler:
         run_book_consistency_check,
         CronTrigger(hour=3, minute=30, timezone='Asia/Kolkata'),
         id="book_consistency_check",
+        replace_existing=True
+    )
+
+    # Nightly BIS HUID recheck: refresh stale verifications so Sold/Melted
+    # alerts stay current (max 50 per night, spaced calls).
+    scheduler.add_job(
+        huid_nightly_recheck_job,
+        CronTrigger(hour=4, minute=0, timezone='Asia/Kolkata'),
+        id="huid_nightly_recheck",
         replace_existing=True
     )
 
