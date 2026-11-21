@@ -2872,9 +2872,9 @@ const GIT_UPDATES = [
   ]},
   {date:"2026-11-21",updates:[
     {type:"feat",title:"feat(pos): BIS check at the billing counter (badges, editor check, warn-only finalize)",commit:"a5f0a684"},
-    {type:"feat",title:"feat(pos): multi-HUID bill items — pendant sets/tops pairs carry 2 codes at qty 1",commit:"pending"},
-    {type:"fix",title:"fix(pwa): portal all BIS popups above the bottom nav; scroll lock + Escape; in-app sold-piece confirm replaces window.confirm",commit:"pending"},
-    {type:"fix",title:"fix(ui): unslop BIS shields — no infinite pulse, lucide icons not glyphs, human field labels, house hairlines",commit:"pending"}
+    {type:"feat",title:"feat(pos): multi-HUID bill items — pendant sets/tops pairs carry 2 codes at qty 1",commit:"f7e06bf6"},
+    {type:"fix",title:"fix(pwa): portal all BIS popups above the bottom nav; scroll lock + Escape; in-app sold-piece confirm replaces window.confirm",commit:"f7e06bf6"},
+    {type:"fix",title:"fix(ui): unslop BIS shields — no infinite pulse, lucide icons not glyphs, human field labels, house hairlines",commit:"f7e06bf6"}
   ]},
 ];
 export default GIT_UPDATES;
