@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { get, post } from '../utils/api';
+import { get, post, put } from '../utils/api';
 import { toast } from 'sonner';
 import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCharges } from './POSNew';
 
@@ -270,15 +270,15 @@ describe('POS BIS verification badges', () => {
     });
     await loadInvoice();
 
-    expect(container.textContent).toContain('BIS MISMATCH (1)');
-    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('BIS MISMATCH'));
+    expect(container.textContent).toContain('Mismatch (1)');
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('Mismatch'));
     await act(async () => {
       chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
     });
-    expect(container.textContent).toContain('BIS registry details');
-    expect(container.textContent).toContain('issue_date: ours 2025-04-09 vs BIS 2025-09-04');
-    expect(container.textContent).toContain('Advisory only');
+    expect(document.body.textContent).toContain('BIS registry details');
+    expect(document.body.textContent).toContain('Issue date: ours 2025-04-09 vs BIS 2025-09-04');
+    expect(document.body.textContent).toContain('Advisory only');
     // Detail panel reads only stored state: no BIS call on open
     expect(post).not.toHaveBeenCalled();
   });
@@ -292,16 +292,16 @@ describe('POS BIS verification badges', () => {
       return Promise.resolve({ data: {} });
     });
     await loadInvoice();
-    expect(container.textContent).toContain('NOT IN BIS');
+    expect(container.textContent).toContain('Not in BIS');
 
     post.mockResolvedValue({ data: { results: { '5C4BZ2': { ok: true, ...summary(), cached: false, bis: { product: 'Ring', purity_raw: '22K916', bis_status: 'Hallmarked' } } } } });
-    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('NOT IN BIS'));
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('Not in BIS'));
     await act(async () => {
       chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
     });
     // Panel offers a recheck through the billing-gated POS endpoint
-    const recheck = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('Recheck'));
+    const recheck = [...document.body.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('Recheck'));
     await act(async () => {
       recheck.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
@@ -323,5 +323,131 @@ describe('POS BIS verification badges', () => {
     });
     expect(container.textContent).toContain('BIS?');
     expect(toast.warning).toHaveBeenCalledWith('BIS: 1 of 1 code needs attention');
+  });
+
+  /* ── Multi-HUID sets + PWA portal regression ──────────────────────────── */
+
+  const twoCodeInvoice = (huid = 'AAAAA1,BBBBB2') => ({
+    ...BIS_INVOICE,
+    items: [{ ...BIS_INVOICE.items[0], qty: 1, huid }],
+  });
+
+  async function loadCustomInvoice(invoice) {
+    await act(async () => {
+      root.render(<POSNew />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveInvoice({ data: invoice });
+      await Promise.resolve();
+    });
+  }
+
+  test('shows one chip per HUID on a qty-1 pendant set and hydrates both', async () => {
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: {
+          'AAAAA1': summary(),
+          'BBBBB2': summary({ found: false }),
+        } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadCustomInvoice(twoCodeInvoice());
+    expect(get).toHaveBeenCalledWith('/huid-entries/pos/verifications?huids=AAAAA1%2CBBBBB2');
+    expect(container.textContent).toContain('BIS ✓');
+    expect(container.textContent).toContain('Not in BIS');
+  });
+
+  test('BIS advisory panel portals into document.body with scroll lock and Escape close', async () => {
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: { '5C4BZ2': summary() } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadInvoice();
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('BIS ✓'));
+    await act(async () => {
+      chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    // Portalled: rendered outside the page container → escapes card transforms
+    // and sits above the z-1000 mobile bottom navigation.
+    expect(container.textContent).not.toContain('BIS registry details');
+    const overlay = [...document.body.children].find(el => el !== container && el.textContent.includes('BIS registry details'));
+    expect(overlay).toBeTruthy();
+    expect(overlay.style.zIndex).toBe('80');
+    expect(overlay.getAttribute('role')).toBe('dialog');
+    expect(document.body.style.overflow).toBe('hidden');
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(document.body.textContent).not.toContain('BIS registry details');
+    expect(document.body.style.overflow).not.toBe('hidden');
+  });
+
+  test('item editor accepts two comma-separated HUIDs at qty 1', async () => {
+    await loadCustomInvoice(twoCodeInvoice(''));
+    // Open the first item's editor via its pencil button
+    const pencil = container.querySelector('.itacts button.minibtn');
+    expect(pencil).toBeTruthy();
+    await act(async () => {
+      pencil.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    const input = container.querySelector('input[placeholder*="6-char code"]');
+    expect(input).toBeTruthy();
+    expect(input.hasAttribute('maxlength')).toBe(false); // no 6-char cap: a set needs 2 codes at qty 1
+    expect(container.textContent).toContain('One code per piece');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await act(async () => {
+      setter.call(input, 'aaaaa1, bbbbb2');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+    });
+    const formChips = [...container.querySelectorAll('.bis-chip')].map(b => b.textContent.trim());
+    expect(formChips.some(t => t.includes('AAAAA1') || t.includes('BIS?'))).toBe(true);
+    expect(container.querySelectorAll('.bis-chip').length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('sold-piece warning is an in-app sheet, not window.confirm, and never blocks', async () => {
+    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: { '5C4BZ2': summary({ alert: true, bis_status: 'Sold' }) } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadInvoice();
+    // Correction mode lands on the items step: walk to payment then update
+    const clickBtn = async (label) => {
+      const btn = [...container.querySelectorAll('button')].find(b => b.textContent.trim() === label);
+      expect(btn).toBeTruthy();
+      await act(async () => {
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await Promise.resolve();
+      });
+    };
+    await clickBtn('Continue to payment');
+    await clickBtn('Update finalized invoice');
+    // The correction-mode prompt may use confirm, but the BIS warning must not:
+    // it is a portalled in-app sheet
+    expect(confirmSpy.mock.calls.some(c => String(c[0]).includes('BIS'))).toBe(false);
+    expect(document.body.textContent).toContain('BIS says already sold');
+    expect(document.body.textContent).toContain('5C4BZ2');
+    // Review details opens the advisory panel instead of billing
+    const review = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Review details'));
+    await act(async () => {
+      review.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(document.body.textContent).toContain('BIS registry details');
+    expect(put).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });

@@ -6,6 +6,7 @@ captured live on 2026-11-20 (HUID 5C4BZ2, see ~/rea-biscare/FINDINGS.md).
 """
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
@@ -233,6 +234,10 @@ class FakeCollection:
                     return False
                 if "$lt" in cond and not (value is not None and value < cond["$lt"]):
                     return False
+                if "$regex" in cond:
+                    flags = re.IGNORECASE if "i" in cond.get("$options", "") else 0
+                    if not isinstance(value, str) or not re.search(cond["$regex"], value, flags):
+                        return False
             elif cond is None:
                 if value is not None:
                     return False
@@ -437,6 +442,35 @@ def test_pos_check_flags_stock_piece_weight_mismatch(verify_env):
     payload = huid_router.PosHuidCheckRequest(huids=["5C4BZ2"])
     result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
     assert [m["field"] for m in result["results"]["5C4BZ2"]["mismatches"]] == ["weight_grams"]
+
+
+def test_pos_check_two_codes_on_one_set_at_qty_one(verify_env):
+    """Pendant set: 2 HUIDs, qty 1. Both codes verify in a single POS call and
+    each gets its own cached record. Legacy comma-summary stock is found too."""
+    verify_env["stock"].docs[202] = {
+        "tag_number": 202, "item_name": "PENDANT SET", "status": "in_stock",
+        "huid": "AAAAA1,5C4BZ2",  # legacy: comma summary only, no huids[]
+    }
+    payload = huid_router.PosHuidCheckRequest(huids=["aaaaa1", "5C4BZ2"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert set(result["results"]) == {"AAAAA1", "5C4BZ2"}
+    assert all(e["ok"] and e["found"] for e in result["results"].values())
+    assert verify_env["verifications"].docs["AAAAA1"]["checked_by"] == "counter-staff"
+    assert verify_env["verifications"].docs["5C4BZ2"]["checked_by"] == "counter-staff"
+    # The legacy-summary lookup must not fabricate a per-piece mismatch:
+    assert result["results"]["AAAAA1"]["mismatches"] == []
+
+
+def test_pos_check_legacy_summary_fallback_finds_stock(verify_env):
+    """The comma-summary fallback must locate stock that stores codes only in
+    the joined `huid` field (regex match), not just per-piece huids[]."""
+    verify_env["stock"].docs[303] = {
+        "tag_number": 303, "item_name": "TOPS PAIR", "status": "in_stock",
+        "huid": "BBBBB2,CCCCC3",
+    }
+    payload = huid_router.PosHuidCheckRequest(huids=["CCCCC3"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert result["results"]["CCCCC3"]["ok"] is True
 
 
 def test_pos_check_dedupes_and_uses_cache(verify_env):
