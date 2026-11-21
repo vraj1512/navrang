@@ -42,8 +42,9 @@ Resolution needs the physical pieces / supplier paperwork — not auto-fixable.
 
 ## Mismatches left open (~60 pieces, mostly issue_date typos)
 
-Almost all are day/month swaps or wrong year in our recorded issue_date
-(e.g. 2026-10-07 vs BIS 2026-06-15). Four small weight diffs of 0.01–0.02 g
-(tags 15101, 15102, 15097, 15103) look like rounding. Full list in the log
-above; each also shows as an amber badge in the ERP. Owner decision: bulk
-correct issue_date to BIS values, or review case by case.
+**RESOLVED 2026-11-21 (round 3):** owner approved the bulk fix; 57 stock
+piece slots on 47 tags corrected to BIS values, 0 issue_date mismatches
+remain. See `HUID_ROUND3_20261121.md` for the full change list, the
+swapped-HUID trace and the not-in-BIS barcode table. The four small
+weight diffs (0.01–0.02 g, tags 15101/15102/15097/15103) remain open as
+rounding.

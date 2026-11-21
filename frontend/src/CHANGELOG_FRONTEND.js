@@ -927,6 +927,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.9.1',
+    date: '2026-11-21',
+    title: 'HUID Bookkeeping Clean-Up',
+    changes: [
+      {
+        emoji: '📅',
+        what: '57 hallmark dates corrected to match BIS',
+        eli5: 'When we typed hallmark dates into stock, 57 of them had small mistakes, like writing 08-08 instead of 12-08, or the wrong year. We checked every one against the government BIS record and fixed our book to match. The amber "date mismatch" badges on those pieces are now gone. Every change is logged, and a full backup was taken first.',
+      },
+      {
+        emoji: '🔎',
+        what: 'Borrowed HUIDs traced: 15 pieces need new hallmarks',
+        eli5: 'Sometimes a customer needed a bill fast for a piece with no HUID, so a code from another piece in stock was written on the bill. We found all 15 such pieces. Each stock tag now has a note saying which code was borrowed and onto which bill, so when you send them for fresh hallmarking you know exactly why. The old bills were not touched.',
+      },
+      {
+        emoji: '🧪',
+        what: 'Test tag 14001 marked as test',
+        eli5: 'Tag 14001 was only a practice product, never real stock; it was already deleted. Its leftover entry in the HUID register (5C4BZ2) now says TEST in its notes so nobody assigns it to a real piece by mistake.',
+      },
+      {
+        emoji: '📋',
+        what: 'Physical check lists ready',
+        eli5: 'Two lists are waiting for hands-on checks: 12 barcodes whose codes BIS does not recognise (read the stamp with a loupe, probably a typing slip like 0 vs O), and 5 codes typed onto two different tags (for example GCBQFK belongs to the 1.1 g butti in set 15132, so pendal 15133 likely has the wrong code). Both lists with tag numbers are in the round-3 report.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
