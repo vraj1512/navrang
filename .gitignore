@@ -82,3 +82,12 @@ graphify-out/
 
 # jcode local scratch
 .jcode/
+
+# Zaveri Bazaar RE artifacts — binary/heavy, regenerable (keep the docs & scripts)
+zaveri-re/pulled/
+zaveri-re/apk-x/
+zaveri-re/jadx-out/
+zaveri-re/capture/flows/
+zaveri-re/capture/capture.log
+zaveri-re/*.png
+zaveri-re/capture/vps/certs/

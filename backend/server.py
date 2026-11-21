@@ -107,6 +107,7 @@ from app.routers import (
 from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
 from app.routers.jewellery_cards import router as jewellery_cards_router
+from app.routers.zb_catalog import router as zb_catalog_router  # ZB mirror (read-only)
 from app.routers.aisensy_webhook import router as aisensy_webhook_router
 from app.routers.whatsapp_meta import router as whatsapp_meta_router
 from app.routers.whatsapp_templates import router as whatsapp_templates_router
@@ -497,6 +498,9 @@ app.include_router(insights_router, prefix="/api")
 # is checked inside each route (see routers/wacrm_media.py).
 app.include_router(wacrm_media_router, prefix="/api")
 
+# 🛰️ ZAVERI BAZAAR MIRROR — read-only views over the isolated mirror DB
+app.include_router(zb_catalog_router, prefix="/api", tags=["Zaveri Bazaar Mirror"])
+
 # 🖼️ R2 IMAGE GALLERY (read-only, presigned URLs, firm-scoped)
 app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
 
@@ -616,6 +620,10 @@ async def startup_event():
     # Connect to MongoDB
     await connect_to_mongodb()
 
+    # ZB mirror (isolated DB; fail-soft when disabled/unavailable)
+    from app import zb_mirror
+    await zb_mirror.connect_to_zb_mirror()
+
     # 🚨 CRITICAL: Verify replica set configuration for transactions
     await _verify_mongodb_replica_set()
 
@@ -654,6 +662,10 @@ async def shutdown_event():
 
     # Close MongoDB connection
     await close_mongodb_connection()
+
+    # Close ZB mirror connection
+    from app import zb_mirror
+    await zb_mirror.close_zb_mirror()
 
     logging.info("✅ Server shutdown complete")
 
