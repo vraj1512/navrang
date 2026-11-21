@@ -944,8 +944,13 @@ const CHANGELOG = [
       },
       {
         emoji: '🧪',
-        what: 'Test tag 14001 marked as test',
-        eli5: 'Tag 14001 was only a practice product, never real stock; it was already deleted. Its leftover entry in the HUID register (5C4BZ2) now says TEST in its notes so nobody assigns it to a real piece by mistake.',
+        what: 'Test tag 14001 cleaned up (the code is real)',
+        eli5: 'Tag 14001 was only a practice tag, never real stock; it was already deleted. But the HUID used on it (5C4BZ2) is a REAL government code belonging to some other jewel (a set with earrings). The register note now says: find that real piece before using this code, so it does not get lost.',
+      },
+      {
+        emoji: '✒️',
+        what: 'Pendal 15133 now carries its own code',
+        eli5: 'You checked the stamp: the pendal on tag 15133 is K45AW4, not the butti code GCBQFK that was typed by mistake. We corrected the tag, so set 15132 keeps all three of its codes cleanly. One thing to watch: BIS does not know K45AW4 yet. Either one letter on the stamp is a lookalike (like S vs 5), or the hallmark is so new BIS has not synced it. The nightly check keeps trying automatically.',
       },
       {
         emoji: '📋',
