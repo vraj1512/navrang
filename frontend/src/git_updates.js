@@ -2874,7 +2874,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(pos): BIS check at the billing counter (badges, editor check, warn-only finalize)",commit:"a5f0a684"},
     {type:"feat",title:"feat(pos): multi-HUID bill items — pendant sets/tops pairs carry 2 codes at qty 1",commit:"f7e06bf6"},
     {type:"fix",title:"fix(pwa): portal all BIS popups above the bottom nav; scroll lock + Escape; in-app sold-piece confirm replaces window.confirm",commit:"f7e06bf6"},
-    {type:"fix",title:"fix(ui): unslop BIS shields — no infinite pulse, lucide icons not glyphs, human field labels, house hairlines",commit:"f7e06bf6"}
+    {type:"fix",title:"fix(ui): unslop BIS shields — no infinite pulse, lucide icons not glyphs, human field labels, house hairlines",commit:"f7e06bf6"},
+    {type:"fix",title:"fix(huid): 57 stock issue_date typos corrected to BIS values (owner-approved, audited); 0 date mismatches remain",commit:"pending"},
+    {type:"chore",title:"chore(huid): trace 15 borrowed-HUID stock pieces, annotate tags for re-hallmarking; mark test tag 14001 ledger entry",commit:"pending"}
   ]},
 ];
 export default GIT_UPDATES;
