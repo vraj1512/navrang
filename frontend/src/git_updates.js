@@ -2870,5 +2870,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(huid): live BIS verification backend (F1-F10)",commit:"2b5da94f"},
     {type:"feat",title:"feat(huid): verify with BIS in HUID Manager, stock tags and hallmark returns",commit:"1a9a2b08"}
   ]},
+  {date:"2026-11-21",updates:[
+    {type:"feat",title:"feat(pos): BIS check at the billing counter (badges, editor check, warn-only finalize)",commit:"pending"}
+  ]},
 ];
 export default GIT_UPDATES;

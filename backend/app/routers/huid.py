@@ -17,7 +17,7 @@ from app import database
 from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import require_huid_access, require_role, require_stock_view
+from app.dependencies import require_billing_create, require_huid_access, require_role, require_stock_view
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -688,6 +688,63 @@ async def get_huid_image(
         media_type=content_type,
         headers={"Cache-Control": "private, max-age=86400"},
     )
+
+
+@router.get("/pos/verifications")
+async def pos_list_verifications(
+    huids: str = Query(..., description="Comma-separated HUID codes, max 100"),
+    current_user: dict = Depends(require_billing_create),
+):
+    """POS badge read for billing staff (no HUID module needed). Read-only;
+    returns stored summaries only, never triggers a BIS call."""
+    codes = [normalize_huid(c) for c in huids.split(",") if is_valid_huid(c)][:100]
+    if not codes:
+        return {"verifications": {}}
+    docs = await database.db.huid_verifications.find({"huid": {"$in": codes}}).to_list(length=len(codes))
+    return {"verifications": {d["huid"]: _verification_summary(d) for d in docs}}
+
+
+class PosHuidCheckRequest(BaseModel):
+    huids: List[str] = Field(..., min_length=1, max_length=10)
+
+
+@router.post("/pos/check")
+async def pos_check_huids(
+    payload: PosHuidCheckRequest,
+    current_user: dict = Depends(require_billing_create),
+):
+    """POS BIS check for billing staff: up to 10 codes per call, 24h cache,
+    spaced live lookups. Warn-only by design; the bill is never blocked here.
+    Mismatches are evaluated against the stock piece when one carries the code."""
+    codes = []
+    for raw in payload.huids:
+        code = normalize_huid(raw)
+        if not is_valid_huid(code):
+            raise HTTPException(status_code=422, detail=f"Invalid HUID: {raw}")
+        if code not in codes:
+            codes.append(code)
+    results = {}
+    for index, code in enumerate(codes):
+        local = None
+        item = await database.db.stock_items.find_one({"huids.huid": code})
+        if item:
+            local = next((p for p in (item.get("huids") or [])
+                          if normalize_huid(p.get("huid")) == code), None)
+        if index:
+            await asyncio.sleep(BULK_SPACING_SECONDS)
+        try:
+            doc = await _verify_and_store(code, current_user, local=local)
+            results[code] = {
+                "ok": True,
+                **_verification_summary(doc),
+                "bis": doc.get("bis"),
+                "cached": bool(doc.get("cached")),
+            }
+        except HTTPException as exc:
+            results[code] = {"ok": False, "error": str(exc.detail)}
+        except BisHuidError as exc:
+            results[code] = {"ok": False, "error": f"BIS verification failed: {exc}"}
+    return {"results": results}
 
 
 @router.post("/verify/{huid}")

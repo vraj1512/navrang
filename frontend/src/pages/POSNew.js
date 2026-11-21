@@ -8,7 +8,7 @@ import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine, Copy,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
   AlertTriangle, Info, Link2, Share2, Pencil, Images, ChevronRight,
-  ShoppingBag, TrendingUp, Wallet, Home,
+  ShoppingBag, TrendingUp, Wallet, Home, ShieldCheck, ShieldAlert, ShieldX, RefreshCw,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -423,6 +423,23 @@ const STYLES = `
 .posx .minibtn{ width:30px; height:30px; border-radius:9px; border:1px solid var(--rule); background:var(--card); display:flex; align-items:center; justify-content:center; color:var(--ink-soft); cursor:pointer; }
 .posx .minibtn:hover{ background:var(--card-2); color:var(--wine); } .posx .minibtn.del:hover{ color:var(--red); border-color:#E7C4C4; } .posx .minibtn svg{ width:15px; height:15px; }
 
+/* BIS verification chips + panel */
+.posx .bis-chip{ display:inline-flex; align-items:center; gap:4px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700; padding:3px 8px; border-radius:6px; border:1px solid var(--rule); background:var(--card); color:var(--ink-soft); cursor:pointer; letter-spacing:.03em; }
+.posx .bis-chip svg{ width:11px; height:11px; }
+.posx .bis-chip.ok{ color:var(--green); border-color:rgba(31,106,63,.35); background:rgba(31,106,63,.08); }
+.posx .bis-chip.warn{ color:var(--gold-deep); border-color:rgba(181,138,58,.45); background:var(--gold-soft); }
+.posx .bis-chip.bad{ color:var(--red); border-color:rgba(138,20,20,.35); background:rgba(138,20,20,.07); }
+.posx .bis-chip.bad.pulse{ animation:bispulse 1.6s ease-in-out infinite; }
+@keyframes bispulse{ 0%,100%{ opacity:1; } 50%{ opacity:.55; } }
+.posx .bis-chip:disabled{ cursor:default; opacity:.7; }
+.posx .bis-panel{ margin-top:9px; border:1px solid var(--rule); border-radius:12px; background:var(--card-2); padding:10px 12px; font-size:12px; }
+.posx .bis-panel .bpr{ display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:4px 0; border-top:1px dashed var(--rule-soft); }
+.posx .bis-panel .bpr:first-child{ border-top:0; }
+.posx .bis-panel .bph{ font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--wine); }
+.posx .bis-panel .bpm{ color:var(--gold-deep); }
+.posx .bis-panel .bpb{ color:var(--red); font-weight:700; }
+.posx .bis-panel .bpok{ color:var(--green); font-weight:600; }
+
 /* empty + skeleton */
 .posx .empty{ display:flex; flex-direction:column; align-items:center; text-align:center; padding:30px 18px; color:var(--ink-mute); }
 .posx .empty .ring{ width:60px; height:60px; border-radius:50%; border:1.5px dashed var(--rule); display:flex; align-items:center; justify-content:center; color:var(--gold); margin-bottom:14px; }
@@ -602,6 +619,9 @@ export default function POSNew() {
   const [customerType, setCustomerType] = useState('individual');
   const [errors, setErrors] = useState({});
   const [items, setItems] = useState([]);
+  const [bisMap, setBisMap] = useState({});          // HUID -> verification summary (POS badges)
+  const [bisBusy, setBisBusy] = useState(false);
+  const [bisPanelHuids, setBisPanelHuids] = useState(null); // codes shown in the detail panel
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState({ ...EMPTY_ITEM });
   const [editIdx, setEditIdx] = useState(null);
@@ -1069,6 +1089,67 @@ export default function POSNew() {
     setErrors({});
   };
 
+  // ─── BIS verification (warn-only; never blocks billing on its own) ───
+  const billHuids = useMemo(() => {
+    if (isSecondFirmMode) return [];
+    const codes = new Set();
+    items.forEach(it => String(it.huid || '').split(/[,\s]+/).forEach(c => {
+      const code = c.trim().toUpperCase();
+      if (/^[A-Z0-9]{6}$/.test(code)) codes.add(code);
+    }));
+    return [...codes];
+  }, [items, isSecondFirmMode]);
+
+  // Badge hydration: read stored summaries whenever the bill's codes change.
+  useEffect(() => {
+    const missing = billHuids.filter(c => !(c in bisMap));
+    if (!missing.length) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await get(`/huid-entries/pos/verifications?huids=${encodeURIComponent(missing.join(','))}`);
+        if (!alive) return;
+        const found = (res.data || res).verifications || {};
+        setBisMap(prev => ({ ...prev, ...found }));
+      } catch { /* badges are advisory; stay silent */ }
+    })();
+    return () => { alive = false; };
+    // bisMap intentionally excluded: hydrate only when the code list changes
+  }, [billHuids]);
+
+  const runBisCheck = useCallback(async (codes) => {
+    const list = [...new Set((codes || []).map(c => String(c || '').trim().toUpperCase()).filter(c => /^[A-Z0-9]{6}$/.test(c)))];
+    if (!list.length) { toast.error('Enter a 6-character HUID first'); return {}; }
+    if (list.length > 10) { toast.error('Check up to 10 HUIDs at a time'); return {}; }
+    setBisBusy(true);
+    try {
+      const res = await post('/huid-entries/pos/check', { huids: list }, { timeout: 90000 });
+      const results = (res.data || res).results || {};
+      setBisMap(prev => ({ ...prev, ...results }));
+      const bad = Object.entries(results).filter(([, r]) => r.ok === false || !r.found || r.alert || (r.mismatches || []).length);
+      if (bad.length) toast.warning(`BIS: ${bad.length} of ${list.length} code${list.length === 1 ? '' : 's'} ${bad.length === 1 ? 'needs' : 'need'} attention`);
+      else toast.success(`BIS: all ${list.length} code${list.length === 1 ? '' : 's'} verified`);
+      return results;
+    } catch (err) {
+      toast.error(err?.sanitizedMessage || err?.response?.data?.detail || 'BIS check failed');
+      return {};
+    } finally {
+      setBisBusy(false);
+    }
+  }, []);
+
+  const bisChipFor = useCallback((code) => {
+    const v = bisMap[code];
+    if (bisBusy) return <span className="bis-chip"><RefreshCw className="animate-spin" /> BIS…</span>;
+    if (!v || v.ok === false) {
+      return <button type="button" className="bis-chip" title={v?.error || 'Check this HUID against the BIS registry'} onClick={() => runBisCheck([code])}><ShieldCheck /> BIS?</button>;
+    }
+    if (!v.found) return <button type="button" className="bis-chip bad" title="BIS has no record of this HUID" onClick={() => { setBisPanelHuids([code]); }}><ShieldX /> NOT IN BIS</button>;
+    if (v.alert) return <button type="button" className="bis-chip bad pulse" title="BIS says this piece is already sold/melted" onClick={() => setBisPanelHuids([code])}><ShieldAlert /> BIS: {String(v.bis_status || '').toUpperCase()}</button>;
+    if ((v.mismatches || []).length) return <button type="button" className="bis-chip warn" title="Our details differ from BIS" onClick={() => setBisPanelHuids([code])}><ShieldAlert /> BIS MISMATCH ({v.mismatches.length})</button>;
+    return <button type="button" className="bis-chip ok" title={`Verified against BIS${v.checked_at ? ` on ${String(v.checked_at).slice(0, 10)}` : ''}`} onClick={() => setBisPanelHuids([code])}><ShieldCheck /> BIS ✓</button>;
+  }, [bisMap, bisBusy, runBisCheck]);
+
   // Barcode (verbatim behaviour)
   const [scanning, setScanning] = useState(false);
   const addTrackedStock = (stockItem, label) => {
@@ -1443,6 +1524,22 @@ export default function POSNew() {
     if (correctionInvoice && !window.confirm(
       `Update finalized invoice ${correctionInvoice.invoice_number}?\n\nThis saves a revision and updates stock, payments, discount, advance, and totals together.`
     )) return;
+    // Warn-only BIS gate: alert on sold/melted codes, never hard-block.
+    if (!isSecondFirmMode && !quotationMode && billHuids.length) {
+      const alerts = billHuids.filter(c => bisMap[c]?.ok !== false && bisMap[c]?.found && bisMap[c]?.alert);
+      const unchecked = billHuids.filter(c => !bisMap[c] || bisMap[c].ok === false);
+      if (alerts.length) {
+        const ok = window.confirm(`BIS says ${alerts.join(', ')} ${alerts.length === 1 ? 'is' : 'are'} already SOLD / MELTED / DAMAGED.\n\nSelling ${alerts.length === 1 ? 'this piece' : 'these pieces'} again may be a duplicate sale. Continue anyway?`);
+        if (!ok) { setBisPanelHuids(alerts); return; }
+      } else if (unchecked.length && unchecked.length <= 10) {
+        const results = await runBisCheck(unchecked);
+        const freshAlerts = Object.entries(results).filter(([, r]) => r.ok !== false && r.found && r.alert).map(([c]) => c);
+        if (freshAlerts.length) {
+          const ok = window.confirm(`BIS says ${freshAlerts.join(', ')} ${freshAlerts.length === 1 ? 'is' : 'are'} already SOLD / MELTED / DAMAGED.\n\nContinue anyway?`);
+          if (!ok) { setBisPanelHuids(freshAlerts); return; }
+        }
+      }
+    }
     setSubmitting(true);
     let invoiceId = resumeId;
     try {
@@ -1607,6 +1704,7 @@ export default function POSNew() {
             {it.quote_clone_source_barcode && <span className="obtag">Quote clone of #{it.quote_clone_source_barcode}</span>}
             {it.is_unstock && <span className="obtag">Off-book</span>}
             {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
+            {!isSecondFirmMode && String(it.huid || '').split(/[,\s]+/).filter(c => /^[A-Z0-9]{6}$/.test(c.trim().toUpperCase())).map(c => <span key={c}>{bisChipFor(c.trim().toUpperCase())}</span>)}
           </div>
         </div>
         <div className="itr">
@@ -1620,7 +1718,7 @@ export default function POSNew() {
       </div>
       );
     })
-  ), [items, isSecondFirmMode, quotationMode, editItem, cloneItem, rmItem]);
+  ), [items, isSecondFirmMode, quotationMode, editItem, cloneItem, rmItem, bisChipFor]);
 
   // Memoized total rail — no dependency on `editing`, so item-editor typing never re-renders it
   const railEl = useMemo(() => (
@@ -2223,7 +2321,19 @@ export default function POSNew() {
                 </div>
 
                 {!isSecondFirmMode && (
-                  <div className="field" style={{ marginTop: 11 }}><label>HUID</label><input className="mono" maxLength={editing.qty > 1 ? undefined : 6} value={editing.huid} onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase() }))} placeholder="6-char BIS code" /></div>
+                  <div className="field" style={{ marginTop: 11 }}>
+                    <label>HUID
+                      <button type="button" className="bis-chip" disabled={bisBusy} onClick={() => runBisCheck(String(editing.huid || '').split(/[,\s]+/))} style={{ marginLeft: 'auto' }}>
+                        {bisBusy ? <RefreshCw className="animate-spin" /> : <ShieldCheck />} Check with BIS
+                      </button>
+                    </label>
+                    <input className="mono" maxLength={editing.qty > 1 ? undefined : 6} value={editing.huid} onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase() }))} placeholder="6-char BIS code" />
+                    {String(editing.huid || '').split(/[,\s]+/).filter(c => /^[A-Z0-9]{6}$/.test(c.trim().toUpperCase())).length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {String(editing.huid || '').split(/[,\s]+/).filter(c => /^[A-Z0-9]{6}$/.test(c.trim().toUpperCase())).map(c => <span key={c}>{bisChipFor(c.trim().toUpperCase())}</span>)}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="photoslot" onClick={() => document.getElementById('posx-photo')?.click()}>
@@ -2441,6 +2551,60 @@ export default function POSNew() {
         />
       )}
       {previewImage && <ImageModal imageUrl={previewImage} onClose={() => setPreviewImage(null)} title="Item photo" />}
+      {bisPanelHuids && (
+        <div onClick={() => setBisPanelHuids(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(20,12,8,.55)', zIndex: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', border: '1px solid var(--rule)', borderRadius: 18, maxWidth: 560, width: '100%', maxHeight: '80vh', overflowY: 'auto', padding: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <ShieldCheck style={{ width: 18, height: 18, color: 'var(--gold-deep)' }} />
+              <b style={{ fontSize: 15 }}>BIS registry details</b>
+              <button type="button" className="minibtn" style={{ marginLeft: 'auto' }} onClick={() => setBisPanelHuids(null)} aria-label="Close BIS details"><X /></button>
+            </div>
+            <div className="bis-panel" style={{ marginTop: 0 }}>
+              {bisPanelHuids.map(code => {
+                const v = bisMap[code];
+                if (!v || v.ok === false) {
+                  return (
+                    <div key={code} className="bpr">
+                      <span className="bph">{code}</span>
+                      <span>{v?.error || 'Not checked yet'}</span>
+                      <button type="button" className="bis-chip" disabled={bisBusy} onClick={() => runBisCheck([code])}>{bisBusy ? <RefreshCw className="animate-spin" /> : <ShieldCheck />} Check with BIS</button>
+                    </div>
+                  );
+                }
+                const b = v.bis || {};
+                return (
+                  <div key={code} style={{ padding: '6px 0', borderTop: '1px dashed var(--rule-soft)' }}>
+                    <div className="bpr" style={{ borderTop: 0 }}>
+                      <span className="bph">{code}</span>
+                      {bisChipFor(code)}
+                      {v.cached && <span style={{ color: 'var(--ink-mute)', fontSize: 10 }}>cached {String(v.checked_at || '').slice(0, 10)}</span>}
+                      <button type="button" className="bis-chip" disabled={bisBusy} style={{ marginLeft: 'auto' }} onClick={() => runBisCheck([code])}><RefreshCw /> Recheck</button>
+                    </div>
+                    {!v.found ? (
+                      <div className="bpb" style={{ paddingTop: 4 }}>BIS has no record of this HUID. Verify the code on the piece; it may be mistyped or not hallmarked.</div>
+                    ) : (
+                      <>
+                        {v.alert && <div className="bpb" style={{ paddingTop: 4 }}>BIS status: {String(b.bis_status || '').toUpperCase()}. This piece may already be sold or melted.</div>}
+                        {(v.mismatches || []).map((m, mi) => <div key={mi} className="bpm" style={{ paddingTop: 3 }}>{typeof m === 'string' ? m : `${m.field}: ours ${m.local ?? '—'} vs BIS ${m.bis ?? '—'}`}</div>)}
+                        {!(v.mismatches || []).length && !v.alert && <div className="bpok" style={{ paddingTop: 3 }}>Matches our records.</div>}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 14px', paddingTop: 6, fontSize: 11.5, color: 'var(--ink-soft)' }}>
+                          {b.product && <span>Product: <b>{b.product}</b></span>}
+                          {b.purity_raw && <span>Purity: <b>{b.purity_raw}</b></span>}
+                          {b.weight_grams != null && <span>Weight: <b>{b.weight_grams} g</b></span>}
+                          {b.hallmark_date && <span>Hallmarked: <b>{b.hallmark_date}</b></span>}
+                          {b.jeweller_name && <span>Jeweller: <b>{b.jeweller_name}</b></span>}
+                          {b.ahc_name && <span>Centre: <b>{b.ahc_name}</b></span>}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--ink-mute)', marginTop: 8 }}>Advisory only. The bill is never blocked by a BIS result.</div>
+          </div>
+        </div>
+      )}
       {weightChangePrompt && (
         <WeightChangeApprovalSheet
           invoiceId={weightChangePrompt.invoiceId}

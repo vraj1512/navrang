@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { get } from '../utils/api';
+import { get, post } from '../utils/api';
+import { toast } from 'sonner';
 import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCharges } from './POSNew';
 
 
@@ -11,7 +12,7 @@ jest.mock('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams('resume=invoice-82&mode=correction')],
 }), { virtual: true });
 jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), message: jest.fn() },
 }), { virtual: true });
 jest.mock('../utils/api', () => ({
   __esModule: true,
@@ -174,5 +175,153 @@ describe('POS finalized invoice correction', () => {
     expect(breakdown.textContent).toContain('GST · 3%');
     expect(breakdown.textContent).toContain('Line total');
     expect(container.textContent).not.toContain('Off-book / unstock');
+  });
+});
+
+
+describe('POS BIS verification badges', () => {
+  let container;
+  let root;
+  let resolveInvoice;
+
+  const BIS_INVOICE = {
+    id: 'invoice-82',
+    invoice_number: 'NJ/1/INV/0082',
+    status: 'Finalized',
+    firm_id: 'NJ',
+    updated_at: '2026-08-11T10:00:00+05:30',
+    created_at: '2026-08-10T12:00:00+05:30',
+    customer_name: 'Rajabhai Muliyasiya',
+    customer_state: 'Gujarat',
+    tax_details: { cgst_percent: 1.5, sgst_percent: 1.5 },
+    discount_amount: 0,
+    advance_amount: 0,
+    payments: [],
+    items: [{
+      item_id: '14001', barcode: '14001', description: 'Gold ring', purity: '22K', gross_weight: 1, less_weight: 0,
+      net_weight: 1, metal_rate: 1000, making_charge_type: 'Fixed',
+      making_charge_rate: 0, addons: [], other_charges: 0, huid: '5C4BZ2',
+    }],
+  };
+
+  const summary = (over = {}) => ({
+    found: true, checked_at: '2026-11-20T10:00:00+05:30', mismatches: [],
+    bis_status: 'Hallmarked', has_images: false, alert: false, ...over,
+  });
+
+  beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
+  afterAll(() => { delete globalThis.IS_REACT_ACT_ENVIRONMENT; });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) return Promise.resolve({ data: { verifications: {} } });
+      return Promise.resolve({ data: {} });
+    });
+    post.mockReset();
+    post.mockResolvedValue({ data: { results: {} } });
+    toast.error.mockReset(); toast.success.mockReset(); toast.warning.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    get.mockReset();
+  });
+
+  async function loadInvoice() {
+    await act(async () => {
+      root.render(<POSNew />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveInvoice({ data: BIS_INVOICE });
+      await Promise.resolve();
+    });
+  }
+
+  test('hydrates stored BIS badges for bill items without calling BIS', async () => {
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: { '5C4BZ2': summary() } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadInvoice();
+
+    expect(get).toHaveBeenCalledWith('/huid-entries/pos/verifications?huids=5C4BZ2');
+    expect(container.textContent).toContain('BIS ✓');
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test('shows a mismatch badge and opens the advisory detail panel', async () => {
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: { '5C4BZ2': summary({
+          mismatches: [{ field: 'issue_date', local: '2025-04-09', bis: '2025-09-04' }],
+        }) } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadInvoice();
+
+    expect(container.textContent).toContain('BIS MISMATCH (1)');
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('BIS MISMATCH'));
+    await act(async () => {
+      chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('BIS registry details');
+    expect(container.textContent).toContain('issue_date: ours 2025-04-09 vs BIS 2025-09-04');
+    expect(container.textContent).toContain('Advisory only');
+    // Detail panel reads only stored state: no BIS call on open
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test('alerts on sold/melted codes and offers a live check for unchecked codes', async () => {
+    get.mockImplementation(url => {
+      if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
+      if (String(url).startsWith('/huid-entries/pos/verifications')) {
+        return Promise.resolve({ data: { verifications: { '5C4BZ2': summary({ found: false }) } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await loadInvoice();
+    expect(container.textContent).toContain('NOT IN BIS');
+
+    post.mockResolvedValue({ data: { results: { '5C4BZ2': { ok: true, ...summary(), cached: false, bis: { product: 'Ring', purity_raw: '22K916', bis_status: 'Hallmarked' } } } } });
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('NOT IN BIS'));
+    await act(async () => {
+      chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    // Panel offers a recheck through the billing-gated POS endpoint
+    const recheck = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('Recheck'));
+    await act(async () => {
+      recheck.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(post).toHaveBeenCalledWith('/huid-entries/pos/check', { huids: ['5C4BZ2'] }, { timeout: 90000 });
+    expect(container.textContent).toContain('BIS ✓');
+    expect(toast.success).toHaveBeenCalledWith('BIS: all 1 code verified');
+  });
+
+  test('surfaces per-code BIS failures without blocking anything', async () => {
+    await loadInvoice();
+    expect(container.textContent).toContain('BIS?');
+
+    post.mockResolvedValue({ data: { results: { '5C4BZ2': { ok: false, error: 'BIS verification failed: upstream 500' } } } });
+    const chip = [...container.querySelectorAll('button.bis-chip')].find(b => b.textContent.includes('BIS?'));
+    await act(async () => {
+      chip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('BIS?');
+    expect(toast.warning).toHaveBeenCalledWith('BIS: 1 of 1 code needs attention');
   });
 });
