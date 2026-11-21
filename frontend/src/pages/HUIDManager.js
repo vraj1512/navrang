@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus, ShieldCheck, ShieldAlert, ShieldX, CheckCircle2 } from 'lucide-react';
 import { get, getApiErrorMessage, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
@@ -543,10 +543,10 @@ export default function HUIDManager() {
                     </p>
                   )}
                   {huidStatus === 'new' && (
-                    <p className="text-xs text-[hsl(var(--success))] font-semibold mt-1">✓ New — ready to add</p>
+                    <p className="text-xs text-[hsl(var(--success))] font-medium mt-1 flex items-center gap-1"><CheckCircle2 size={12} className="flex-shrink-0" /> New — ready to add</p>
                   )}
                   {huidStatus === 'duplicate' && (
-                    <p className="text-xs text-destructive font-semibold mt-1">✗ Already exists in system</p>
+                    <p className="text-xs text-destructive font-medium mt-1 flex items-center gap-1"><ShieldX size={12} className="flex-shrink-0" /> Already exists in system</p>
                   )}
                   {!huidStatus && form.huid.length > 0 && form.huid.length < 6 && (
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Enter all 6 characters to continue</p>

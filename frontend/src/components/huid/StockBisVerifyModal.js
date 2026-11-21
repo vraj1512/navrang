@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, RefreshCw, X } from 'lucide-react';
 import { getApiErrorMessage, post } from '../../utils/api';
 import { toast } from 'sonner';
+import Modal from '../ui/Modal';
 
 /**
  * F7: verify every per-piece HUID on a stock tag against the live BIS
@@ -31,9 +32,10 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
   const anyMismatch = pieces.some(p => (p.mismatches || []).length > 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-0 md:p-4" onClick={onClose}>
+    <Modal onClose={onClose} z={80} align="end-mobile" className="md:p-4">
       <div
-        className="bg-card w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-stone-100 shadow-xl p-5"
+        className="bg-card w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-stone-100 dark:border-stone-800 shadow-xl p-5"
+        style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
@@ -41,7 +43,7 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
             <p className="font-bold text-stone-900 dark:text-stone-100">BIS check · Tag {tagNumber}</p>
             {itemName && <p className="text-xs text-stone-500 dark:text-stone-400">{itemName}</p>}
           </div>
-          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1" aria-label="Close BIS check"><X size={18} /></button>
         </div>
 
         {!result && (
@@ -56,7 +58,7 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
               disabled={running}
               className="w-full bg-[hsl(var(--success))] text-white font-semibold py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <ShieldCheck size={15} className={running ? 'animate-pulse' : ''} />
+              <ShieldCheck size={15} className={running ? 'animate-spin' : ''} />
               {running ? 'Checking with BIS…' : 'Verify all pieces with BIS'}
             </button>
           </>
@@ -65,8 +67,9 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
         {result && (
           <>
             {anyAlert && (
-              <div className="bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] rounded-xl p-3 mb-3 text-sm font-semibold text-destructive">
-                ⚠ BIS flagged one or more pieces as Sold/Melted/Damaged{result.stock_status === 'in_stock' ? ' while this tag is still in stock' : ''}.
+              <div className="bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] rounded-xl p-3 mb-3 text-sm font-medium text-destructive flex items-start gap-2">
+                <ShieldAlert size={16} className="flex-shrink-0 mt-0.5" />
+                <span>BIS flagged one or more pieces as Sold/Melted/Damaged{result.stock_status === 'in_stock' ? ' while this tag is still in stock' : ''}.</span>
               </div>
             )}
             <div className="space-y-2">
@@ -79,7 +82,7 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
                     ) : !p.found ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-destructive"><ShieldX size={12} /> Not in BIS</span>
                     ) : p.alert ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-destructive"><ShieldAlert size={12} /> BIS: {p.bis_status}</span>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-destructive"><ShieldAlert size={12} /> BIS: {p.bis_status}</span>
                     ) : (p.mismatches || []).length ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400"><ShieldAlert size={12} /> Mismatch</span>
                     ) : (
@@ -110,17 +113,17 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
               type="button"
               onClick={() => run(true)}
               disabled={running}
-              className="mt-4 w-full border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+              className="mt-4 w-full border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <RefreshCw size={14} className={running ? 'animate-spin' : ''} />
               {running ? 'Rechecking…' : 'Recheck all with BIS now'}
             </button>
             {!anyAlert && !anyMismatch && pieces.every(p => p.ok && p.found) && (
-              <p className="text-xs text-[hsl(var(--success))] font-semibold text-center mt-2">All pieces match BIS records ✓</p>
+              <p className="text-xs text-[hsl(var(--success))] font-medium text-center mt-2 flex items-center justify-center gap-1"><ShieldCheck size={12} /> All pieces match BIS records</p>
             )}
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

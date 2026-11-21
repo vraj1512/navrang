@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, RefreshCw, X, Image as ImageIcon } from 'lucide-react';
 import { get, getApiErrorMessage, post } from '../../utils/api';
 import { toast } from 'sonner';
+import Modal from '../ui/Modal';
 
 /* ── Compact per-row badge (F4/F5/F8) ─────────────────────────────────────── */
 export function BisBadge({ verification, onClick, busy = false }) {
   if (busy) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400">
-        <RefreshCw size={11} className="animate-spin" /> BIS…
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+        <RefreshCw size={12} className="animate-spin" /> BIS…
       </span>
     );
   }
@@ -18,9 +19,9 @@ export function BisBadge({ verification, onClick, busy = false }) {
         type="button"
         onClick={onClick}
         title="Verify this HUID against the BIS registry"
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400 hover:bg-stone-200 transition-colors"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400 hover:bg-stone-200 transition-colors"
       >
-        <ShieldCheck size={11} /> Verify BIS
+        <ShieldCheck size={12} /> Verify BIS
       </button>
     );
   }
@@ -30,9 +31,9 @@ export function BisBadge({ verification, onClick, busy = false }) {
         type="button"
         onClick={onClick}
         title="BIS has no record of this HUID. Click for details / recheck."
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[hsl(var(--destructive)/0.12)] text-destructive"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[hsl(var(--destructive)/0.12)] text-destructive"
       >
-        <ShieldX size={11} /> Not in BIS
+        <ShieldX size={12} /> Not in BIS
       </button>
     );
   }
@@ -41,9 +42,9 @@ export function BisBadge({ verification, onClick, busy = false }) {
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[hsl(var(--destructive)/0.15)] text-destructive animate-pulse"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[hsl(var(--destructive)/0.15)] text-destructive"
       >
-        <ShieldAlert size={11} /> BIS: {verification.bis_status}
+        <ShieldAlert size={12} /> BIS: {verification.bis_status}
       </button>
     );
   }
@@ -52,9 +53,9 @@ export function BisBadge({ verification, onClick, busy = false }) {
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
       >
-        <ShieldAlert size={11} /> Mismatch ({verification.mismatches.length})
+        <ShieldAlert size={12} /> Mismatch ({verification.mismatches.length})
       </button>
     );
   }
@@ -63,9 +64,9 @@ export function BisBadge({ verification, onClick, busy = false }) {
       type="button"
       onClick={onClick}
       title={`Verified against BIS${verification.checked_at ? ` on ${String(verification.checked_at).slice(0, 10)}` : ''}`}
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[hsl(var(--success)/0.12)] text-[hsl(var(--success))]"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[hsl(var(--success)/0.12)] text-[hsl(var(--success))]"
     >
-      <ShieldCheck size={11} /> BIS ✓
+      <ShieldCheck size={12} /> BIS ✓
     </button>
   );
 }
@@ -99,7 +100,7 @@ function BisImage({ huid, kind, label }) {
       <p className="text-xs text-stone-500 dark:text-stone-400 mb-1">{label}</p>
       {url
         ? <img src={url} alt={`${label} ${huid}`} className="rounded-xl border border-stone-200 w-full object-cover max-h-48" />
-        : <div className="rounded-xl border border-stone-200 bg-stone-50 dark:bg-stone-800 h-32 flex items-center justify-center text-stone-400"><ImageIcon size={20} className="animate-pulse" /></div>}
+        : <div className="rounded-xl border border-stone-200 bg-stone-50 dark:bg-stone-800 h-32 flex items-center justify-center text-stone-400"><ImageIcon size={20} /></div>}
     </div>
   );
 }
@@ -154,17 +155,18 @@ export function BisDetailModal({ huid, initial, onClose, onVerified }) {
   ].filter(([, v]) => v && String(v).trim() && String(v) !== '()') : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-0 md:p-4" onClick={onClose}>
+    <Modal onClose={onClose} z={80} align="end-mobile" className="md:p-4">
       <div
-        className="bg-card w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-stone-100 shadow-xl p-5"
+        className="bg-card w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-stone-100 dark:border-stone-800 shadow-xl p-5"
+        style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="font-mono font-bold text-lg text-[hsl(var(--success))]">{huid}</span>
+            <span className="font-mono font-semibold text-lg text-[hsl(var(--success))]">{huid}</span>
             {detail && <BisBadge verification={detail} onClick={() => {}} />}
           </div>
-          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-600 p-1" aria-label="Close BIS details"><X size={18} /></button>
         </div>
 
         {loading && <p className="text-sm text-stone-500 py-6 text-center">Checking with BIS…</p>}
@@ -179,13 +181,14 @@ export function BisDetailModal({ huid, initial, onClose, onVerified }) {
         {!loading && detail?.found && (
           <>
             {detail.alert && (
-              <div className="bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] rounded-xl p-3 mb-3 text-sm font-semibold text-destructive">
-                ⚠ BIS says this piece is "{detail.bis_status}". It should not be sitting in stock.
+              <div className="bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] rounded-xl p-3 mb-3 text-sm font-medium text-destructive flex items-start gap-2">
+                <ShieldAlert size={16} className="flex-shrink-0 mt-0.5" />
+                <span>BIS says this piece is "{detail.bis_status}". It should not be sitting in stock.</span>
               </div>
             )}
             {(detail.mismatches || []).length > 0 && (
               <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 mb-3">
-                <p className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1.5">Does not match our records</p>
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mb-1.5">Does not match our records</p>
                 {detail.mismatches.map(m => (
                   <p key={m.field} className="text-xs text-amber-800 dark:text-amber-300">
                     {FIELD_LABELS[m.field] || m.field}: ours <strong>{String(m.local)}</strong> · BIS <strong>{String(m.bis)}</strong>
@@ -218,13 +221,13 @@ export function BisDetailModal({ huid, initial, onClose, onVerified }) {
           type="button"
           onClick={recheck}
           disabled={rechecking || loading}
-          className="mt-4 w-full border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+          className="mt-4 w-full border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
         >
           <RefreshCw size={14} className={rechecking ? 'animate-spin' : ''} />
           {rechecking ? 'Rechecking…' : 'Recheck with BIS now'}
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -232,20 +235,27 @@ export function BisDetailModal({ huid, initial, onClose, onVerified }) {
 export function BisFormResult({ result }) {
   if (!result) return null;
   if (result.error) {
-    return <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">⚠ {result.error}</p>;
+    return (
+      <p className="text-xs text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1">
+        <ShieldAlert size={12} className="flex-shrink-0" /> {result.error}
+      </p>
+    );
   }
   if (!result.found) {
     return (
-      <p className="text-xs text-destructive font-semibold mt-1">
-        ✗ BIS has no record of {result.huid}. Check the code.
+      <p className="text-xs text-destructive font-medium mt-1 flex items-center gap-1">
+        <ShieldX size={12} className="flex-shrink-0" /> BIS has no record of {result.huid}. Check the code.
       </p>
     );
   }
   const b = result.bis || {};
   return (
-    <p className="text-xs text-[hsl(var(--success))] font-semibold mt-1">
-      ✓ BIS verified · {b.product}{b.weight_grams != null ? ` · ${b.weight_grams}g` : ''} · {b.purity_raw}
-      {result.alert ? <span className="text-destructive"> · BIS: {result.bis_status}!</span> : null}
+    <p className="text-xs text-[hsl(var(--success))] font-medium mt-1 flex items-center gap-1 flex-wrap">
+      <ShieldCheck size={12} className="flex-shrink-0" />
+      <span>
+        BIS verified · {b.product}{b.weight_grams != null ? ` · ${b.weight_grams}g` : ''} · {b.purity_raw}
+        {result.alert ? <span className="text-destructive"> · BIS: {result.bis_status}</span> : null}
+      </span>
     </p>
   );
 }

@@ -890,6 +890,43 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.9.0',
+    date: '2026-11-21',
+    title: 'Pendant Sets, Phone-Friendly Popups, Calmer Shields',
+    changes: [
+      {
+        emoji: '📿',
+        what: 'More than one HUID on a single bill item',
+        eli5: 'A pendant set or a tops pair is one item but two pieces, so it has two HUID codes. Before, the box only let you type one. Now type both separated by a comma — each code gets its own shield and its own BIS check, even when quantity is 1.',
+      },
+      {
+        emoji: '📱',
+        what: 'Popups behave on the phone app',
+        eli5: 'On the phone, BIS cards used to hide behind the bottom menu bar and the page could scroll underneath them. Now every popup floats above everything, locks the page behind it, slides up from the bottom like a proper phone sheet, and closes with a tap outside or the back gesture.',
+      },
+      {
+        emoji: '🧾',
+        what: 'The sold-piece warning is a proper card, not a browser box',
+        eli5: 'The "BIS says this was already sold" question used to be the phone browser\'s plain grey box, which some phones quietly ignore. Now it is a clear in-app card with the flagged codes, a Review details button and a Bill anyway button — impossible to miss, still never blocks the sale.',
+      },
+      {
+        emoji: '🔍',
+        what: 'Mismatch details in plain words',
+        eli5: 'Instead of computer words like "weight_grams: ours 2.5 vs BIS 2.673", the card now says "Weight (g): ours 2.5 vs BIS 2.673" — the same facts, written the way you would read them aloud at the counter.',
+      },
+      {
+        emoji: '🎨',
+        what: 'Calmer, cleaner BIS shields',
+        eli5: 'The red shields used to blink forever like a Diwali light. Now they sit still and steady — red still means trouble, but your eye is not pulled away from the customer. Small icons replace the ⚠ ✓ ✗ symbols so everything looks like one family.',
+      },
+      {
+        emoji: '🏷️',
+        what: 'Old-style set tags work with BIS checks too',
+        eli5: 'Some older stock tags keep their two codes written together in one line instead of separate slots. The BIS check now understands that old style too, so no set is left out just because its tag was made earlier.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

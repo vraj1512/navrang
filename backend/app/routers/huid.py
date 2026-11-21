@@ -727,6 +727,12 @@ async def pos_check_huids(
     for index, code in enumerate(codes):
         local = None
         item = await database.db.stock_items.find_one({"huids.huid": code})
+        if not item:
+            # Legacy stock keeps codes only in the comma-joined summary field
+            # (e.g. a pendant set stored as "AB12CD,EF34GH" without huids[]).
+            item = await database.db.stock_items.find_one(
+                {"huid": {"$regex": re.escape(code), "$options": "i"}}
+            )
         if item:
             local = next((p for p in (item.get("huids") or [])
                           if normalize_huid(p.get("huid")) == code), None)
