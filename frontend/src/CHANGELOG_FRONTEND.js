@@ -853,6 +853,43 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.8.0',
+    date: '2026-11-21',
+    title: 'BIS Check Comes to the Billing Counter',
+    changes: [
+      {
+        emoji: '🛡️',
+        what: 'A BIS shield on every bill item',
+        eli5: 'While making a bill, each item with a HUID now wears a small shield next to the code: green means BIS confirms it, amber means our details differ from BIS, red means trouble. You see it right on the bill, no extra page to open.',
+      },
+      {
+        emoji: '🔎',
+        what: 'Check with BIS inside the item editor',
+        eli5: 'Typing a HUID into an item? A Check with BIS button sits right beside the box. One tap asks the government registry and shows the answer under the field — like checking an Aadhaar number before writing it in the register.',
+      },
+      {
+        emoji: '🚨',
+        what: 'A warning before selling an already-sold piece',
+        eli5: 'If BIS says a piece on the bill was already sold or melted, finalizing asks "this may be a duplicate sale — continue anyway?". You can still proceed with one tap; the ERP warns, it never blocks your customer at the counter.',
+      },
+      {
+        emoji: '⚡',
+        what: 'Unchecked codes are checked at finalize',
+        eli5: 'If you forget to check a HUID, the ERP quietly checks it for you when you finalize (up to 10 codes, politely spaced). If everything is fine, the bill goes through without a single extra tap.',
+      },
+      {
+        emoji: '👀',
+        what: 'Tap any shield for the full BIS story',
+        eli5: 'Tapping a shield opens a small card with what BIS knows: product, purity, weight, hallmark date, jeweller and centre — plus exactly what differs from our book, if anything. A Recheck button asks BIS again on the spot.',
+      },
+      {
+        emoji: '🧑‍💼',
+        what: 'Works for billing staff, not just admins',
+        eli5: 'Before, only HUID-module users could check with BIS. Now anyone who can make a bill can use these shields — the checks run through the billing door, so no extra permissions are needed.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

@@ -216,7 +216,16 @@ class FakeCollection:
         for field, cond in query.items():
             if field in ("$or", "$and"):
                 continue
-            value = doc.get(field)
+            if "." in field:
+                head, tail = field.split(".", 1)
+                container = doc.get(head)
+                if isinstance(container, list):
+                    if not any(self._match(el if isinstance(el, dict) else {}, {tail: cond}) for el in container):
+                        return False
+                    continue
+                value = (container or {}).get(tail) if isinstance(container, dict) else None
+            else:
+                value = doc.get(field)
             if isinstance(cond, dict):
                 if "$in" in cond and value not in cond["$in"]:
                     return False
@@ -405,5 +414,68 @@ def test_image_proxy_streams_stored_path(verify_env):
 def test_batch_verifications_endpoint(verify_env):
     run(huid_router.verify_huid("5C4BZ2", request=None, force=False, current_user=USER))
     result = run(huid_router.list_verifications(huids="5C4BZ2,AAAAAA", current_user=USER))
+    assert result["verifications"]["5C4BZ2"]["found"] is True
+    assert "AAAAAA" not in result["verifications"]
+
+# ─────────────────────────── POS endpoints (billing gate) ───────────────────────────
+
+POS_USER = {"username": "counter-staff", "role": "staff"}
+
+
+def test_pos_check_verifies_and_uses_stock_piece_for_mismatch(verify_env):
+    payload = huid_router.PosHuidCheckRequest(huids=["5c4bz2"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    entry = result["results"]["5C4BZ2"]
+    assert entry["ok"] is True and entry["found"] is True
+    assert entry["mismatches"] == []  # stock piece weight 2.673 matches BIS
+    assert entry["cached"] is False
+    assert verify_env["verifications"].docs["5C4BZ2"]["checked_by"] == "counter-staff"
+
+
+def test_pos_check_flags_stock_piece_weight_mismatch(verify_env):
+    verify_env["stock"].docs[101]["huids"][0]["weight_grams"] = 9.9
+    payload = huid_router.PosHuidCheckRequest(huids=["5C4BZ2"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert [m["field"] for m in result["results"]["5C4BZ2"]["mismatches"]] == ["weight_grams"]
+
+
+def test_pos_check_dedupes_and_uses_cache(verify_env):
+    payload = huid_router.PosHuidCheckRequest(huids=["5C4BZ2", "5c4bz2"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert list(result["results"]) == ["5C4BZ2"]
+    assert verify_env["state"]["verifies"] == 1
+    second = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert second["results"]["5C4BZ2"]["cached"] is True
+    assert verify_env["state"]["verifies"] == 1
+
+
+def test_pos_check_not_found_and_bad_code(verify_env, monkeypatch):
+    transport, _ = make_transport(verify_body=NOT_FOUND_BODY)
+    monkeypatch.setattr(huid_router, "bis_huid_service", BisHuidService(transport=transport))
+    payload = huid_router.PosHuidCheckRequest(huids=["AAAAA1"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert result["results"]["AAAAA1"]["found"] is False
+    with pytest.raises(HTTPException) as exc:
+        run(huid_router.pos_check_huids(
+            huid_router.PosHuidCheckRequest(huids=["BAD"]), current_user=POS_USER))
+    assert exc.value.status_code == 422
+
+
+def test_pos_check_bis_failure_is_per_code_not_fatal(verify_env, monkeypatch):
+    transport, _ = make_transport(verify_status=500)
+    monkeypatch.setattr(huid_router, "bis_huid_service", BisHuidService(transport=transport))
+    payload = huid_router.PosHuidCheckRequest(huids=["5C4BZ2"])
+    result = run(huid_router.pos_check_huids(payload, current_user=POS_USER))
+    assert result["results"]["5C4BZ2"]["ok"] is False
+    assert "error" in result["results"]["5C4BZ2"]
+
+
+def test_pos_verifications_read_is_store_only(verify_env):
+    empty = run(huid_router.pos_list_verifications(huids="5C4BZ2", current_user=POS_USER))
+    assert empty["verifications"] == {}
+    assert verify_env["state"]["verifies"] == 0, "badge read must never call BIS"
+    run(huid_router.pos_check_huids(
+        huid_router.PosHuidCheckRequest(huids=["5C4BZ2"]), current_user=POS_USER))
+    result = run(huid_router.pos_list_verifications(huids="5C4BZ2,AAAAAA", current_user=POS_USER))
     assert result["verifications"]["5C4BZ2"]["found"] is True
     assert "AAAAAA" not in result["verifications"]
