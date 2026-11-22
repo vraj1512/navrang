@@ -592,8 +592,11 @@ class TallyActivity : AppCompatActivity() {
         } else 0
         if (isScanning) {
             val outside = liveOutside.size
+            val scopeName = tally?.categories?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "this tally"
             binding.status.text = "Live · ${session.foundCount} of ${session.expectedCount} found" +
-                if (outside > 0) " · $outside other tags nearby" else ""
+                if (outside > 0) "\n$outside other tags nearby (not $scopeName)" else ""
+            // Category bars tick live as tags arrive, not only after the server reply.
+            renderBreakdown(tally)
         }
         val missing = session.missingItems()
         binding.viewMissingButton.visibility = if (missing.isNotEmpty()) View.VISIBLE else View.GONE
@@ -618,11 +621,14 @@ class TallyActivity : AppCompatActivity() {
             container.addView(binding.breakdownEmpty)
             return
         }
+        val session = localSession
         val wholeShop = value.categories.isNullOrEmpty()
+        fun rows(byMetal: Boolean): List<TallyProgressRow> =
+            session?.progressRows(byMetal)?.takeIf { it.isNotEmpty() } ?: tallyProgressRows(value, byMetal)
         val sections = if (wholeShop) {
-            listOf(null to tallyProgressRows(value), "Gold / silver" to tallyProgressRows(value, byMetal = true))
+            listOf(null to rows(false), "Gold / silver" to rows(true))
         } else {
-            listOf("Gold / silver" to tallyProgressRows(value, byMetal = true), null to tallyProgressRows(value))
+            listOf("Gold / silver" to rows(true), null to rows(false))
         }
         var added = false
         sections.forEach { (title, rows) ->
@@ -640,7 +646,8 @@ class TallyActivity : AppCompatActivity() {
                 val rowView = layoutInflater.inflate(com.navrang.rfidscanner.R.layout.item_tally_progress, container, false)
                 rowView.findViewById<android.widget.TextView>(com.navrang.rfidscanner.R.id.row_label).text = row.label
                 rowView.findViewById<android.widget.TextView>(com.navrang.rfidscanner.R.id.row_counts).text =
-                    "${row.scanned}/${row.expected} · ${row.missing} left"
+                    if (row.missing == 0 && row.expected > 0) "✓ ${row.scanned}/${row.expected} all found"
+                    else "${row.scanned}/${row.expected} · ${row.missing} left"
                 rowView.findViewById<android.widget.ProgressBar>(com.navrang.rfidscanner.R.id.row_progress).progress = row.percent
                 container.addView(rowView)
             }
@@ -684,12 +691,22 @@ class TallyActivity : AppCompatActivity() {
         val sheetBinding = BottomSheetMissingItemsBinding.inflate(layoutInflater)
         dialog.setContentView(sheetBinding.root)
         sheetBinding.missingSheetSubtitle.text = "Find these ${missing.size} item(s) and scan again"
-        val adapter = MissingItemsAdapter { tagNumber ->
-            dialog.dismiss()
-            val intent = Intent(this, VerifyActivity::class.java)
-            intent.putExtra(VerifyActivity.EXTRA_TAG_NUMBER, tagNumber)
-            startActivity(intent)
-        }
+        val adapter = MissingItemsAdapter(
+            onScanClick = { tagNumber ->
+                dialog.dismiss()
+                val intent = Intent(this, VerifyActivity::class.java)
+                intent.putExtra(VerifyActivity.EXTRA_TAG_NUMBER, tagNumber)
+                startActivity(intent)
+            },
+            onFindClick = { tagNumber ->
+                dialog.dismiss()
+                // Geiger-style hunt: faster beeps as you get closer to this exact item.
+                val intent = Intent(this, com.navrang.rfidscanner.ui.find.FindTagActivity::class.java)
+                intent.putExtra(com.navrang.rfidscanner.ui.find.FindTagActivity.EXTRA_TAG_NUMBER, tagNumber)
+                intent.putExtra(com.navrang.rfidscanner.ui.find.FindTagActivity.EXTRA_AUTO_START, true)
+                startActivity(intent)
+            },
+        )
         sheetBinding.missingItemsRecycler.adapter = adapter
         sheetBinding.missingItemsRecycler.layoutManager = LinearLayoutManager(this)
         sheetBinding.closeSheetButton.setOnClickListener { dialog.dismiss() }

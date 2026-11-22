@@ -42,6 +42,25 @@ class LocalTallySession(
     fun missingItems(): List<TallyItemDto> =
         expectedItems.filter { normalizeEpc(it.expectedEpc)?.let { epc -> epc !in found } == true }
 
+    /** Live per-group progress computed from the local found set, not the server report. */
+    fun progressRows(byMetal: Boolean): List<TallyProgressRow> {
+        val selector: (TallyItemDto) -> String = if (byMetal) ({ it.metal }) else ({ it.category })
+        val expected = linkedMapOf<String, Int>()
+        val scanned = linkedMapOf<String, Int>()
+        expectedByEpc.values.forEach { item ->
+            val key = selector(item).ifBlank { "Unknown" }
+            expected[key] = (expected[key] ?: 0) + 1
+            if (item.expectedEpc.let(::normalizeEpc) in found) {
+                scanned[key] = (scanned[key] ?: 0) + 1
+            }
+        }
+        return expected.keys.sorted().map { key ->
+            val e = expected[key] ?: 0
+            val s = scanned[key] ?: 0
+            TallyProgressRow(key, s, e, (e - s).coerceAtLeast(0))
+        }
+    }
+
     companion object {
         fun normalizeEpc(raw: String): String? = runCatching { EpcCodec.normalize(raw) }.getOrNull()
     }

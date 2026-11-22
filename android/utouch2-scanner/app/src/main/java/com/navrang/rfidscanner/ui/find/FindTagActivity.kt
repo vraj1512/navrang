@@ -84,6 +84,30 @@ class FindTagActivity : AppCompatActivity() {
         binding.locateButton.setOnClickListener { toggleLocating() }
         binding.changeTargetButton.setOnClickListener { clearTarget() }
         binding.resultStatus.text = "Enter a tag number, HUID, or name."
+        intent.getLongExtra(EXTRA_TAG_NUMBER, -1L).takeIf { it >= 0 }?.let { tagNumber ->
+            binding.resultStatus.text = "Loading tag #$tagNumber…"
+            lifecycleScope.launch {
+                runCatching { container.rfidRepository.search(tagNumber.toString()) }
+                    .onSuccess { items ->
+                        val match = items.firstOrNull { it.tagNumber == tagNumber } ?: items.firstOrNull()
+                        if (match != null) {
+                            selectTarget(match)
+                            if (intent.getBooleanExtra(EXTRA_AUTO_START, false)) startLocating()
+                        } else {
+                            binding.resultStatus.text = "Tag #$tagNumber not found. Search manually."
+                        }
+                    }
+                    .onFailure {
+                        binding.resultStatus.text = "Could not load tag #$tagNumber. Search manually."
+                        showError(it)
+                    }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_TAG_NUMBER = "find_tag_number"
+        const val EXTRA_AUTO_START = "find_auto_start"
     }
 
     private fun search(query: String) {

@@ -48,18 +48,38 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/scan_this_button"
+        <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:backgroundTint="@color/maroon"
-            android:text="Find &amp; scan"
-            android:textAllCaps="false"
-            android:textColor="@color/surface"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/find_this_button"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:backgroundTint="@color/maroon"
+                android:text="Find it"
+                android:textAllCaps="false"
+                android:textColor="@color/surface"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/scan_this_button"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:backgroundTint="@color/charcoal_soft"
+                android:text="Verify"
+                android:textAllCaps="false"
+                android:textColor="@color/surface"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
