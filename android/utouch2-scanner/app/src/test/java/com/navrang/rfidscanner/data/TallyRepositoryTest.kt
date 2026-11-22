@@ -104,6 +104,36 @@ class TallyRepositoryTest {
     }
 
     @Test
+    fun oversizedBatchIsSplitIntoFiveHundredEpcSubBatches() = runTest {
+        repeat(2) {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
+            )
+        }
+        val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
+        val reads = (1..627).map { RfidTagRead("4E4A0001" + it.toString(16).padStart(4, '0').uppercase(), "") }
+        val progress = mutableListOf<Pair<Int, Int>>()
+
+        val tally = repository.saveBatch(
+            id = "tally-1",
+            reads = reads,
+            batchId = "batch-big",
+            onProgress = { sent, total -> progress.add(sent to total) },
+        )
+
+        val first = server.takeRequest().body.readUtf8()
+        val second = server.takeRequest().body.readUtf8()
+        assertTrue(first.contains("\"batch_id\":\"batch-big-1\""))
+        assertTrue(second.contains("\"batch_id\":\"batch-big-2\""))
+        assertEquals(500, first.split("\"epcs\":[")[1].split("]")[0].split(",").size)
+        assertEquals(127, second.split("\"epcs\":[")[1].split("]")[0].split(",").size)
+        assertEquals(listOf(0 to 627, 500 to 627), progress)
+        assertEquals("tally-1", tally.id)
+    }
+
+    @Test
     fun duplicateEpcPreservesEveryObservedTidForBackendCloneDetection() = runTest {
         server.enqueue(
             MockResponse()

@@ -29,19 +29,33 @@ class TallyRepository(private val api: NavrangApi) {
         id: String,
         reads: List<RfidTagRead>,
         batchId: String,
+        onProgress: ((sent: Int, total: Int) -> Unit)? = null,
     ): StockTallyDto {
         require(reads.isNotEmpty()) { "No RFID tags were read." }
-        val tidsByEpc = reads.groupBy { it.epc }.mapValues { (_, epcReads) ->
-            epcReads.map { it.tid }.distinct()
+        // ERP accepts at most 500 EPCs per batch. A continuous shop sweep easily
+        // reads more, so split into deterministic sub-batches of the same batch id.
+        // Each chunk replays idempotently on retry, so a failed upload never loses reads.
+        val chunks = reads.chunked(MAX_EPCS_PER_BATCH)
+        var last: StockTallyDto? = null
+        chunks.forEachIndexed { index, chunk ->
+            onProgress?.invoke(index * MAX_EPCS_PER_BATCH, reads.size)
+            val tidsByEpc = chunk.groupBy { it.epc }.mapValues { (_, epcReads) ->
+                epcReads.map { it.tid }.distinct()
+            }
+            val request = TallyScanRequest(
+                batchId = if (chunks.size == 1) batchId else "$batchId-${index + 1}",
+                epcs = chunk.map { it.epc },
+                tidByEpc = tidsByEpc.mapValues { (_, tids) -> tids.first() },
+                tidsByEpc = tidsByEpc,
+            )
+            last = api.scanTally(id, request).session
         }
-        val request = TallyScanRequest(
-            batchId = batchId,
-            epcs = reads.map { it.epc },
-            tidByEpc = tidsByEpc.mapValues { (_, tids) -> tids.first() },
-            tidsByEpc = tidsByEpc,
-        )
-        return api.scanTally(id, request).session
+        return requireNotNull(last)
     }
     suspend fun complete(id: String): StockTallyDto = api.completeTally(id).session
     suspend fun report(id: String): StockTallyDto = api.tallyReport(id)
+
+    companion object {
+        const val MAX_EPCS_PER_BATCH = 500
+    }
 }
