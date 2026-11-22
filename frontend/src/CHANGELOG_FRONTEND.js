@@ -1040,6 +1040,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.10.3',
+    date: '2026-11-22',
+    title: 'BIS Portal Login Fixed: Weights Are Really Flowing Now',
+    changes: [
+      {
+        emoji: '🤖',
+        what: 'The captcha reader actually works now',
+        eli5: 'The ERP reads the Manak portal captcha with AI, but it was asking the wrong way ("analyse this jewellery photo") so the AI got confused, refused, or answered in essay form. It now simply asks "read the blue characters" and accepts 5 or 6 letter answers. Tested against the real portal: it logged in on the first try and pulled 10 real voucher weights, like 2.13 g and 20.84 g, straight into the verification book.',
+      },
+      {
+        emoji: '🔁',
+        what: 'Recover weights button no longer says Network Error',
+        eli5: 'Recovering 200 weights at once took longer than the internet gatekeeper allowed, so the browser gave up with "Network Error" even though work was happening. The button now works in small bites of 40, shows progress, and the gatekeeper waits longer too. You press it once and it quietly finishes the whole queue.',
+      },
+      {
+        emoji: '⏱️',
+        what: 'If the portal was down, we retry in an hour, not a week',
+        eli5: 'Before, if the BIS portal login failed while you were importing old stock, that piece got parked for 7 days before trying again. That is why import-old-stock verified codes but showed no weight. Now a failed visit is retried after just one hour (and on your next check), while a piece truly not on any voucher still waits 7 days so we do not pester the portal.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

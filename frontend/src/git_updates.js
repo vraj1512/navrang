@@ -2887,7 +2887,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(huid): BIS centre aliases — Shree/Shreeji -> SHREEJI, VAB/Padmani -> VAB, rest Other; cached checks self-correct",commit:"1f267f55"},
     {type:"feat",title:"feat(huid): Details button on stock-entry pieces — full BIS certificate (jeweller, outlet, AHC, job no, photos) from the saved copy, recheck on demand",commit:"04197925"},
     {type:"fix",title:"fix(upload): big phone photos (S25 Ultra) no longer rejected — every photo path compresses first, then checks the 10MB limit",commit:"a9e1ab83"},
-    {type:"feat",title:"feat(huid): BIS Manak voucher weight recovery — old, current and future HUID weights fetched from delivery vouchers and verified against local pieces (v2.10.2)",commit:"34a722c2"}
+    {type:"feat",title:"feat(huid): BIS Manak voucher weight recovery — old, current and future HUID weights fetched from delivery vouchers and verified against local pieces (v2.10.2)",commit:"34a722c2"},
+    {type:"fix",title:"fix(huid): BIS portal captcha solved reliably (plain OCR prompt, 4-8 chars), Recover weights runs in 40-piece chunks (no Network Error), transient portal failures retry in 1h not 7d (v2.10.3)",commit:"127c000c"}
   ]},
 ];
 export default GIT_UPDATES;
