@@ -41,7 +41,7 @@
                 android:layout_height="88dp"
                 android:background="@color/surface_alt"
                 android:contentDescription="Selected product image"
-                android:scaleType="centerCrop" />
+                android:scaleType="fitCenter" />
 
             <TextView
                 android:id="@+id/target_title"
