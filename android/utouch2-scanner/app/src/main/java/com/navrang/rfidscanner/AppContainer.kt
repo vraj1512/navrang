@@ -18,4 +18,5 @@ class AppContainer(context: Context) {
     val stockOperationsRepository = StockOperationsRepository(apiClient.api)
     val tallyRepository = TallyRepository(apiClient.api)
     val scanner: UhfScanner = ScannerFactory.create(context.applicationContext)
+    val barcodeScanner = com.navrang.rfidscanner.scanner.SeuicBarcodeScanner()
 }

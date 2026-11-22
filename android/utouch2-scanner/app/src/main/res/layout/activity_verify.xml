@@ -11,6 +11,7 @@
             <TextView style="@style/Text.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="1 · Load the product" />
             <EditText android:id="@+id/tag_number" style="@style/Input" android:hint="Tag number or HUID" android:inputType="text" android:singleLine="true" />
             <Button android:id="@+id/load_button" style="@style/Button.Secondary" android:text="Load product" />
+            <Button android:id="@+id/barcode_button" style="@style/Button.Secondary" android:text="Scan barcode / HUID" />
 
             <ImageView android:id="@+id/item_image" android:layout_width="match_parent" android:layout_height="190dp" android:layout_marginTop="16dp" android:background="@color/surface_alt" android:contentDescription="ERP product image" android:scaleType="centerCrop" android:visibility="gone" />
             <TextView android:id="@+id/item_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_surface" android:minHeight="96dp" android:lineSpacingExtra="4dp" android:padding="16dp" android:text="Search for one printed product tag to begin." android:textColor="@color/charcoal" android:textSize="15sp" />

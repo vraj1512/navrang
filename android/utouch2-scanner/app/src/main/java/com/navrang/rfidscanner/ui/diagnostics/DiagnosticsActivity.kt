@@ -11,6 +11,7 @@ import com.navrang.rfidscanner.R
 import com.navrang.rfidscanner.databinding.ActivityDiagnosticsBinding
 import com.navrang.rfidscanner.scanner.ScannerDiagnostics
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
+import com.navrang.rfidscanner.scanner.SeuicMisc
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.requireScannerSession
@@ -81,14 +82,17 @@ class DiagnosticsActivity : AppCompatActivity() {
             appendLine("Power         ${value.powerDbm?.let { "$it dBm" } ?: "not reported"}")
             appendLine("Module temp   ${value.temperatureC?.let { "%.1f °C".format(it) } ?: "not reported"}")
             appendLine("Gun battery   ${batteryLine()}")
+            appendLine("Gun serial    ${SeuicMisc.serialNumber() ?: "not reported"}")
             appendLine("TID read      ${if (value.tidReadSupported) "SUPPORTED" else "UNAVAILABLE"}")
             append("Status        ${value.message}")
         }
     }
 
     private fun batteryLine(): String {
+        // Grip pack first: it powers the UHF radio; the broadcast reflects the main pack.
+        val grip = runCatching { SeuicMisc.gripBatteryPercent() }.getOrNull()
         val battery = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
-            ?: return "not reported"
+            ?: return grip?.let { "$it% (grip)" } ?: "not reported"
         val level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
         val scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
         if (level < 0 || scale <= 0) return "not reported"
@@ -97,12 +101,13 @@ class DiagnosticsActivity : AppCompatActivity() {
         val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
             status == android.os.BatteryManager.BATTERY_STATUS_FULL
         // SEUIC docks can report nonsense levels (0%, 200%): trust the charge state, not the number.
-        return when {
+        val main = when {
             charging && percent in 1..100 -> "$percent% (charging)"
             charging -> "on power"
             percent in 1..100 -> "$percent%"
             else -> "not reported"
         }
+        return if (grip != null) "$grip% grip · $main main" else main
     }
 
     private fun runTidTest() {

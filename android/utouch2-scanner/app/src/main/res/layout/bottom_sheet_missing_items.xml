@@ -32,6 +32,24 @@
         android:nestedScrollingEnabled="false"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
+    <TextView
+        android:id="@+id/barcode_confirm_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="RFID tag won't read? Scan the item's barcode or HUID to tick it off on this gun. It stays in the server's missing list until its RFID tag reads."
+        android:textColor="@color/muted"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/barcode_confirm_button"
+        style="@style/Button.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:text="Confirm by barcode"
+        android:textAllCaps="false" />
+
     <Button
         android:id="@+id/close_sheet_button"
         style="@style/Button.Secondary"
