@@ -324,14 +324,14 @@ def test_login_retries_with_fresh_captcha_then_succeeds(portal_env):
     assert state["captchas"] == 3, "captcha is single-use: one getCaptcha per attempt"
 
 
-def test_login_failure_after_three_attempts(portal_env):
+def test_login_failure_after_max_attempts(portal_env):
     transport, state = make_transport(login_fail_times=99)
     service = BisPortalService(transport=transport)
     with pytest.raises(BisPortalAuthError):
         run(service.ensure_login())
-    assert state["login_posts"] == 3
-    assert state["login_pages"] == 3
-    assert state["captchas"] == 3
+    assert state["login_posts"] == mod.LOGIN_MAX_ATTEMPTS
+    assert state["login_pages"] == mod.LOGIN_MAX_ATTEMPTS
+    assert state["captchas"] == mod.LOGIN_MAX_ATTEMPTS
 
 
 def test_login_not_configured_raises(monkeypatch):

@@ -36,7 +36,15 @@ def _parse_json_content(raw: Optional[str]) -> Dict:
     if text.startswith("```"):
         text = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
-    return json.loads(text)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # Some gateway models wrap the JSON in prose despite instructions.
+        # Salvage the first {...} block rather than losing a usable reply.
+        m = re.search(r"\{.*\}", text, re.S)
+        if m:
+            return json.loads(m.group(0))
+        raise
 
 
 async def scan_order_form(

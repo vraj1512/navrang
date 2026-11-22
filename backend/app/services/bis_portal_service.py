@@ -78,7 +78,7 @@ JEWELLER_HOME_URL = f"{PORTAL_BASE}/JewellerHM"
 COMPLETED_JOBS_URL = f"{PORTAL_BASE}/CompletedArticlesJewellerDate"
 SESSION_EXPIRE_PATH = "/MANAK/sessionExpire"
 
-LOGIN_MAX_ATTEMPTS = 3
+LOGIN_MAX_ATTEMPTS = 5
 SESSION_TTL_SECONDS = 20 * 60        # portal sessions die quickly; re-login proactively
 VOUCHER_CACHE_SECONDS = 24 * 3600    # one fetch per job per day
 BULK_SPACING_SECONDS = 0.4           # rate discipline between voucher fetches
@@ -343,9 +343,13 @@ async def save_portal_settings(username: str, password: Optional[str], cml_no: s
 # ─────────────────────────── captcha solving ───────────────────────────
 
 _CAPTCHA_PROMPT = (
-    "This is a login captcha image: exactly 6 characters, lowercase letters "
-    "and digits, blue text on a white 150x50 PNG. Reply ONLY JSON "
-    '{"captcha": "..."} with the exact characters. No spaces.'
+    "This image is a login captcha. It contains exactly 6 characters: "
+    "lowercase letters and digits in blue on a white background. The "
+    "characters are scattered: different sizes, tilted, and shifted up or "
+    "down (one may sit high above the others). Read them in left-to-right "
+    "order of their horizontal position, ignoring vertical position and "
+    "size. Reply ONLY JSON {\"captcha\": \"...\"} with exactly those 6 "
+    "characters, no spaces."
 )
 
 
