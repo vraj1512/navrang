@@ -247,8 +247,9 @@ def test_captcha_from_text_shapes():
     assert f('') is None
     assert f(None) is None
     assert f('I cannot read this image, sorry.') is None
-    assert f('{"captcha": "tooshort"}') is None  # 8 chars after cleanup
-    assert f('{"captcha": "ab1"}') is None
+    assert f('{"captcha": "toolong99"}') is None  # 9 chars, too long
+    assert f('{"captcha": "ab1"}') is None  # 3 chars, too short
+    assert f('{"captcha": "dtqh2"}') == "dtqh2"  # live portal serves 5-char captchas too
 
 
 def test_decode_captcha_body_url_encoded_base64():

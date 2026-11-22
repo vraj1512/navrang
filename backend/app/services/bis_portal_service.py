@@ -343,19 +343,16 @@ async def save_portal_settings(username: str, password: Optional[str], cml_no: s
 # ─────────────────────────── captcha solving ───────────────────────────
 
 _CAPTCHA_PROMPT = (
-    "This image is a login captcha. It contains exactly 6 characters: "
-    "lowercase letters and digits in blue on a white background. The "
-    "characters are scattered: different sizes, tilted, and shifted up or "
-    "down (one may sit high above the others). Read them in left-to-right "
-    "order of their horizontal position, ignoring vertical position and "
-    "size. Reply ONLY JSON {\"captcha\": \"...\"} with exactly those 6 "
-    "characters, no spaces."
+    "Read the blue text in this image. The characters are scattered at "
+    "different heights, sizes and angles. List them left-to-right by "
+    "horizontal position, ignoring vertical position, size and tilt. "
+    "Reply with only the characters, no spaces."
 )
 
 
 def _captcha_from_text(raw: str) -> Optional[str]:
-    """Pull the 6-char captcha out of a model reply: bare text, JSON, or
-    JSON/prose mix. Returns lowercase alnum of exactly 6 chars, else None."""
+    """Pull the captcha text out of a model reply: bare text, JSON, or
+    JSON/prose mix. Returns lowercase alnum of 4-8 chars, else None."""
     text = (raw or "").strip()
     if not text:
         return None
@@ -366,18 +363,19 @@ def _captcha_from_text(raw: str) -> Optional[str]:
             import json as _json
             val = str(_json.loads(m.group(0)).get("captcha") or "")
             cleaned = re.sub(r"[^a-z0-9]", "", val.lower())
-            if len(cleaned) == 6:
+            if 4 <= len(cleaned) <= 8:
                 return cleaned
         except ValueError:
             pass
+        return None  # a captcha key was present but unusable; don't guess
     # Bare answer: the whole reply is just the characters (maybe spaced).
     cleaned = re.sub(r"[^a-z0-9]", "", text.lower())
-    if len(cleaned) == 6:
+    if 4 <= len(cleaned) <= 8:
         return cleaned
     # Quoted token inside prose, e.g. characters "sjd49h".
-    for q in re.findall(r'["\u201c\u201d\']([A-Za-z0-9 ]{6,12})["\u201c\u201d\']', text):
+    for q in re.findall(r'["\u201c\u201d\']([A-Za-z0-9 ]{4,14})["\u201c\u201d\']', text):
         cand = re.sub(r"[^a-z0-9]", "", q.lower())
-        if len(cand) == 6:
+        if 4 <= len(cand) <= 8:
             return cand
     return None
 
@@ -417,7 +415,7 @@ async def _solve_captcha(png_bytes: bytes) -> Optional[str]:
                         {
                             "role": "user",
                             "content": [
-                                {"type": "text", "text": "Read the captcha in this image."},
+                                {"type": "text", "text": "What are the characters in this image?"},
                                 {
                                     "type": "image_url",
                                     "image_url": {
