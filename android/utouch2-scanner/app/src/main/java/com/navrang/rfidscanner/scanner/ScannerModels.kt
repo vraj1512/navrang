@@ -37,6 +37,7 @@ data class ScannerDiagnostics(
     val firmwareVersion: String? = null,
     val region: String? = null,
     val powerDbm: Int? = null,
+    val temperatureC: Double? = null,
     val tidReadSupported: Boolean,
     val tidTest: TidDiagnosticResult? = null,
     val message: String,

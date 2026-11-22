@@ -207,9 +207,9 @@ class FindTagActivity : AppCompatActivity() {
         smoothedRssi = null
         lastCueAt = 0L
         binding.locateButton.text = "Stop searching"
-        binding.signalLabel.text = "SCANNING"
+        binding.signalLabel.text = "Searching…"
         binding.signalLabel.setTextColor(color(R.color.muted))
-        binding.rssiValue.text = "Sweep nearby boxes. Faster beep means this stack."
+        binding.rssiValue.text = "Sweep nearby boxes. Faster beeps mean you are closer."
 
         locateJob = lifecycleScope.launch {
             runCatching {
@@ -223,7 +223,7 @@ class FindTagActivity : AppCompatActivity() {
             }.onFailure { error ->
                 if (isActive) {
                     runOnUiThread {
-                        binding.signalLabel.text = "ERROR"
+                        binding.signalLabel.text = "Error"
                         binding.signalLabel.setTextColor(color(R.color.signal_red))
                         binding.rssiValue.text = error.message ?: "Scanner error"
                     }
@@ -259,12 +259,12 @@ class FindTagActivity : AppCompatActivity() {
 
     private fun renderSignal(signal: TagSignal?) {
         if (signal == null || smoothedRssi == null) {
-            binding.signalLabel.text = if (isLocating) "SCANNING" else "READY"
+            binding.signalLabel.text = if (isLocating) "Searching…" else "Ready"
             binding.signalLabel.setTextColor(color(R.color.muted))
             binding.rssiValue.text = if (isLocating) {
-                "Sweep nearby boxes. Faster beep means this stack."
+                "Sweep nearby boxes. Faster beeps mean you are closer."
             } else {
-                "Press the trigger. Faster beep means this stacked box."
+                "Pull the trigger. Faster beeps mean you are closer."
             }
             binding.signalMeter.progress = 0
             binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))

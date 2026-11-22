@@ -79,8 +79,29 @@ class DiagnosticsActivity : AppCompatActivity() {
             appendLine("Region        $region")
             appendLine("Approved      ${approvedRegion.ifBlank { "NOT CONFIGURED" }}")
             appendLine("Power         ${value.powerDbm?.let { "$it dBm" } ?: "not reported"}")
+            appendLine("Module temp   ${value.temperatureC?.let { "%.1f °C".format(it) } ?: "not reported"}")
+            appendLine("Gun battery   ${batteryLine()}")
             appendLine("TID read      ${if (value.tidReadSupported) "SUPPORTED" else "UNAVAILABLE"}")
             append("Status        ${value.message}")
+        }
+    }
+
+    private fun batteryLine(): String {
+        val battery = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?: return "not reported"
+        val level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return "not reported"
+        val percent = level * 100 / scale
+        val status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        // SEUIC docks can report nonsense levels (0%, 200%): trust the charge state, not the number.
+        return when {
+            charging && percent in 1..100 -> "$percent% (charging)"
+            charging -> "on power"
+            percent in 1..100 -> "$percent%"
+            else -> "not reported"
         }
     }
 

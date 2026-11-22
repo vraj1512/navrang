@@ -1,6 +1,8 @@
 package com.navrang.rfidscanner.ui.home
 
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -49,6 +51,7 @@ class HomeActivity : AppCompatActivity() {
     private fun refreshReadiness() {
         binding.erpStatus.text = "Checking…"
         binding.deviceStatus.text = "Checking…"
+        refreshBattery()
         lifecycleScope.launch {
             runCatching { container.authRepository.probe() }
                 .onSuccess { user ->
@@ -60,6 +63,27 @@ class HomeActivity : AppCompatActivity() {
                 .onSuccess { diagnostics -> binding.deviceStatus.text = diagnostics.homeStatusLabel() }
                 .onFailure { binding.deviceStatus.text = "Unavailable" }
         }
+    }
+
+    /** Gun battery matters mid-tally: a dead gun at 4pm ruins the count. */
+    private fun refreshBattery() {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return
+        val percent = level * 100 / scale
+        val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        // SEUIC docks can report nonsense levels (0%, 200%): trust the charge state, not the number.
+        binding.batteryStatus.text = when {
+            charging && percent in 1..100 -> "$percent% · charging"
+            charging -> "On power"
+            percent in 1..100 -> "$percent%"
+            else -> "—"
+        }
+        binding.batteryStatus.setTextColor(
+            getColor(if (percent in 1..15 && !charging) com.navrang.rfidscanner.R.color.signal_red else com.navrang.rfidscanner.R.color.surface),
+        )
     }
 
 }

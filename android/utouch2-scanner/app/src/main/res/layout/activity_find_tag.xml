@@ -11,15 +11,15 @@
         android:background="@drawable/bg_header"
         android:orientation="vertical"
         android:paddingStart="20dp"
-        android:paddingTop="18dp"
+        android:paddingTop="12dp"
         android:paddingEnd="20dp"
-        android:paddingBottom="22dp">
-        <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Find My Tag" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Search one tag, then beep to the stacked box." android:textColor="@color/white_80" android:textSize="14sp" />
+        android:paddingBottom="20dp">
+        <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="44dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textAllCaps="false" android:textColor="@color/surface" android:textSize="14sp" android:stateListAnimator="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Find my item" android:textColor="@color/surface" android:textSize="24sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Pick one product, then follow the beeps to its box." android:textColor="@color/white_60" android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Locator panel — beep to the stacked box -->
+    <!-- Locator: the signal meter is this screen's one rich moment -->
     <ScrollView
         android:id="@+id/locator_panel"
         android:layout_width="match_parent"
@@ -37,22 +37,20 @@
 
             <ImageView
                 android:id="@+id/target_image"
-                android:layout_width="80dp"
-                android:layout_height="80dp"
-                android:layout_marginBottom="4dp"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
                 android:background="@color/surface_alt"
                 android:contentDescription="Selected product image"
-                android:gravity="center"
                 android:scaleType="centerCrop" />
 
             <TextView
                 android:id="@+id/target_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:textColor="@color/charcoal"
-                android:textSize="16sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -68,9 +66,9 @@
                 android:id="@+id/signal_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="20dp"
                 android:gravity="center"
-                android:text="READY"
+                android:text="Ready"
                 android:textColor="@color/charcoal"
                 android:textSize="36sp"
                 android:textStyle="bold" />
@@ -89,27 +87,25 @@
                 android:id="@+id/rssi_value"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:gravity="center"
-                android:text="Press the trigger. Faster beep means this stacked box."
+                android:text="Pull the trigger. Faster beeps mean you are closer."
                 android:textColor="@color/muted"
                 android:textSize="14sp" />
 
             <Button
                 android:id="@+id/locate_button"
                 style="@style/Button.Primary"
-                android:layout_marginTop="16dp"
                 android:text="Start searching" />
 
             <Button
                 android:id="@+id/change_target_button"
                 style="@style/Button.Secondary"
-                android:layout_marginTop="4dp"
                 android:text="Choose different product" />
         </LinearLayout>
     </ScrollView>
 
-    <!-- Product search panel — shown when no target selected -->
+    <!-- Search panel when no target selected -->
     <ScrollView
         android:id="@+id/search_panel"
         android:layout_width="match_parent"
@@ -126,7 +122,7 @@
             <EditText android:id="@+id/search_input" style="@style/Input" android:hint="Tag number, HUID, or product name" android:inputType="text" android:singleLine="true" />
             <Button android:id="@+id/search_button" style="@style/Button.Primary" android:text="Search ERP stock" />
 
-            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Enter a tag number, HUID, or name." android:textColor="@color/muted" android:textSize="14sp" />
+            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Enter a tag number, HUID, or name." android:textColor="@color/muted" android:textSize="14sp" />
             <LinearLayout android:id="@+id/product_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
 
         </LinearLayout>

@@ -142,6 +142,13 @@ class SeuicUhfScanner private constructor(
             // optional (UhfService.C() ignores their return values).
             trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SPEED, 1, "inventory speed")
             trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_STARTQVALUE, 1, "start Q value")
+            // Dense-stack anti-collision: let Q grow to 8 (256 slots) for trays with 100+ tags
+            // and allow extra retries before a tag is dropped from a round. Best-effort on R106G.
+            trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_MAXQVALUE, 8, "max Q value")
+            trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_RETRYCOUNT, 3, "inventory retry count")
+            // Module beeper off: the app plays its own throttled tones, doubling beeps wastes
+            // battery and drowns the geiger cadence in Find mode.
+            trySetReaderParameter(radio, UHFService.PARAMETER_SOUND, 0, "module beeper")
             setReaderParameter(
                 radio,
                 UHFService.PARAMETER_INVENTORY_SESSION,
@@ -230,6 +237,15 @@ class SeuicUhfScanner private constructor(
                 runCatching { it.getPower().takeIf { power -> power in MIN_POWER_DBM..MAX_POWER_DBM } }
                     .getOrNull()
             } ?: verifiedPower ?: closedProbe?.powerDbm
+            // Module temperature: long 33 dBm tallies heat the R106G; surface it so staff can
+            // pause before thermal throttling silently slows the count. Best-effort: some
+            // firmware returns null or a sentinel.
+            val temperature = radio?.let {
+                runCatching {
+                    it.getTemperature()?.trim()?.replace(Regex("[^0-9.\\-]"), "")?.toDoubleOrNull()
+                        ?.takeIf { degrees -> degrees in -20.0..120.0 }
+                }.getOrNull()
+            }
             val tidTest = when {
                 !testTid -> null
                 !ready -> TidDiagnosticResult(
@@ -245,6 +261,7 @@ class SeuicUhfScanner private constructor(
                 firmwareVersion = firmware,
                 region = reportedRegion,
                 powerDbm = reportedPower,
+                temperatureC = temperature,
                 tidReadSupported = true,
                 tidTest = tidTest,
                 message = when {
