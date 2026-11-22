@@ -21,29 +21,23 @@ Security:
 from fastapi import APIRouter, HTTPException, Request
 from typing import Optional
 from pydantic import BaseModel, Field
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from app import database
+from app.config import Config
+from app.services import turnstile_service
+from app.utils.rate_limiter import limiter
 import hashlib
 import hmac
 import logging
 
 router = APIRouter(tags=["Customer Portal"])
 
-# Rate limiter for public endpoints
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
-
-
 
 class TrackOrderRequest(BaseModel):
     """Request to track an order"""
     order_number: str = Field(..., min_length=1, max_length=50)
     customer_phone: str = Field(..., min_length=10, max_length=15)
+    # Required only when Turnstile is configured (TURNSTILE_SECRET_KEY set).
+    turnstile_token: Optional[str] = Field(None, max_length=2048)
 
     class Config:
         extra = "ignore"
@@ -94,7 +88,21 @@ def clean_phone_for_match(phone: str) -> list:
     return variations
 
 
+@router.get("/customer-portal/config")
+async def get_portal_config():
+    """
+    Public portal configuration (no secrets).
+
+    turnstile_site_key is non-null only when Turnstile is fully configured
+    (both site and secret keys set); the frontend renders the CAPTCHA widget
+    only in that case. The secret key is never exposed.
+    """
+    site_key = Config.TURNSTILE_SITE_KEY if turnstile_service.is_enabled() else None
+    return {"turnstile_site_key": site_key}
+
+
 @router.post("/customer-portal/track")
+@limiter.limit("10/minute")
 async def track_order(
     request: Request,
     track_request: TrackOrderRequest
@@ -102,8 +110,26 @@ async def track_order(
     """
     Track order by number and phone (PUBLIC - No auth)
 
-    Returns order summary with secure token for full details
+    Returns order summary with secure token for full details.
+
+    Abuse protection (audit #3):
+    - Strict per-IP limit of 10/minute always applies.
+    - When TURNSTILE_SECRET_KEY is configured, a valid turnstile_token is
+      additionally required (fail closed on missing/invalid tokens).
     """
+    # Turnstile gate: fail closed when configured and the token is
+    # missing or fails Cloudflare siteverify.
+    if turnstile_service.is_enabled():
+        remote_ip = request.client.host if getattr(request, "client", None) else None
+        token_ok = await turnstile_service.verify_turnstile(
+            track_request.turnstile_token, remote_ip
+        )
+        if not token_ok:
+            raise HTTPException(
+                status_code=403,
+                detail="Verification failed. Please complete the security check and try again."
+            )
+
     try:
         # Clean phone numbers for flexible matching
         phone_variations = clean_phone_for_match(track_request.customer_phone)

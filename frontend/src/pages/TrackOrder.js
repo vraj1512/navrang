@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { getApiErrorMessage, post, get } from '../utils/api';
 import { Card } from '../components/ui/card';
@@ -34,6 +34,12 @@ const TrackOrder = () => {
   const [order, setOrder] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
   const [statusInfo, setStatusInfo] = useState({});
+  // Config-gated Cloudflare Turnstile (audit #3). Null site key = widget off,
+  // backend falls back to strict rate limiting; behavior stays unchanged.
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileContainerRef = useRef(null);
+  const turnstileWidgetIdRef = useRef(null);
 
   // Public endpoint: customer-friendly status labels/descriptions from backend.
   useEffect(() => {
@@ -47,19 +53,87 @@ const TrackOrder = () => {
       .catch(() => { /* fall back to built-in labels */ });
   }, []);
 
+  // Fetch public portal config; only a non-null site key enables the widget.
+  useEffect(() => {
+    get('/customer-portal/config')
+      .then((res) => {
+        const data = res.data || res;
+        setTurnstileSiteKey(data?.turnstile_site_key || null);
+      })
+      .catch(() => { /* config unavailable: keep widget off */ });
+  }, []);
+
+  // Lazily load the Turnstile script and render the widget only when enabled.
+  useEffect(() => {
+    if (!turnstileSiteKey) return undefined;
+    let cancelled = false;
+
+    const renderWidget = () => {
+      if (cancelled || !window.turnstile || !turnstileContainerRef.current) return;
+      if (turnstileWidgetIdRef.current != null) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        callback: (token) => setTurnstileToken(token || ''),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => setTurnstileToken(''),
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      const src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+      let script = document.querySelector(`script[src="${src}"]`);
+      if (!script) {
+        script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', renderWidget);
+    }
+
+    return () => {
+      cancelled = true;
+      if (window.turnstile && turnstileWidgetIdRef.current != null) {
+        try { window.turnstile.remove(turnstileWidgetIdRef.current); } catch (e) { /* already gone */ }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [turnstileSiteKey]);
+
+  // Turnstile tokens are single-use: reset the widget after each attempt so
+  // the next lookup gets a fresh token.
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    if (window.turnstile && turnstileWidgetIdRef.current != null) {
+      try { window.turnstile.reset(turnstileWidgetIdRef.current); } catch (e) { /* widget gone */ }
+    }
+  };
+
   const handleTrack = async () => {
     if (!orderNumber.trim() || !customerPhone.trim()) {
       toast.error('Please enter both order number and phone number');
       return;
     }
 
+    if (turnstileSiteKey && !turnstileToken) {
+      toast.error('Please complete the security check first');
+      return;
+    }
+
     setSearching(true);
 
     try {
-      const response = await post('/customer-portal/track', {
+      const payload = {
         order_number: orderNumber,
         customer_phone: customerPhone
-      });
+      };
+      if (turnstileSiteKey) {
+        payload.turnstile_token = turnstileToken;
+      }
+      const response = await post('/customer-portal/track', payload);
 
       const data = response.data || response;
       if (data.success) {
@@ -73,6 +147,7 @@ const TrackOrder = () => {
       toast.error(getApiErrorMessage(error, 'Failed to track order'));
     } finally {
       setSearching(false);
+      resetTurnstile();
     }
   };
 
@@ -178,6 +253,14 @@ const TrackOrder = () => {
                 />
               </div>
             </div>
+
+            {turnstileSiteKey && (
+              <div
+                ref={turnstileContainerRef}
+                className="cf-turnstile"
+                data-testid="turnstile-widget"
+              />
+            )}
 
             <Button
               onClick={handleTrack}

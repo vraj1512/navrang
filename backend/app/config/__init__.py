@@ -157,6 +157,14 @@ class Config:
     # ============ DELIVERY TRACKING ============
     DELIVERY_BASE_URL: str = os.getenv('DELIVERY_BASE_URL', 'https://nj.zexus.co')
 
+    # ============ CLOUDFLARE TURNSTILE (public portal CAPTCHA) ============
+    # Optional. When TURNSTILE_SECRET_KEY is set, /api/customer-portal/track
+    # requires a valid turnstile_token (fail closed). When unset, the endpoint
+    # falls back to a strict per-IP rate limit instead. TURNSTILE_SITE_KEY is
+    # public and served to the frontend via GET /api/customer-portal/config.
+    TURNSTILE_SECRET_KEY: Optional[str] = os.getenv('TURNSTILE_SECRET_KEY') or None
+    TURNSTILE_SITE_KEY: Optional[str] = os.getenv('TURNSTILE_SITE_KEY') or None
+
     # ============ SECOND FIRM (IE1) ACCESS CONTROL ============
     # SHA-256 hash of the IE1 passcode. Backend compares X-Firm-Token header against this.
     # Set to empty string to disable IE1 access entirely.

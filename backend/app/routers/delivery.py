@@ -29,6 +29,7 @@ from app import database
 from app.services.cache_service import invalidate_cache
 from app.dependencies import get_current_user, require_role, firm_scope_filter, verify_firm_access
 from app.models.user import UserRole
+from app.utils.rate_limiter import limiter
 
 router = APIRouter()
 
@@ -546,14 +547,17 @@ async def delivery_confirmation_page(
 
 
 @router.post("/api/delivery/{voucher_type}/{token}/confirm")
+@limiter.limit("10/minute")
 async def confirm_delivery(
+    request: Request,
     voucher_type: str,
-    token: str,
-    request: Request
+    token: str
 ):
     """
     Confirm delivery (called from the public page).
     No authentication required - secured by unique token.
+    Strict per-IP limit (10/minute) against token-guessing abuse; no CAPTCHA
+    here so printed QR flows keep working.
     Silently captures IP, GPS, and device info for theft prevention.
     """
     import json
