@@ -72,7 +72,7 @@ class NameLocationActivity : AppCompatActivity() {
 
     private fun renderPreview(preview: LocationPreviewResult) {
         pendingPreview = preview
-        binding.assignedLabel.text = "READY TO SAVE"
+        binding.assignedLabel.text = "Ready to save"
         binding.assignedCount.text = preview.items.size.toString()
         binding.rejectedCount.text = preview.rejectedDetails.size.toString()
         binding.status.text = if (preview.items.isEmpty()) {
@@ -82,7 +82,7 @@ class NameLocationActivity : AppCompatActivity() {
         }
         binding.details.text = buildString {
             if (preview.items.isNotEmpty()) {
-                append("READY TO SAVE\n")
+                append("Ready to save\n")
                 preview.items.forEach { append("#${it.tagNumber} · ${it.itemName}\n") }
             }
             if (preview.rejectedDetails.isNotEmpty()) {
@@ -115,7 +115,7 @@ class NameLocationActivity : AppCompatActivity() {
                 .onSuccess { result ->
                     pendingPreview = null
                     binding.locationName.isEnabled = true
-                    binding.assignedLabel.text = "ASSIGNED"
+                    binding.assignedLabel.text = "Assigned"
                     binding.assignedCount.text = result.assigned.size.toString()
                     binding.rejectedCount.text = (
                         result.rejected.size + preview.rejectedDetails.size
@@ -154,7 +154,7 @@ class NameLocationActivity : AppCompatActivity() {
     private fun clearPreviewForRescan() {
         pendingPreview = null
         binding.locationName.isEnabled = true
-        binding.assignedLabel.text = "READY TO SAVE"
+        binding.assignedLabel.text = "Ready to save"
         binding.assignedCount.text = "0"
         binding.rejectedCount.text = "0"
         binding.status.text = "Nothing was saved. Keep only this tray or box nearby, then scan again."

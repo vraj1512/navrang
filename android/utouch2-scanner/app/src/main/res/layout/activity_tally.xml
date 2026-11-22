@@ -27,8 +27,10 @@
                 android:layout_height="44dp"
                 android:backgroundTint="@android:color/transparent"
                 android:text="‹  Back"
+                android:textAllCaps="false"
                 android:textColor="@color/surface"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:stateListAnimator="@null" />
 
             <TextView
                 android:id="@+id/screen_title"
@@ -38,7 +40,8 @@
                 android:text="Shop tally"
                 android:textColor="@color/surface"
                 android:textSize="24sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:letterSpacing="-0.01" />
 
             <TextView
                 android:id="@+id/tally_name"
@@ -46,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="Preparing today's tally"
-                android:textColor="@color/white_80"
+                android:textColor="@color/white_60"
                 android:textSize="13sp" />
 
             <Button
@@ -60,7 +63,8 @@
                 android:text="Whole shop  ·  change"
                 android:textAllCaps="false"
                 android:textColor="@color/gold_soft"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:stateListAnimator="@null" />
         </LinearLayout>
 
         <LinearLayout
@@ -110,12 +114,10 @@
 
                     <TextView
                         android:id="@+id/scanned_count"
+                        style="@style/Text.Count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
-                        android:textColor="@color/signal_green"
-                        android:textSize="44sp"
-                        android:textStyle="bold" />
+                        android:text="0" />
 
                     <TextView
                         android:id="@+id/expected_suffix"
@@ -124,7 +126,8 @@
                         android:layout_marginStart="8dp"
                         android:text="of 0 counted"
                         android:textColor="@color/muted"
-                        android:textSize="16sp" />
+                        android:textSize="16sp"
+                        android:fontFeatureSettings="tnum" />
                 </LinearLayout>
 
                 <ProgressBar
@@ -164,7 +167,8 @@
                             android:text="0"
                             android:textColor="@color/signal_amber"
                             android:textSize="20sp"
-                            android:textStyle="bold" />
+                            android:textStyle="bold"
+                            android:fontFeatureSettings="tnum" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -188,7 +192,8 @@
                             android:text="0"
                             android:textColor="@color/signal_red"
                             android:textSize="20sp"
-                            android:textStyle="bold" />
+                            android:textStyle="bold"
+                            android:fontFeatureSettings="tnum" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -214,7 +219,8 @@
                             android:text="0"
                             android:textColor="@color/muted"
                             android:textSize="20sp"
-                            android:textStyle="bold" />
+                            android:textStyle="bold"
+                            android:fontFeatureSettings="tnum" />
                     </LinearLayout>
                 </LinearLayout>
 

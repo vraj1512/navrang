@@ -1,14 +1,17 @@
 <resources>
-    <color name="warm_white">#F7F3ED</color>
+    <!-- Warm paper neutrals: the counter ledger, not a dashboard template -->
+    <color name="warm_white">#F6F2EA</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_alt">#EEE8E0</color>
-    <color name="charcoal">#211E1C</color>
-    <color name="charcoal_soft">#312D2A</color>
-    <color name="muted">#746D67</color>
-    <color name="line">#D9D0C7</color>
+    <color name="surface_alt">#EFE9DF</color>
+    <color name="charcoal">#221E1B</color>
+    <color name="charcoal_soft">#322D29</color>
+    <color name="muted">#756D64</color>
+    <color name="line">#E3DBD0</color>
+    <!-- Navrang maroon: the one accent, used on actions and small marks only -->
     <color name="maroon">#741F2B</color>
     <color name="maroon_dark">#551620</color>
-    <color name="gold">#A77A2B</color>
+    <!-- Gold is hallmark ink: eyebrows removed, gold lives on numbers and chips -->
+    <color name="gold">#8F6820</color>
     <color name="gold_soft">#F1E5C9</color>
     <color name="signal_green">#24724A</color>
     <color name="signal_green_soft">#E1EFE7</color>
@@ -17,4 +20,6 @@
     <color name="signal_red">#A33830</color>
     <color name="signal_red_soft">#F3E1DF</color>
     <color name="white_80">#CCFFFFFF</color>
+    <color name="white_60">#99FFFFFF</color>
+    <color name="hairline_dark">#3D3733</color>
 </resources>
