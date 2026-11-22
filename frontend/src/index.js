@@ -1,8 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
 import "@/index.css";
 import "@/styles/motion.css";
 import App from "@/App";
+import { Theme } from "@astryxdesign/core/theme";
+import { themes, defaultThemeSlug } from "@/astryx-themes";
 import { shouldRegisterErpServiceWorker } from "@/utils/serviceWorkerPolicy";
 import { requestPersistentStorage } from "@/utils/pwaEnhancements";
 import {
@@ -38,7 +42,9 @@ const renderApp = () => {
   root.render(
     <React.StrictMode>
       <PwaBootAcknowledger />
-      <App />
+      <Theme theme={themes[defaultThemeSlug]}>
+        <App />
+      </Theme>
     </React.StrictMode>,
   );
 };
