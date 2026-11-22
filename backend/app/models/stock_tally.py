@@ -2,7 +2,7 @@
 
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 TallyLocationScope = Literal["showroom", "vault", "karigar", "other", "all"]
@@ -15,6 +15,29 @@ class StockTallyCreateRequest(BaseModel):
     location_scope: TallyCreateLocationScope = "showroom"
     idempotency_key: str = Field(..., min_length=8, max_length=120)
     notes: Optional[str] = Field(None, max_length=500)
+    categories: Optional[List[str]] = Field(None, max_length=30)
+
+    @field_validator("categories", mode="before")
+    @classmethod
+    def _normalize_categories(cls, value):
+        if not isinstance(value, list):
+            return value
+        normalized = []
+        seen = set()
+        for entry in value:
+            if not isinstance(entry, str):
+                normalized.append(entry)
+                continue
+            entry = entry.strip()
+            if not entry:
+                continue
+            if len(entry) > 80:
+                raise ValueError("Category names must be at most 80 characters")
+            key = entry.casefold()
+            if key not in seen:
+                seen.add(key)
+                normalized.append(entry)
+        return normalized or None
 
 
 class StockTallyScanBatchRequest(BaseModel):
@@ -79,6 +102,7 @@ class StockTallySummary(BaseModel):
     id: str
     name: str
     location_scope: TallyLocationScope
+    categories: Optional[List[str]] = None
     status: TallyStatus
     counts: TallyCounts
     scan_batch_count: int
@@ -104,6 +128,15 @@ class StockTallyDetail(StockTallySummary):
 class StockTallyListResponse(BaseModel):
     items: List[StockTallySummary]
     total: int
+
+
+class StockTallyCategoryCount(BaseModel):
+    category: str
+    expected: int
+
+
+class StockTallyCategoriesResponse(BaseModel):
+    items: List[StockTallyCategoryCount]
 
 
 class StockTallyMutationResponse(BaseModel):
