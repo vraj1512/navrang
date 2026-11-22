@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Database, Minus, Plus, ShieldCheck, ShieldX, X } from 'lucide-react';
+import { AlertTriangle, Check, Database, Info, Minus, Plus, ShieldCheck, ShieldX, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { getApiErrorMessage, post } from '../../utils/api';
-import { BisBadge } from '../../components/huid/BisVerification';
+import { get, getApiErrorMessage, post } from '../../utils/api';
+import { BisBadge, BisDetailModal } from '../../components/huid/BisVerification';
 import HuidManagerPicker from './HuidManagerPicker';
 import { grossWeightPerPiece, MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, slotFromHuidManagerEntry, syncHuidSlots } from './stockBatchUtils';
 
@@ -48,6 +48,8 @@ export default function PiecesHuidSection({
    * and a compact `_bis` summary rides on the slot so badges survive draft
    * autosave/restore. cleanHuidsForPayload strips it before save. */
   const [bisBusy, setBisBusy] = useState({}); // index -> code currently in flight
+  const [detailIndex, setDetailIndex] = useState(null); // slot whose BIS details modal is open
+  const [detailInitial, setDetailInitial] = useState(null);
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
   const onChangeRef = useRef(onChange);
@@ -93,44 +95,7 @@ export default function PiecesHuidSection({
         toast.error(result?.error || 'BIS verification failed');
         return;
       }
-      const bis = result.found ? (result.bis || {}) : null;
-      const bisState = {
-        huid: code,
-        found: Boolean(result.found),
-        alert: Boolean(result.alert),
-        bis_status: result.bis_status || '',
-        mismatches: result.mismatches || [],
-        checked_at: result.checked_at || null,
-        has_images: Boolean(result.has_images),
-        summary: bis ? {
-          product: bis.product || '',
-          purity_raw: bis.purity_raw || '',
-          weight_grams: bis.weight_grams ?? null,
-          hallmark_date: bis.hallmark_date || null,
-          touch: bis.touch || null,
-        } : null,
-      };
-      const nextSlots = slotsRef.current.map((existing, i) => {
-        if (i !== index) return existing;
-        const next = { ...existing, _bis: bisState };
-        // Autofill only with values BIS actually carries (HUIDManager pattern).
-        if (bis) {
-          if (bis.weight_grams != null) {
-            next.weight_grams = String(bis.weight_grams);
-            next._weight_auto = false;
-          }
-          if (bis.hallmark_date) next.issue_date = bis.hallmark_date;
-          if (bis.centre && bis.centre !== 'OTHER') next.centre = bis.centre;
-          if (bis.product && (!String(existing.category || '').trim() || existing._category_auto)) {
-            next.category = bis.product.toUpperCase();
-            next._category_auto = false;
-          }
-        }
-        return next;
-      });
-      slotsRef.current = nextSlots;
-      onChangeRef.current({ huids: nextSlots });
-      if (bis) onBisVerifiedRef.current?.(index, result.bis);
+      applyBisResult(index, code, result);
     } catch (err) {
       if (aliveRef.current) toast.error(getApiErrorMessage(err, 'BIS verification failed'));
     } finally {
@@ -138,6 +103,69 @@ export default function PiecesHuidSection({
         setBisBusy((prev) => (prev[index] === code ? { ...prev, [index]: undefined } : prev));
       }
     }
+  }
+
+  // Shared apply path for the auto-check and the details modal's recheck.
+  function applyBisResult(index, code, result) {
+    const bis = result.found ? (result.bis || {}) : null;
+    const bisState = {
+      huid: code,
+      found: Boolean(result.found),
+      alert: Boolean(result.alert),
+      bis_status: result.bis_status || '',
+      mismatches: result.mismatches || [],
+      checked_at: result.checked_at || null,
+      has_images: Boolean(result.has_images),
+      summary: bis ? {
+        product: bis.product || '',
+        purity_raw: bis.purity_raw || '',
+        weight_grams: bis.weight_grams ?? null,
+        hallmark_date: bis.hallmark_date || null,
+        touch: bis.touch || null,
+      } : null,
+    };
+    const nextSlots = slotsRef.current.map((existing, i) => {
+      if (i !== index) return existing;
+      const next = { ...existing, _bis: bisState };
+      // Autofill only with values BIS actually carries (HUIDManager pattern).
+      if (bis) {
+        if (bis.weight_grams != null) {
+          next.weight_grams = String(bis.weight_grams);
+          next._weight_auto = false;
+        }
+        if (bis.hallmark_date) next.issue_date = bis.hallmark_date;
+        if (bis.centre && bis.centre !== 'OTHER') next.centre = bis.centre;
+        if (bis.product && (!String(existing.category || '').trim() || existing._category_auto)) {
+          next.category = bis.product.toUpperCase();
+          next._category_auto = false;
+        }
+      }
+      return next;
+    });
+    slotsRef.current = nextSlots;
+    onChangeRef.current({ huids: nextSlots });
+    if (bis) onBisVerifiedRef.current?.(index, result.bis);
+  }
+
+  // Info icon: open the full BIS record. Prefers the server-stored copy
+  // (read-only, no BIS call); the modal itself can check/recheck on demand.
+  async function openBisDetails(index) {
+    const slot = slotsRef.current[index];
+    const code = normalizeHuidCode(slot?.huid);
+    if (!slot || code.length !== 6) return;
+    // Read the stored copy first, then mount the modal with it: mounting with
+    // a null initial would make the modal run a live BIS check immediately.
+    let stored = null;
+    try {
+      const res = await get('/huid-entries/stock-entry/verifications', { params: { huids: code } });
+      stored = ((res.data || res).verifications || {})[code] || null;
+    } catch {
+      // No stored copy (or read failed): the modal will run a live check.
+    }
+    if (!aliveRef.current) return;
+    if (normalizeHuidCode(slotsRef.current[index]?.huid) !== code) return;
+    setDetailInitial(stored);
+    setDetailIndex(index);
   }
 
   // Debounced auto-fetch. Runs after every render but only schedules when a
@@ -274,6 +302,7 @@ export default function PiecesHuidSection({
               bisFetchedRef.current[index] = code;
               checkSlotWithBis(index, code, true);
             }}
+            onShowBisDetails={() => openBisDetails(index)}
             onOpenManager={() => setPickerIndex(index)}
             onClearManager={() => clearManagerEntry(index)}
             onSetSlot={setSlot}
@@ -292,11 +321,32 @@ export default function PiecesHuidSection({
         onClose={() => setPickerIndex(null)}
         onSelect={importManagerEntry}
       />
+
+      {detailIndex !== null && slots[detailIndex] && (
+        <BisDetailModal
+          huid={normalizeHuidCode(slots[detailIndex].huid)}
+          initial={detailInitial}
+          checkPath="/huid-entries/stock-entry/check"
+          checkPiece={{
+            weight_grams: Number(slots[detailIndex].weight_grams) || undefined,
+            purity: purity || undefined,
+            issue_date: slots[detailIndex].issue_date || undefined,
+            centre: slots[detailIndex].centre || undefined,
+          }}
+          onClose={() => { setDetailIndex(null); setDetailInitial(null); }}
+          onVerified={(huid, d) => {
+            const idx = detailIndex;
+            if (idx == null || !d || d.ok === false) return;
+            if (normalizeHuidCode(slotsRef.current[idx]?.huid) !== normalizeHuidCode(huid)) return;
+            applyBisResult(idx, normalizeHuidCode(huid), d);
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, enableHuidManagerImport, bisBusy, onVerifyBis, onOpenManager, onClearManager, onSetSlot }) {
+function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, enableHuidManagerImport, bisBusy, onVerifyBis, onShowBisDetails, onOpenManager, onClearManager, onSetSlot }) {
   const categoryListId = useId();
   const code = normalizeHuidCode(slot.huid);
   const filled = code.length === 6;
@@ -325,6 +375,17 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
           )}
           {filled && !importedFromManager && (
             <BisBadge verification={bis} busy={bisBusy} onClick={onVerifyBis} />
+          )}
+          {filled && (
+            <button
+              type="button"
+              onClick={onShowBisDetails}
+              title="View full BIS certificate details"
+              aria-label={`View BIS details for ${code}`}
+              className="inline-flex items-center gap-1 rounded-full bg-[#B58A3A]/12 px-2 py-0.5 text-[10px] font-semibold text-[#8A6524] transition hover:bg-[#B58A3A]/25"
+            >
+              <Info size={11} /> Details
+            </button>
           )}
           {postJuly && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2C3D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#9B2C3D]">

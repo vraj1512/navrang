@@ -672,3 +672,34 @@ def test_stock_entry_check_sold_status_alerts(verify_env, monkeypatch):
     entry = result["results"]["5C4BZ2"]
     assert entry["alert"] is True
     assert entry["bis_status"] == "Sold"
+
+
+def test_stock_entry_verifications_read_is_store_only(verify_env):
+    empty = run(huid_router.stock_entry_list_verifications(huids="5C4BZ2", current_user=STOCK_ENTRY_USER))
+    assert empty["verifications"] == {}
+    assert verify_env["state"]["verifies"] == 0, "details read must never call BIS"
+    run(huid_router.stock_entry_check_huids(_entry_payload({"huid": "5C4BZ2"}), force=False, current_user=STOCK_ENTRY_USER))
+    result = run(huid_router.stock_entry_list_verifications(huids="5c4bz2,BAD", current_user=STOCK_ENTRY_USER))
+    doc = result["verifications"]["5C4BZ2"]
+    assert doc["found"] is True
+    assert doc["bis"]["jeweller_name"] == "NAVRANG JEWELLERS"
+    assert doc["bis"]["job_no"]
+    assert doc["cached"] is True
+    assert "BAD" not in result["verifications"]
+    assert verify_env["state"]["verifies"] == 1, "only the check call hit BIS"
+
+
+def test_huid_image_gate_allows_stock_create_staff():
+    from types import SimpleNamespace
+    from app.dependencies import require_huid_or_stock_create
+    stock_staff = {"username": "entry-staff", "role": "staff", "access_version": 2,
+                   "allowed_modules": ["stock.create"]}
+    other_staff = {"username": "counter", "role": "staff", "access_version": 2,
+                   "allowed_modules": ["billing.create"]}
+    request = SimpleNamespace(state=SimpleNamespace())
+    assert run(require_huid_or_stock_create(current_user=stock_staff, request=request)) == stock_staff
+    with pytest.raises(HTTPException) as exc:
+        run(require_huid_or_stock_create(current_user=other_staff, request=SimpleNamespace(state=SimpleNamespace())))
+    assert exc.value.status_code == 403
+    admin = {"username": "boss", "role": "admin"}
+    assert run(require_huid_or_stock_create(current_user=admin, request=SimpleNamespace(state=SimpleNamespace()))) == admin

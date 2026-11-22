@@ -225,7 +225,8 @@ def require_role(allowed_roles: List[UserRole]):
     return role_dependency
 
 
-def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole]] = None):
+def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole]] = None,
+                          extra_permissions: Optional[List[str]] = None):
     """
     Dependency factory to check if user has access to a specific module
 
@@ -253,6 +254,13 @@ def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole
 
         # Check 1: If user has required module access
         if user_has_permission(current_user, module_id):
+            return current_user
+
+        # Check 1b: Alternative capabilities (e.g. stock staff viewing BIS
+        # images without the HUID module).
+        if extra_permissions and any(
+            user_has_permission(current_user, perm) for perm in extra_permissions
+        ):
             return current_user
 
         # Check 2: If user has fallback role (e.g., admin always has access)
@@ -597,6 +605,11 @@ require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRol
 require_stock_import = require_module_access(MODULE_STOCK_IMPORT, [UserRole.ADMIN])
 require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
 require_huid_access = require_module_access(MODULE_HUID, [UserRole.ADMIN])
+# BIS article images are shown from stock entry too, where staff carry
+# stock.create but not the HUID module. Either capability may view them.
+require_huid_or_stock_create = require_module_access(
+    MODULE_HUID, [UserRole.ADMIN], extra_permissions=[PERMISSION_STOCK_CREATE]
+)
 require_approvals_access = require_module_access(MODULE_APPROVALS_MANAGE, [UserRole.ADMIN])
 
 # Critical action dependencies. These are intentionally separate from page/module
