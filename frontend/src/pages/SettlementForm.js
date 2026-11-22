@@ -9,7 +9,7 @@ import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
-import imageCompression from "browser-image-compression";
+import { compressImageFile } from "../utils/imageCompress";
 import {
   Check,
   ChevronRight,
@@ -148,22 +148,8 @@ const SettlementForm = () => {
   };
 
   const compressImage = async (file) => {
-    const options = {
-      maxSizeMB: 1,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      quality: 0.85,
-      preserveExif: false,
-    };
-
-    try {
-      const compressedFile = await imageCompression(file, options);
-      return compressedFile;
-    } catch (error) {
-      console.error('Error compressing image:', error);
-      toast.error("Image compression failed, using original");
-      return file;
-    }
+    // Shared app-wide compressor: never throws, returns original on failure.
+    return compressImageFile(file);
   };
 
   const MAX_VOUCHER_IMAGES = 20;
@@ -184,10 +170,7 @@ const SettlementForm = () => {
         toast.error(`${f.name}: please use JPEG, PNG, or WebP images`);
         return;
       }
-      if (f.size > 10 * 1024 * 1024) {
-        toast.error(`${f.name} is larger than 10MB`);
-        return;
-      }
+      // Size is checked AFTER compression below: phone cameras shoot >10MB.
     }
 
     setUploadingVoucher(true);
@@ -198,10 +181,13 @@ const SettlementForm = () => {
       for (let i = 0; i < files.length; i++) {
         toast.loading(`Uploading voucher ${i + 1} of ${files.length}...`, { id: loadingToastId });
         const compressedFile = await compressImage(files[i]);
+        if (compressedFile.size > 10 * 1024 * 1024) {
+          throw new Error(`${files[i].name} is still over 10 MB after compression. Please retake at a lower resolution.`);
+        }
         const finalFile = new File(
           [compressedFile],
           files[i].name,
-          { type: files[i].type, lastModified: Date.now() }
+          { type: compressedFile.type || files[i].type, lastModified: Date.now() }
         );
         const formData = new FormData();
         formData.append('file', finalFile);

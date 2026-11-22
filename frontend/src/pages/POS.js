@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import imageCompression from 'browser-image-compression';
+import { compressImageFile } from '../utils/imageCompress';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { compute21KRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
@@ -560,20 +560,14 @@ export default function POS() {
   const uploadItemImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
     const toastId = toast.loading('Compressing image...');
-    let compressed = file;
-    try {
-      compressed = await imageCompression(file, {
-        maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false,
-      });
-    } catch {
-      toast.loading('Compression failed, uploading original...', { id: toastId });
-    }
+    // Compress first: phone cameras (S25 Ultra) shoot >10MB originals.
+    const compressed = await compressImageFile(file);
+    if (compressed.size > 10 * 1024 * 1024) { toast.error('Photo is still over 10 MB after compression. Please retake at a lower resolution.', { id: toastId }); return; }
     try {
       toast.loading('Uploading to cloud...', { id: toastId });
       const formData = new FormData();
-      formData.append('file', new File([compressed], file.name, { type: file.type }));
+      formData.append('file', new File([compressed], file.name, { type: compressed.type || file.type }));
       const res = await postFormData('/upload', formData);
       const data = res.data || res;
       setEditing(p => ({ ...p, item_image: data.url || data.filename }));

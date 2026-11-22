@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
-import imageCompression from 'browser-image-compression';
 import { Camera, FolderOpen, ImagePlus, Loader2, RotateCw, X } from 'lucide-react';
 import { del, postFormData } from '../../utils/api';
+import { compressImageFile } from '../../utils/imageCompress';
 import { convertToApiUrl, getImageKey } from '../../utils/imageUtils';
 import { toast } from 'sonner';
 import StockPhotoPickerModal from './StockPhotoPickerModal';
@@ -33,31 +33,26 @@ export default function StockImageField({ label, value, onChange, rotations = []
     const availableSlots = replacing ? 1 : (multiple ? Math.max(0, maxPhotos - urls.length) : 1);
     const selectedFiles = files.slice(0, availableSlots);
     if (!selectedFiles.length) return;
-    if (selectedFiles.some((file) => file.size > 10 * 1024 * 1024)) {
-      toast.error('Photo is too large (maximum 10 MB)');
-      return;
-    }
+    // No size rejection here: modern phones (S25 Ultra 200MP) shoot photos
+    // well over 10MB. Compress FIRST, then check the compressed result.
     setUploading(true);
     const toastId = toast.loading('Compressing photo...');
     try {
       const uploaded = [];
       for (const file of selectedFiles) {
-        let compressed = file;
-        try {
-          compressed = await imageCompression(file, {
-            maxSizeMB: 1,
-            maxWidthOrHeight: 1920,
-            useWebWorker: true,
-            quality: 0.85,
-            preserveExif: false,
-          });
-        } catch (_) {
-          toast.loading('Compression skipped. Uploading original photo...', { id: toastId });
+        // Shared app-wide compressor: never throws, returns the original on
+        // failure. Keeps hallmark stamps readable at ~0.9MB / 1800px.
+        const compressed = await compressImageFile(file);
+        if (compressed.size > 10 * 1024 * 1024) {
+          throw new Error('Photo is still over 10 MB after compression. Please retake it at a lower camera resolution.');
         }
         toast.loading('Uploading photo...', { id: toastId });
         const form = new FormData();
+        // Use the compressed blob's own type: re-encoding may switch formats
+        // (e.g. HEIC -> JPEG), and labeling it with the original type would
+        // make the server reject or mis-store it.
         form.append('file', new File([compressed], file.name, {
-          type: file.type,
+          type: compressed.type || file.type,
           lastModified: Date.now(),
         }));
         const result = await postFormData('/upload', form);
@@ -80,7 +75,7 @@ export default function StockImageField({ label, value, onChange, rotations = []
       }
       toast.success(replacing ? 'Photo replaced' : (uploaded.length > 1 ? `${uploaded.length} photos uploaded` : 'Photo uploaded'), { id: toastId });
     } catch (error) {
-      toast.error(error?.response?.data?.detail || error?.sanitizedMessage || 'Photo upload failed', { id: toastId });
+      toast.error(error?.response?.data?.detail || error?.sanitizedMessage || error?.message || 'Photo upload failed', { id: toastId });
     } finally {
       setUploading(false);
     }

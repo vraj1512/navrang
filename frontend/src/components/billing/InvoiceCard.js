@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import imageCompression from 'browser-image-compression';
+import { compressImageFile } from '../../utils/imageCompress';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
@@ -259,15 +259,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
 
   const uploadItemImage = async (idx, file) => {
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
     const toastId = toast.loading('Compressing image...');
     try {
-      const compressed = await imageCompression(file, {
-        maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true, quality: 0.85, preserveExif: false,
-      });
+      // Compress first: phone cameras (S25 Ultra) shoot >10MB originals.
+      const compressed = await compressImageFile(file);
+      if (compressed.size > 10 * 1024 * 1024) throw new Error('Photo is still over 10 MB after compression. Please retake at a lower resolution.');
       toast.loading('Uploading invoice photo...', { id: toastId });
       const fd = new FormData();
-      fd.append('file', new File([compressed], file.name, { type: file.type }));
+      fd.append('file', new File([compressed], file.name, { type: compressed.type || file.type }));
       const res = await postFormData('/upload', fd);
       const url = res.url || res.filename;
       if (!url) throw new Error('No URL returned');
@@ -276,7 +275,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       setDetail(prev => ({ ...prev, items: newItems }));
       toast.success('Invoice photo saved', { id: toastId });
     } catch (e) {
-      toast.error(e?.sanitizedMessage || e?.response?.data?.detail || 'Failed to upload photo', { id: toastId });
+      toast.error(e?.sanitizedMessage || e?.response?.data?.detail || e?.message || 'Failed to upload photo', { id: toastId });
     }
   };
 

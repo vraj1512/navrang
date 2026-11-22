@@ -6,7 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Camera, Upload, RotateCw, CheckCircle2, Star, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { postFormData } from '../../utils/api';
-import imageCompression from 'browser-image-compression';
+import { compressImageFile } from '../../utils/imageCompress';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 
 /**
@@ -80,11 +80,7 @@ const ScanOrderEntry = () => {
   const handleFileSelect = (event) => {
     const file = event.target.files?.[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('Image size must be less than 10MB');
-        return;
-      }
-
+      // No upfront size rejection: big phone photos are compressed at scan time.
       const reader = new FileReader();
       reader.onload = (e) => {
         setSelectedImage({
@@ -107,18 +103,10 @@ const ScanOrderEntry = () => {
 
     try {
       // Compress before upload — OCR only needs a readable 1600px image and
-      // raw camera photos take forever to send on shop Wi-Fi.
-      let uploadFile = selectedImage.file;
-      try {
-        uploadFile = await imageCompression(selectedImage.file, {
-          maxSizeMB: 1,
-          maxWidthOrHeight: 1600,
-          useWebWorker: true,
-          quality: 0.85,
-          preserveExif: false,
-        });
-      } catch (compErr) {
-        console.warn('Scan image compression failed, sending original:', compErr);
+      // raw camera photos (S25 Ultra shoots >10MB) take forever on shop Wi-Fi.
+      const uploadFile = await compressImageFile(selectedImage.file, { maxWidthOrHeight: 1600 });
+      if (uploadFile.size > 10 * 1024 * 1024) {
+        throw new Error('Image is still over 10 MB after compression. Please retake at a lower resolution.');
       }
 
       // Create FormData for file upload
@@ -136,7 +124,7 @@ const ScanOrderEntry = () => {
       }
     } catch (error) {
       console.error('OCR processing error:', error);
-      toast.error('Failed to process image. Please try again.');
+      toast.error(error?.response?.data?.detail || error?.message || 'Failed to process image. Please try again.');
     } finally {
       setProcessing(false);
     }

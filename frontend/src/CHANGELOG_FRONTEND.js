@@ -996,6 +996,23 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.10.1',
+    date: '2026-11-22',
+    title: 'Big Phone Photos Just Work',
+    changes: [
+      {
+        emoji: '📸',
+        what: 'No more "photo too large" from new phones',
+        eli5: 'New phones like the S25 Ultra take huge, beautiful photos, sometimes bigger than 10 MB. The ERP used to refuse them before even trying. Now it shrinks the photo first (like folding a big map into your pocket) and only then checks the size. The picture stays sharp enough to read hallmark stamps, but uploads fast even on shop Wi-Fi.',
+      },
+      {
+        emoji: '🧰',
+        what: 'Fixed everywhere photos go in',
+        eli5: 'The same fix applies to every photo button: stock photos, bill item photos, the POS counter, settlement vouchers, and the order-form scanner. Take the photo, and the ERP handles the rest. You only see an error if a photo is somehow still enormous after shrinking, with a hint to retake it at a lower camera setting.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
