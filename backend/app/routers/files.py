@@ -38,6 +38,19 @@ def _image_key_pattern(image_key: str) -> str:
     return rf"(?:^|/){re.escape(image_key)}(?:\?.*)?$"
 
 
+def _sniffed_image_type(content: bytes) -> str:
+    """Content type from magic bytes, never from the client's claim.
+
+    validate_image_file already rejected anything that is not JPEG/PNG/WebP,
+    so one of these signatures always matches for stored uploads.
+    """
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
+
+
 def _reference_conditions(field: str, references: list[str], pattern: str) -> list[dict]:
     """Exact references plus a URL-tail match for older full-URL records."""
     return [
@@ -253,7 +266,13 @@ async def upload_file(
                 clean_image = clean_image.resize((new_w, new_h), Image.LANCZOS)
 
             output_buffer = io.BytesIO()
-            img_format = 'JPEG' if file.content_type in ['image/jpeg', 'image/jpg'] else 'PNG' if file.content_type == 'image/png' else 'WEBP'
+            # Re-encode in the format the bytes actually are, not the client's
+            # claim: a PNG uploaded as image/jpeg must stay a PNG so the stored
+            # ContentType (sniffed below) matches the stored body.
+            detected_format = (image.format or "").upper()
+            img_format = detected_format if detected_format in ("JPEG", "PNG", "WEBP") else (
+                'JPEG' if file.content_type in ['image/jpeg', 'image/jpg'] else 'PNG' if file.content_type == 'image/png' else 'WEBP'
+            )
             if img_format == 'JPEG':
                 # JPEG must be RGB — convert if needed (e.g., RGBA from screenshots)
                 if clean_image.mode != 'RGB':
@@ -280,13 +299,16 @@ async def upload_file(
         unique_filename = generate_unique_filename(file.filename)
 
         # Upload to Cloudflare R2
+        # The stored ContentType comes from the validated bytes, not the
+        # client header: a JPEG uploaded as image/png must not be served as PNG.
+        stored_content_type = _sniffed_image_type(file_content)
         try:
             client = get_r2_client()
             client.put_object(
                 Bucket=R2_BUCKET_NAME,
                 Key=unique_filename,
                 Body=file_content,
-                ContentType=file.content_type
+                ContentType=stored_content_type
             )
         except ClientError as e:
             logging.error(f"R2 upload error: {str(e)}")
@@ -301,7 +323,7 @@ async def upload_file(
             "key": unique_filename,
             "owner_id": current_user.get("id"),
             "uploaded_at": datetime.now(timezone.utc),
-            "content_type": file.content_type,
+            "content_type": stored_content_type,
             "size_bytes": len(file_content),
             "md5": md5_hash,
         })

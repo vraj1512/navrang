@@ -9,6 +9,7 @@ collections.
 Mounted in server.py as: app.include_router(zb_catalog_router, prefix="/api")
 """
 import logging
+import re
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -63,9 +64,9 @@ async def zb_catalog(
     if metal:
         q["metal"] = metal.upper()
     if category:
-        q["category"] = {"$regex": f"^{category}$", "$options": "i"}
+        q["category"] = {"$regex": f"^{re.escape(category.strip())}$", "$options": "i"}
     if purity:
-        q["purity"] = {"$regex": purity, "$options": "i"}
+        q["purity"] = {"$regex": re.escape(purity.strip()), "$options": "i"}
     if only_fresh:
         q["is_stale"] = False
     # weight_grams is a posted string like "5-5"; numeric range filtering is
@@ -90,6 +91,6 @@ async def zb_suppliers(
     """Read mirrored ZB wholesaler firms."""
     _deny_if_unavailable()
     db = zb_mirror.get_mirror_db()
-    q = {"city": {"$regex": f"^{city}$", "$options": "i"}} if city else {}
+    q = {"city": {"$regex": f"^{re.escape(city.strip())}$", "$options": "i"}} if city else {}
     cursor = db.zb_suppliers.find(q, {"raw": 0}).sort("name", 1).limit(limit)
     return {"items": [doc async for doc in cursor]}
