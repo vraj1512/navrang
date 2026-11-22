@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import imageCompression from 'browser-image-compression';
 import { del, postFormData } from '../../utils/api';
+import { IMAGE_COMPRESS_OPTIONS } from '../../utils/imageCompress';
 import StockImageField from './StockImageField';
 
 jest.mock('browser-image-compression', () => jest.fn());
@@ -44,10 +45,10 @@ describe('StockImageField', () => {
     container.remove();
   });
 
-  test('matches Jewellery Entry compression settings before upload', async () => {
+  test('compresses through the shared app-wide settings before upload', async () => {
     const onChange = jest.fn();
-    const original = new File(['original'], 'ring.jpg', { type: 'image/jpeg' });
-    const compressed = new Blob(['compressed'], { type: 'image/jpeg' });
+    const original = new File([new Uint8Array(300 * 1024)], 'ring.jpg', { type: 'image/jpeg' });
+    const compressed = new File(['compressed'], 'ring.jpg', { type: 'image/jpeg' });
     imageCompression.mockResolvedValue(compressed);
     postFormData.mockResolvedValue({ url: '/api/images/ring.jpg' });
 
@@ -63,15 +64,58 @@ describe('StockImageField', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(imageCompression).toHaveBeenCalledWith(original, {
-      maxSizeMB: 1,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      quality: 0.85,
-      preserveExif: false,
-    });
+    expect(imageCompression).toHaveBeenCalledWith(original, IMAGE_COMPRESS_OPTIONS);
     expect(postFormData).toHaveBeenCalledWith('/upload', expect.any(FormData));
     expect(onChange).toHaveBeenCalledWith('/api/images/ring.jpg');
+  });
+
+  test('a 25MB phone photo is compressed and uploaded, not rejected', async () => {
+    const onChange = jest.fn();
+    const big = new File(['x'], 's25-ultra.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 });
+    const compressed = new File(['small'], 's25-ultra.jpg', { type: 'image/jpeg' });
+    imageCompression.mockResolvedValue(compressed);
+    postFormData.mockResolvedValue({ url: '/api/images/s25-ultra.jpg' });
+
+    await act(async () => {
+      root.render(<StockImageField label="Jewellery photo" value="" onChange={onChange} />);
+    });
+    const input = container.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { configurable: true, value: [big] });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(imageCompression).toHaveBeenCalled();
+    expect(postFormData).toHaveBeenCalledWith('/upload', expect.any(FormData));
+    expect(onChange).toHaveBeenCalledWith('/api/images/s25-ultra.jpg');
+  });
+
+  test('only rejects when the photo is STILL over 10MB after compression', async () => {
+    const onChange = jest.fn();
+    const big = new File(['x'], 'huge.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 });
+    // Compression fails: shared helper returns the original untouched.
+    imageCompression.mockRejectedValue(new Error('canvas failed'));
+
+    await act(async () => {
+      root.render(<StockImageField label="Jewellery photo" value="" onChange={onChange} />);
+    });
+    const input = container.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { configurable: true, value: [big] });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(postFormData).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    const { toast } = require('sonner');
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('still over 10 MB after compression'),
+      expect.anything(),
+    );
   });
 
   test('renders an authenticated preview for an uploaded image', async () => {

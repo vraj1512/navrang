@@ -41,13 +41,8 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
       return;
     }
 
-    const fileSizeMB = file.size / (1024 * 1024);
-    if (fileSizeMB > 20) {
-      toast.error('File too large', {
-        description: 'Maximum file size is 20MB'
-      });
-      return;
-    }
+    // No upfront size rejection: postFormData compresses centrally before
+    // upload, so big phone photos (S25 Ultra >10MB) still work.
 
     // Show preview
     const reader = new FileReader();
@@ -100,13 +95,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
       return;
     }
 
-    const fileSizeMB = file.size / (1024 * 1024);
-    if (fileSizeMB > 20) {
-      toast.error('File too large', {
-        description: 'Maximum file size is 20MB'
-      });
-      return;
-    }
+    // No upfront size rejection: postFormData compresses centrally before upload.
 
     // Show preview
     const reader = new FileReader();
