@@ -464,37 +464,66 @@ _URL_CACHE: dict = {}
 _URL_LOCK = _threading.Lock()
 
 
-def _cached_url_fetcher(url: str) -> dict:
+def _default_url_fetcher():
+    """WeasyPrint >=66 replaced the dict-returning ``default_url_fetcher`` with
+    the callable ``URLFetcher`` class (returns URLFetcherResponse). Support both."""
+    from weasyprint import urls
+    if hasattr(urls, "URLFetcher"):
+        return urls.URLFetcher()
+    return urls.default_url_fetcher  # WeasyPrint <66
+
+
+def _cached_url_fetcher(url: str):
     """WeasyPrint URL fetcher with in-memory cache for Google Fonts CDN resources.
 
-    Critical: WeasyPrint may return a file_obj (open file handle) inside the result dict.
-    If we cache and return the same dict to multiple parallel threads, the first thread
-    reads and closes the file_obj; every other thread crashes with
-    "I/O operation on closed file". Fix: drain file_obj to bytes at cache-write time
-    so the cached entry is always a plain bytes string, then return a shallow dict copy
-    on each cache-hit so every caller gets its own independent dict.
+    Critical: the default fetcher may return an open file handle (``file_obj``
+    in the legacy dict result, or the body stream of a URLFetcherResponse).
+    If we cache and return the same object to multiple parallel threads, the
+    first thread reads and closes the stream; every other thread crashes with
+    "I/O operation on closed file". Fix: drain the stream to bytes at
+    cache-write time and hand every caller its own copy of the result.
     """
     _CDN = ("fonts.googleapis.com", "fonts.gstatic.com")
+    fetcher = _default_url_fetcher()
     if any(c in url for c in _CDN):
         with _URL_LOCK:
-            if url in _URL_CACHE:
-                return dict(_URL_CACHE[url])  # fresh copy — bytes are immutable, safe to share
+            cached = _URL_CACHE.get(url)
+        if cached is not None:
+            # fresh copy per caller — bytes are immutable, safe to share
+            if isinstance(cached, tuple):
+                body, headers, status = cached
+                from weasyprint.urls import URLFetcherResponse
+                return URLFetcherResponse(url, body, headers, status)
+            return dict(cached)
         # Cache miss — fetch from network (happens once per unique URL per process restart)
-        from weasyprint.urls import default_url_fetcher
         try:
-            result = default_url_fetcher(url)
-            # Normalise: drain file_obj → string (bytes) so result is safe for concurrent reuse
-            if result.get("file_obj") is not None:
-                content = result["file_obj"].read()
-                result = {k: v for k, v in result.items() if k != "file_obj"}
-                result["string"] = content
+            result = fetcher(url)
+            if isinstance(result, dict):  # legacy WeasyPrint dict result
+                if result.get("file_obj") is not None:
+                    content = result["file_obj"].read()
+                    result = {k: v for k, v in result.items() if k != "file_obj"}
+                    result["string"] = content
+                entry = result
+            else:  # URLFetcherResponse — drain to bytes so it is safe for concurrent reuse
+                try:
+                    body = result.read()
+                    entry = (body, result.headers, result.status)
+                finally:
+                    result.close()
         except Exception:
-            result = {"string": b"", "mime_type": "text/css"}
+            from weasyprint import urls as _urls
+            if hasattr(_urls, "URLFetcher"):
+                entry = (b"", {"Content-Type": "text/css"}, 200)
+            else:
+                entry = {"string": b"", "mime_type": "text/css"}
         with _URL_LOCK:
-            _URL_CACHE[url] = result
-        return dict(result)
-    from weasyprint.urls import default_url_fetcher
-    return default_url_fetcher(url)
+            _URL_CACHE[url] = entry
+        if isinstance(entry, tuple):
+            body, headers, status = entry
+            from weasyprint.urls import URLFetcherResponse
+            return URLFetcherResponse(url, body, headers, status)
+        return dict(entry)
+    return fetcher(url)
 
 
 def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_format: str = None) -> bytes:
@@ -526,4 +555,7 @@ def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_forma
         # only removes them in FontConfiguration.__del__, which can be delayed
         # by the document's reference cycle. Delete the folder now so printing
         # a bill leaves no font or PDF residue on the server.
-        shutil.rmtree(getattr(font_config, "_folder", ""), ignore_errors=True)
+        # WeasyPrint >=63 leaves _folder as None until a font is downloaded.
+        folder = getattr(font_config, "_folder", None)
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)

@@ -9,9 +9,9 @@ require a JSON body and every stock-list request fails with 422.
 These tests catch that class of mistake for the whole app, not just the one
 route that broke, so a future edit cannot quietly detach a decorator again.
 """
-from fastapi.routing import APIRoute
-
 from server import app
+
+from route_utils import effective_api_routes
 
 
 READ_METHODS = {"GET", "DELETE", "HEAD"}
@@ -20,8 +20,8 @@ READ_METHODS = {"GET", "DELETE", "HEAD"}
 def _read_routes():
     return [
         route
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.methods & READ_METHODS
+        for route in effective_api_routes(app)
+        if route.methods & READ_METHODS
     ]
 
 
