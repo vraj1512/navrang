@@ -3,7 +3,7 @@ import {
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, validateStockRow,
-  removeBatchDraftRow, duplicateStockRow,
+  removeBatchDraftRow, duplicateStockRow, purityPatchFromBisTouch,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
@@ -109,6 +109,23 @@ test('only accepts a complete canonical POS purity tuple', () => {
   expect(normalizePurityPreset({ supplier_purity: '92', touch: '', purity: '87.5' })).toMatchObject({ supplierPurity: '87.5', purity: '21K', touch: '875' });
   expect(huidPurityForStockTouch('875')).toBe('833');
   expect(huidPurityForStockTouch('916')).toBe('916');
+});
+
+test('BIS touch maps to a canonical POS purity patch only when it differs', () => {
+  const row22 = { metal: 'Gold', purity: '22K', touch: '916', supplier_purity: '92' };
+  // Same purity already set -> no patch (no useless state churn).
+  expect(purityPatchFromBisTouch(row22, '916')).toBeNull();
+  // Wrong default corrected from the certificate.
+  expect(purityPatchFromBisTouch(row22, '750')).toEqual({ purity: '18K', touch: '750', supplier_purity: '75' });
+  expect(purityPatchFromBisTouch(row22, '585')).toEqual({ purity: '14K', touch: '585', supplier_purity: '58.5' });
+  // 833 certificate on a 21K/875 row keeps the 875 stock preset.
+  const row21 = { metal: 'Gold', purity: '21K', touch: '875', supplier_purity: '87.5' };
+  expect(purityPatchFromBisTouch(row21, '833')).toBeNull();
+  expect(purityPatchFromBisTouch(row22, '833')).toEqual({ purity: '20K', touch: '833', supplier_purity: '84' });
+  // Unknown touch or silver never produces a patch.
+  expect(purityPatchFromBisTouch(row22, '999')).toBeNull();
+  expect(purityPatchFromBisTouch(row22, '')).toBeNull();
+  expect(purityPatchFromBisTouch({ metal: 'Silver', purity: '92', touch: '92' }, '916')).toBeNull();
 });
 
 test('subtracts Copper Core Pipe weight from gold net weight exactly once', () => {

@@ -1,12 +1,16 @@
-import React, { act } from 'react';
+import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { get } from '../../utils/api';
+import { get, post } from '../../utils/api';
 import PiecesHuidSection from './PiecesHuidSection';
 import { makeHuidSlot, slotFromHuidManagerEntry } from './stockBatchUtils';
 
 jest.mock('../../utils/api', () => ({
   get: jest.fn(),
+  post: jest.fn(),
   getApiErrorMessage: jest.fn((error, fallback) => fallback),
+}));
+jest.mock('sonner', () => ({
+  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), message: jest.fn() },
 }));
 
 const FULL_ENTRY = {
@@ -39,9 +43,9 @@ function groupsPayload(entries) {
   };
 }
 
-async function settle() {
+async function settle(ms = 240) {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 240));
+    await new Promise((resolve) => setTimeout(resolve, ms));
   });
 }
 
@@ -227,5 +231,275 @@ describe('PiecesHuidSection HUID Manager import', () => {
       .find((b) => b.textContent.includes('5C4BZ2'));
     // Documents today's bug: with no in-use list the same HUID is offered again.
     expect(entryButton.disabled).toBe(false);
+  });
+});
+describe('PiecesHuidSection BIS auto-check', () => {
+  let container;
+  let root;
+
+  const BIS_RECORD = {
+    touch: '916',
+    purity_raw: '22K916',
+    product: 'Ladies Ring',
+    weight_grams: 4.125,
+    hallmark_date: '2025-03-14',
+    centre: 'VAB',
+  };
+
+  function checkResponse(code, overrides = {}) {
+    return {
+      data: {
+        results: {
+          [code]: {
+            ok: true,
+            found: true,
+            alert: false,
+            bis_status: 'Active',
+            has_images: true,
+            mismatches: [],
+            checked_at: '2026-11-22T09:00:00',
+            bis: BIS_RECORD,
+            ...overrides,
+          },
+        },
+      },
+    };
+  }
+
+  beforeAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  afterAll(() => {
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    get.mockReset();
+    post.mockReset();
+    get.mockResolvedValue({ data: { groups: [], total: 0 } });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    document.body.querySelectorAll('[role="dialog"]').forEach((dialog) => dialog.remove());
+  });
+
+  function renderSection(props) {
+    return act(async () => {
+      root.render(
+        <PiecesHuidSection
+          pieceCount={1}
+          category="RING"
+          itemName="Ring"
+          grossWeightGrams={4.125}
+          purity="916"
+          {...props}
+        />,
+      );
+    });
+  }
+
+  // Mirrors the real parents: onChange patches flow back into huids.
+  function ControlledSection({ initialHuids, onChangeSpy, ...rest }) {
+    const [huids, setHuids] = useState(initialHuids);
+    return (
+      <PiecesHuidSection
+        pieceCount={1}
+        category="RING"
+        itemName="Ring"
+        grossWeightGrams={4.125}
+        purity="916"
+        huids={huids}
+        onChange={(patch) => {
+          onChangeSpy?.(patch);
+          if (patch.huids) setHuids(patch.huids);
+        }}
+        {...rest}
+      />
+    );
+  }
+
+  function renderControlled(props) {
+    return act(async () => {
+      root.render(<ControlledSection {...props} />);
+    });
+  }
+
+  test('a full 6-char HUID auto-fetches BIS and autofills the slot', async () => {
+    post.mockResolvedValue(checkResponse('ABC123'));
+    const onChange = jest.fn();
+    const onBisVerified = jest.fn();
+
+    await renderControlled({
+      initialHuids: [makeHuidSlot({ huid: 'ABC123', centre: 'SHREEJI' })],
+      onChangeSpy: onChange,
+      onBisVerified,
+    });
+    // Short debounce: no immediate fetch, one after ~400ms.
+    expect(post).not.toHaveBeenCalled();
+    await settle(600);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const [url, body] = post.mock.calls[0];
+    expect(url).toBe('/huid-entries/stock-entry/check');
+    expect(body.pieces[0]).toMatchObject({ huid: 'ABC123', purity: '916' });
+
+    const patch = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    const slot = patch.huids[0];
+    expect(slot.weight_grams).toBe('4.125');
+    expect(slot._weight_auto).toBe(false);
+    expect(slot.issue_date).toBe('2025-03-14');
+    expect(slot.centre).toBe('VAB');
+    expect(slot.category).toBe('LADIES RING');
+    expect(slot._category_auto).toBe(false);
+    expect(slot._bis).toMatchObject({ huid: 'ABC123', found: true, alert: false });
+    expect(slot._bis.summary).toMatchObject({ product: 'Ladies Ring', purity_raw: '22K916', weight_grams: 4.125 });
+
+    expect(onBisVerified).toHaveBeenCalledTimes(1);
+    expect(onBisVerified.mock.calls[0][0]).toBe(0);
+    expect(onBisVerified.mock.calls[0][1]).toMatchObject({ touch: '916' });
+    expect(document.body.textContent).toContain('BIS verified');
+  });
+
+  test('autofill does not re-trigger a fetch and restored drafts stay quiet', async () => {
+    post.mockResolvedValue(checkResponse('ABC123'));
+    let huids = [makeHuidSlot({ huid: 'ABC123' })];
+    const onChange = jest.fn((patch) => {
+      if (patch.huids) huids = patch.huids;
+    });
+    const props = { category: 'RING', itemName: 'Ring', grossWeightGrams: 4.125, purity: '916', onChange };
+
+    await act(async () => {
+      root.render(<PiecesHuidSection pieceCount={1} huids={huids} {...props} />);
+    });
+    await settle(600);
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Feed the autofilled slots back like the parents do.
+    await act(async () => {
+      root.render(<PiecesHuidSection pieceCount={1} huids={huids} {...props} />);
+    });
+    await settle(600);
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Fresh mount with the persisted _bis (draft restore) must not refetch.
+    act(() => root.unmount());
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<PiecesHuidSection pieceCount={1} huids={huids} {...props} />);
+    });
+    await settle(600);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain('BIS verified');
+  });
+
+  test('a short HUID never fetches', async () => {
+    post.mockResolvedValue(checkResponse('ABC12'));
+    await renderSection({
+      huids: [makeHuidSlot({ huid: 'ABC12' })],
+      onChange: jest.fn(),
+    });
+    await settle(600);
+    expect(post).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('Verify BIS');
+  });
+
+  test('not-found warns without clearing fields and keeps editing open', async () => {
+    post.mockResolvedValue(checkResponse('ABC123', { found: false, bis: null, bis_status: '' }));
+    const onChange = jest.fn();
+    const onBisVerified = jest.fn();
+    const start = makeHuidSlot({ huid: 'ABC123', weight_grams: '2.5', category: 'RING' });
+
+    await renderControlled({ initialHuids: [start], onChangeSpy: onChange, onBisVerified });
+    await settle(600);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const patch = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    const slot = patch.huids[0];
+    expect(slot.weight_grams).toBe('2.5');
+    expect(slot.category).toBe('RING');
+    expect(slot._bis.found).toBe(false);
+    expect(onBisVerified).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('BIS has no record of ABC123');
+    expect(document.body.textContent).toContain('Fresh codes can take a few days to appear in BIS');
+    // Warn-only: fields stay editable.
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.every((input) => !input.disabled)).toBe(true);
+  });
+
+  test('manager-imported slots never auto-fetch', async () => {
+    const imported = slotFromHuidManagerEntry(FULL_ENTRY);
+    await renderSection({
+      huids: [imported],
+      enableHuidManagerImport: true,
+      onChange: jest.fn(),
+    });
+    await settle(600);
+    expect(post).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('HUID Manager');
+  });
+
+  test('manual badge recheck forces a fresh BIS lookup', async () => {
+    post.mockResolvedValue(checkResponse('ABC123'));
+    let huids = [makeHuidSlot({ huid: 'ABC123' })];
+    const onChange = jest.fn((patch) => {
+      if (patch.huids) huids = patch.huids;
+    });
+    const props = { category: 'RING', itemName: 'Ring', grossWeightGrams: 4.125, purity: '916', onChange };
+
+    await act(async () => {
+      root.render(<PiecesHuidSection pieceCount={1} huids={huids} {...props} />);
+    });
+    await settle(600);
+    await act(async () => {
+      root.render(<PiecesHuidSection pieceCount={1} huids={huids} {...props} />);
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+
+    const badge = [...document.body.querySelectorAll('button')]
+      .find((b) => b.textContent.includes('BIS ✓'));
+    expect(badge).toBeTruthy();
+    await act(async () => { badge.click(); });
+    await settle(100);
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][2]).toMatchObject({ params: { force: true } });
+  });
+
+  test('BIS alert (Sold) shows a warning without blocking the slot', async () => {
+    post.mockResolvedValue(checkResponse('ABC123', { alert: true, bis_status: 'Sold' }));
+    await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })], onChangeSpy: jest.fn() });
+    await settle(600);
+
+    expect(document.body.textContent).toContain('BIS: Sold');
+    expect(document.body.textContent).toContain('Double-check it before adding it to stock');
+    const inputs = [...container.querySelectorAll('input')];
+    expect(inputs.every((input) => !input.disabled)).toBe(true);
+  });
+
+  test('BIS fields that are missing or OTHER never overwrite local values', async () => {
+    post.mockResolvedValue(checkResponse('ABC123', {
+      bis: { touch: '916', purity_raw: '22K916', product: '', weight_grams: null, hallmark_date: null, centre: 'OTHER' },
+    }));
+    const onChange = jest.fn();
+    const start = makeHuidSlot({
+      huid: 'ABC123', weight_grams: '2.5', _weight_auto: false,
+      issue_date: '2025-01-01', centre: 'SHREEJI', category: 'BANGLES', _category_auto: false,
+    });
+    await renderControlled({ initialHuids: [start], onChangeSpy: onChange });
+    await settle(600);
+
+    const patch = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    const slot = patch.huids[0];
+    expect(slot.weight_grams).toBe('2.5');
+    expect(slot.issue_date).toBe('2025-01-01');
+    expect(slot.centre).toBe('SHREEJI');
+    expect(slot.category).toBe('BANGLES');
+    expect(slot._bis.found).toBe(true);
   });
 });

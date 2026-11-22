@@ -5,6 +5,7 @@ BIS is mocked with httpx.MockTransport using the exact response shapes
 captured live on 2026-11-20 (HUID 5C4BZ2, see ~/rea-biscare/FINDINGS.md).
 """
 import asyncio
+import copy
 import json
 import re
 
@@ -513,3 +514,125 @@ def test_pos_verifications_read_is_store_only(verify_env):
     result = run(huid_router.pos_list_verifications(huids="5C4BZ2,AAAAAA", current_user=POS_USER))
     assert result["verifications"]["5C4BZ2"]["found"] is True
     assert "AAAAAA" not in result["verifications"]
+
+
+# ─────────────────── stock-entry check (stock.create gate) ───────────────────
+
+STOCK_ENTRY_USER = {"username": "entry-staff", "role": "staff"}
+
+
+def _entry_payload(*pieces):
+    return huid_router.StockEntryHuidCheckRequest(pieces=list(pieces))
+
+
+def test_stock_entry_check_found_autosaves_and_audits(verify_env):
+    payload = _entry_payload({"huid": "5c4bz2", "weight_grams": 2.673, "purity": "916",
+                              "issue_date": "2024-12-16", "centre": "VAB"})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    entry = result["results"]["5C4BZ2"]
+    assert entry["ok"] is True and entry["found"] is True
+    assert entry["bis"]["touch"] == "916"
+    assert entry["bis"]["weight_grams"] == 2.673
+    assert entry["bis"]["hallmark_date"] == "2024-12-16"
+    assert entry["mismatches"] == []
+    assert entry["cached"] is False
+    assert entry["alert"] is False
+    doc = verify_env["verifications"].docs["5C4BZ2"]
+    assert doc["found"] is True
+    assert doc["checked_by"] == "entry-staff"
+    assert verify_env["audit"][0]["action"] == "verify"
+
+
+def test_stock_entry_check_never_touches_stock_or_entries(verify_env):
+    stock_before = copy.deepcopy(verify_env["stock"].docs)
+    entries_before = copy.deepcopy(verify_env["entries"].docs)
+    payload = _entry_payload({"huid": "5C4BZ2", "weight_grams": 9.9})
+    run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    assert verify_env["stock"].docs == stock_before
+    assert verify_env["entries"].docs == entries_before
+
+
+def test_stock_entry_check_mismatch_uses_typed_piece_not_stock(verify_env):
+    # Stock piece weight (2.673) matches BIS; the typed piece (9.9) must win.
+    payload = _entry_payload({"huid": "5C4BZ2", "weight_grams": 9.9, "purity": "750"})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    mismatches = result["results"]["5C4BZ2"]["mismatches"]
+    assert {m["field"] for m in mismatches} == {"weight_grams", "purity"}
+    weight = next(m for m in mismatches if m["field"] == "weight_grams")
+    assert weight["local"] == 9.9 and weight["bis"] == 2.673
+
+
+def test_stock_entry_check_dedupes_and_uses_cache(verify_env):
+    payload = _entry_payload({"huid": "5C4BZ2"}, {"huid": " 5c4bz2 "})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    assert list(result["results"]) == ["5C4BZ2"]
+    assert verify_env["state"]["verifies"] == 1
+    second = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    assert second["results"]["5C4BZ2"]["cached"] is True
+    assert verify_env["state"]["verifies"] == 1
+
+
+def test_stock_entry_check_force_bypasses_cache(verify_env):
+    payload = _entry_payload({"huid": "5C4BZ2"})
+    run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    assert verify_env["state"]["verifies"] == 1
+    forced = run(huid_router.stock_entry_check_huids(payload, force=True, current_user=STOCK_ENTRY_USER))
+    assert forced["results"]["5C4BZ2"]["cached"] is False
+    assert verify_env["state"]["verifies"] == 2
+
+
+def test_stock_entry_check_invalid_code_422(verify_env):
+    with pytest.raises(HTTPException) as exc:
+        run(huid_router.stock_entry_check_huids(
+            _entry_payload({"huid": "5C4BZ2"}, {"huid": "BAD!"}),
+            force=False, current_user=STOCK_ENTRY_USER))
+    assert exc.value.status_code == 422
+    assert "Invalid HUID: BAD!" in str(exc.value.detail)
+    assert verify_env["state"]["verifies"] == 0, "validation must fail before any BIS call"
+
+
+def test_stock_entry_check_request_bounds():
+    with pytest.raises(ValueError):
+        huid_router.StockEntryHuidCheckRequest(pieces=[])
+    with pytest.raises(ValueError):
+        huid_router.StockEntryHuidCheckRequest(pieces=[{"huid": "AAAAA1"}] * 21)
+
+
+def test_stock_entry_check_error_isolated_per_code(verify_env, monkeypatch):
+    service = verify_env["service"]
+    original_verify = service.verify
+
+    async def flaky_verify(huid):
+        if normalize_huid(huid) == "AAAAA1":
+            raise BisHuidError("upstream down")
+        return await original_verify(huid)
+
+    monkeypatch.setattr(service, "verify", flaky_verify)
+    payload = _entry_payload({"huid": "AAAAA1"}, {"huid": "5C4BZ2"})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    bad = result["results"]["AAAAA1"]
+    assert bad["ok"] is False and "upstream down" in bad["error"]
+    good = result["results"]["5C4BZ2"]
+    assert good["ok"] is True and good["found"] is True
+
+
+def test_stock_entry_check_not_found_is_ok_but_not_found(verify_env, monkeypatch):
+    transport, _ = make_transport(verify_body=NOT_FOUND_BODY)
+    monkeypatch.setattr(huid_router, "bis_huid_service", BisHuidService(transport=transport))
+    payload = _entry_payload({"huid": "ZZZZZZ"})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    entry = result["results"]["ZZZZZZ"]
+    assert entry["ok"] is True and entry["found"] is False
+    assert entry["bis"] is None
+    assert verify_env["verifications"].docs["ZZZZZZ"]["found"] is False
+
+
+def test_stock_entry_check_sold_status_alerts(verify_env, monkeypatch):
+    sold = {**REAL_BIS_RECORD, "status": "Sold"}
+    transport, _ = make_transport(verify_body={"message": "ok", "data": [sold]})
+    monkeypatch.setattr(huid_router, "bis_huid_service", BisHuidService(transport=transport))
+    payload = _entry_payload({"huid": "5C4BZ2"})
+    result = run(huid_router.stock_entry_check_huids(payload, force=False, current_user=STOCK_ENTRY_USER))
+    entry = result["results"]["5C4BZ2"]
+    assert entry["alert"] is True
+    assert entry["bis_status"] == "Sold"
