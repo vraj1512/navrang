@@ -333,6 +333,7 @@ class SeuicUhfScanner private constructor(
     override suspend fun scanContinuous(
         idleTimeoutMs: Long,
         onProgress: (tagCount: Int) -> Unit,
+        onTag: (epc: String) -> Unit,
         onTidProgress: (done: Int, total: Int) -> Unit,
     ): List<RfidTagRead> {
         val requestedGeneration = sessionGeneration.get()
@@ -341,7 +342,7 @@ class SeuicUhfScanner private constructor(
             stopRequested = false
             val radio = requireOpenDevice()
             val idleTimeout = idleTimeoutMs.coerceIn(MIN_CONTINUOUS_IDLE_MS, MAX_CONTINUOUS_IDLE_MS)
-            val tags = inventoryContinuous(radio, requestedGeneration, idleTimeout, onProgress)
+            val tags = inventoryContinuous(radio, requestedGeneration, idleTimeout, onProgress, onTag)
             if (tags.isEmpty()) throw ScannerException.NoTag()
             if (tags.size > MAX_BATCH_TAGS) {
                 throw ScannerException.Unavailable("More than $MAX_BATCH_TAGS tags were detected; scan a smaller area")
@@ -593,11 +594,20 @@ class SeuicUhfScanner private constructor(
         expectedGeneration: Long,
         idleTimeoutMs: Long,
         onProgress: (tagCount: Int) -> Unit,
+        onTag: (epc: String) -> Unit,
     ): List<EPC> {
         state = State.SCANNING
         var stopped = false
         val accumulated = SeuicInventoryAccumulator<EPC>()
         var lastProgressCount = 0
+        val announcedEpcs = mutableSetOf<String>()
+        fun absorb(tag: EPC) {
+            accumulated.addVendorTag(tag)
+            val rawId = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
+            val parsed = runCatching { SeuicEpcParser.parseInventoryId(rawId) }.getOrNull() ?: return
+            val epc = runCatching { com.navrang.rfidscanner.domain.EpcCodec.normalize(parsed.epcHex) }.getOrNull() ?: return
+            if (announcedEpcs.add(epc)) runCatching { onTag(epc) }
+        }
         // OEM UHF Tool behavior: fire continuously at full power until Stop. The idle timeout is
         // only a no-NEW-tags safety net; every fresh unique tag resets it.
         var lastNewTagMillis = System.currentTimeMillis()
@@ -613,9 +623,9 @@ class SeuicUhfScanner private constructor(
             ) {
                 val beforeCount = accumulated.count()
                 for (tag in radio.getTagIDs().orEmpty()) {
-                    accumulated.addVendorTag(tag)
+                    absorb(tag)
                 }
-                drainCallbackTags().forEach { tag -> accumulated.addVendorTag(tag) }
+                drainCallbackTags().forEach { tag -> absorb(tag) }
                 val afterCount = accumulated.count()
                 if (afterCount > beforeCount) {
                     lastNewTagMillis = System.currentTimeMillis()

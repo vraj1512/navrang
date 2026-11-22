@@ -31,6 +31,9 @@ import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -57,6 +60,15 @@ class TallyActivity : AppCompatActivity() {
     }
 
     private var isScanning = false
+    private var isSaving = false
+    private var saveJob: Job? = null
+    private var liveJob: Job? = null
+    private var localSession: LocalTallySession? = null
+    private var restoredLocalTallyId: String? = null
+    private var restoredLocalFound: List<String> = emptyList()
+    private val liveFound = linkedSetOf<String>()
+    private val liveOutside = linkedSetOf<String>()
+    @Volatile private var lastLiveMatchAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,6 +97,13 @@ class TallyActivity : AppCompatActivity() {
                     List(array.length()) { array.getString(it) }
                 }.getOrNull()
             }
+        restoredLocalTallyId = recoveryPrefs.getString(STATE_LOCAL_TALLY_ID, null)
+        restoredLocalFound = recoveryPrefs.getString(STATE_LOCAL_FOUND, null)?.let { raw ->
+            runCatching {
+                val array = JSONArray(raw)
+                List(array.length()) { array.getString(it) }
+            }.getOrNull()
+        }.orEmpty()
         binding.backButton.setOnClickListener { returnHome() }
         binding.resumeButton.setOnClickListener {
             val current = tally
@@ -95,7 +114,7 @@ class TallyActivity : AppCompatActivity() {
             if (pendingCreateKey != null) retryCreateTally() else showTallyScopePicker()
         }
         binding.scanButton.setOnClickListener {
-            if (pendingBatchId != null) {
+            if (pendingBatchId != null && !isSaving) {
                 savePendingBatch()
             } else {
                 scanBatch()
@@ -315,10 +334,30 @@ class TallyActivity : AppCompatActivity() {
 
     private fun scanBatch() {
         val current = tally ?: return
+        if (isScanning || isSaving) return
+        // Never lose an unsaved sweep: flush it first, then start the new one.
+        if (pendingBatchId != null) {
+            savePendingBatch(autoRescan = true)
+            return
+        }
+        startSweep(current)
+    }
+
+    private fun startSweep(current: StockTallyDto) {
         if (isScanning) return
         isScanning = true
         applyScanningUi(true)
-        binding.status.text = "Scanning for NJ tags… keeps going until you tap Stop"
+        liveFound.clear()
+        liveOutside.clear()
+        val session = localSession
+        binding.status.text = "Live count · scan until you tap Stop"
+        renderLive()
+        liveJob = lifecycleScope.launch {
+            while (isActive && isScanning) {
+                renderLive()
+                delay(200)
+            }
+        }
         lifecycleScope.launch {
             runCatching {
                 val reads = withContext(Dispatchers.IO) {
@@ -327,7 +366,23 @@ class TallyActivity : AppCompatActivity() {
                         idleTimeoutMs = 300_000L,
                         onProgress = { count ->
                             runOnUiThread {
-                                binding.status.text = "Scanning… $count NJ tag(s) · keeps going until you tap Stop"
+                                binding.progressLabel.text = "$count tags seen"
+                            }
+                        },
+                        onTag = { epc ->
+                            // Fires on the radio thread the instant a new tag arrives.
+                            val match = session?.observe(epc)
+                            when (match) {
+                                LocalTallySession.Match.NEW -> {
+                                    liveFound.add(epc)
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    if (now - lastLiveMatchAt > 180) {
+                                        lastLiveMatchAt = now
+                                        runOnUiThread { playRfidReadConfirmation() }
+                                    }
+                                }
+                                LocalTallySession.Match.OUTSIDE -> liveOutside.add(epc)
+                                else -> Unit
                             }
                         },
                         onTidProgress = { done, total ->
@@ -340,21 +395,29 @@ class TallyActivity : AppCompatActivity() {
                 if (reads.isNotEmpty() && reads.any { it.tid.isNotBlank() }) {
                     playRfidReadConfirmation()
                 }
+                // Keep the full sweep for the ERP upload, but remember everything locally now.
+                session?.seed(reads.map { it.epc })
+                persistLocalSession()
                 pendingBatchId = UUID.randomUUID().toString()
                 pendingReads = reads
                 persistPendingBatch(current.id)
                 reads
             }.onSuccess {
                 isScanning = false
+                liveJob?.cancel()
                 applyScanningUi(false)
+                renderLive()
+                // Save quietly in the background; the user can already scan again.
                 savePendingBatch()
             }.onFailure {
                 isScanning = false
+                liveJob?.cancel()
                 applyScanningUi(false)
+                renderLive()
                 if (it is com.navrang.rfidscanner.scanner.ScannerException.NoTag) {
                     binding.status.text = "No NJ tags found in range. Move closer and scan again."
                 } else {
-                    binding.status.text = "No tally batch was saved."
+                    binding.status.text = "Scan stopped. Found tags are kept - scan again any time."
                     showError(it)
                 }
             }
@@ -377,16 +440,20 @@ class TallyActivity : AppCompatActivity() {
         binding.stopButton.busy(false)
         if (!scanning) {
             binding.scanButton.busy(false)
-            binding.scanButton.text = if (pendingBatchId != null) "Retry saved batch" else "Scan area and save batch"
+            binding.scanButton.text = when {
+                isSaving -> "Saving in background… scan again"
+                pendingBatchId != null -> "Retry saved batch"
+                (localSession?.missingCount ?: 0) in 1..<(localSession?.expectedCount ?: 0) -> "Scan again for missing items"
+                else -> "Scan and count"
+            }
         }
     }
 
-    private fun savePendingBatch() {
+    private fun savePendingBatch(autoRescan: Boolean = false) {
         val current = tally ?: return
         val batchId = pendingBatchId ?: return
+        if (isSaving) return
         val allReads = pendingReads
-        isScanning = false
-        applyScanningUi(false)
         if (pendingTallyId != current.id) {
             binding.status.text = "Saved batch belongs to tally ${pendingTallyId ?: "unknown"}. Resume that tally first."
             return
@@ -395,36 +462,43 @@ class TallyActivity : AppCompatActivity() {
             binding.status.text = it.message
             return
         }
-        binding.scanButton.busy(true)
-        binding.scanButton.text = "Saving ${allReads.size} tag(s)…"
-        lifecycleScope.launch {
+        isSaving = true
+        applyScanningUi(false)
+        saveJob = lifecycleScope.launch {
             runCatching {
                 container.tallyRepository.saveBatch(current.id, allReads, batchId) { sent, total ->
-                    runOnUiThread { binding.scanButton.text = "Saving… $sent of $total tags" }
+                    runOnUiThread { binding.progressLabel.text = "saving $sent/$total" }
                 }
             }
                 .onSuccess {
                     clearPendingBatch()
-                    binding.scanButton.text = "Scan area and save batch"
+                    isSaving = false
                     render(it)
+                    if (autoRescan) startSweep(it)
                 }.onFailure {
                     // Keep the pending batch in every failure case so the reads are
                     // never lost. Sub-batch ids are deterministic, so retry replays
-                    // already-saved chunks idempotently.
+                    // already-saved chunks idempotently. Local counts stay intact.
+                    isSaving = false
+                    applyScanningUi(false)
                     binding.status.text = if (it.isAmbiguousNetworkFailure()) {
-                        "Save result uncertain. Retry the same saved batch."
+                        "Saved on this gun. Server sync uncertain - will retry."
                     } else {
-                        "Batch not saved yet. Tap Retry saved batch."
+                        "Saved on this gun. Server sync failed - tap Retry saved batch."
                     }
                     binding.scanButton.text = "Retry saved batch"
-                    showError(it)
+                    // A failed sync must not stop the physical count: keep sweeping.
+                    if (autoRescan) startSweep(current) else showError(it)
                 }
-            binding.scanButton.busy(false)
         }
     }
 
     private fun confirmComplete() {
         val current = tally ?: return
+        if (isSaving || pendingBatchId != null) {
+            binding.status.text = "Still syncing your last scan to ERP. Wait a moment, then complete."
+            return
+        }
         if (current.unexpectedReads.any { tallyReasonBlocksCompletion(it.reason) }) {
             binding.status.text = "RFID EXCEPTION - RESOLVE IT OR START A FRESH TALLY"
             return
@@ -446,6 +520,21 @@ class TallyActivity : AppCompatActivity() {
 
     private fun render(value: StockTallyDto?) {
         tally = value
+        if (value == null) {
+            localSession = null
+        } else if (localSession?.tallyId != value.id) {
+            localSession = LocalTallySession(value.id, value.expectedSnapshot).also { session ->
+                session.seed(value.scannedItems.map { it.expectedEpc })
+                if (restoredLocalTallyId == value.id) {
+                    session.seed(restoredLocalFound)
+                    restoredLocalTallyId = null
+                    restoredLocalFound = emptyList()
+                }
+                persistLocalSession()
+            }
+        } else {
+            localSession?.seed(value.scannedItems.map { it.expectedEpc })
+        }
         binding.tallyName.text = value?.name ?: "No active tally"
         val categories = value?.categories?.takeIf { it.isNotEmpty() }
         binding.screenTitle.text = if (categories == null) "Shop tally" else "Category tally"
@@ -481,13 +570,45 @@ class TallyActivity : AppCompatActivity() {
             !isScanning &&
             !hasBlockingRfidException
         if (hasBlockingRfidException) {
-            binding.status.text = "RFID exception - resolve it or start a fresh tally"
+            val n = value?.unexpectedReads?.count { tallyReasonBlocksCompletion(it.reason) } ?: 0
+            binding.status.text = "$n tag(s) need attention - see details below. You can keep counting."
         }
         renderBreakdown(value)
         binding.reportDetails.text = value?.let(::formatVariance).orEmpty()
-        val hasMissing = (value?.missingItems?.size ?: 0) > 0
-        binding.viewMissingButton.visibility = if (hasMissing) View.VISIBLE else View.GONE
-        binding.viewMissingButton.text = "View ${value?.missingItems?.size ?: 0} missing item(s) with photos"
+        renderLive()
+    }
+
+    /** Local figures win over the server report: they update the instant a tag is seen. */
+    private fun renderLive() {
+        val session = localSession ?: run {
+            binding.viewMissingButton.visibility = if ((tally?.missingItems?.size ?: 0) > 0) View.VISIBLE else View.GONE
+            return
+        }
+        binding.scannedCount.text = session.foundCount.toString()
+        binding.expectedSuffix.text = "of ${session.expectedCount} counted"
+        binding.missingCount.text = session.missingCount.toString()
+        binding.progressBar.progress = if (session.expectedCount > 0) {
+            ((session.foundCount * 100.0) / session.expectedCount).toInt().coerceIn(0, 100)
+        } else 0
+        if (isScanning) {
+            val outside = liveOutside.size
+            binding.status.text = "Live · ${session.foundCount} of ${session.expectedCount} found" +
+                if (outside > 0) " · $outside other tags nearby" else ""
+        }
+        val missing = session.missingItems()
+        binding.viewMissingButton.visibility = if (missing.isNotEmpty()) View.VISIBLE else View.GONE
+        binding.viewMissingButton.text = "View ${missing.size} missing item(s) with photos"
+        if (!isScanning && !isSaving) {
+            binding.completeButton.isEnabled = tally?.status in setOf("active", "in_progress") &&
+                pendingBatchId == null &&
+                tally?.unexpectedReads?.none { tallyReasonBlocksCompletion(it.reason) } == true
+            binding.scanButton.text = when {
+                pendingBatchId != null -> "Retry saved batch (or keep scanning)"
+                session.foundCount == 0 -> "Scan and count"
+                session.missingCount == 0 -> "All found · scan again to confirm"
+                else -> "Scan again · ${session.missingCount} still missing"
+            }
+        }
     }
 
     private fun renderBreakdown(value: StockTallyDto?) {
@@ -557,11 +678,12 @@ class TallyActivity : AppCompatActivity() {
 
     private fun showMissingItemsSheet() {
         val currentTally = tally ?: return
-        if (currentTally.missingItems.isEmpty()) return
+        val missing = localSession?.missingItems() ?: currentTally.missingItems
+        if (missing.isEmpty()) return
         val dialog = BottomSheetDialog(this)
         val sheetBinding = BottomSheetMissingItemsBinding.inflate(layoutInflater)
         dialog.setContentView(sheetBinding.root)
-        sheetBinding.missingSheetSubtitle.text = "Find these ${currentTally.missingItems.size} item(s) and scan again"
+        sheetBinding.missingSheetSubtitle.text = "Find these ${missing.size} item(s) and scan again"
         val adapter = MissingItemsAdapter { tagNumber ->
             dialog.dismiss()
             val intent = Intent(this, VerifyActivity::class.java)
@@ -571,7 +693,7 @@ class TallyActivity : AppCompatActivity() {
         sheetBinding.missingItemsRecycler.adapter = adapter
         sheetBinding.missingItemsRecycler.layoutManager = LinearLayoutManager(this)
         sheetBinding.closeSheetButton.setOnClickListener { dialog.dismiss() }
-        adapter.submitList(currentTally.missingItems.map { item ->
+        adapter.submitList(missing.map { item ->
             MissingItemWithImages(
                 tagNumber = item.tagNumber,
                 itemName = item.itemName,
@@ -582,6 +704,14 @@ class TallyActivity : AppCompatActivity() {
         dialog.show()
     }
 
+
+    private fun persistLocalSession() {
+        val session = localSession ?: return
+        recoveryPrefs.edit()
+            .putString(STATE_LOCAL_TALLY_ID, session.tallyId)
+            .putString(STATE_LOCAL_FOUND, JSONArray(session.foundEpcs.toList()).toString())
+            .apply()
+    }
 
     private fun persistPendingBatch(tallyId: String) {
         pendingTallyId = tallyId
@@ -621,7 +751,12 @@ class TallyActivity : AppCompatActivity() {
         pendingTallyId = null
         pendingBatchId = null
         pendingReads = emptyList()
-        recoveryPrefs.edit().clear().commit()
+        // Keep the local found-set and pending-create keys; only drop the batch.
+        recoveryPrefs.edit()
+            .remove(STATE_TALLY_ID)
+            .remove(STATE_BATCH_ID)
+            .remove(STATE_BATCH_READS)
+            .commit()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -659,6 +794,7 @@ class TallyActivity : AppCompatActivity() {
         if (event.isSeuicTriggerPress()) {
             when {
                 isScanning -> stopScanning()
+                isSaving -> return super.dispatchKeyEvent(event)
                 pendingBatchId != null && binding.scanButton.isEnabled -> savePendingBatch()
                 binding.scanButton.isEnabled -> scanBatch()
                 else -> return super.dispatchKeyEvent(event)
@@ -677,5 +813,7 @@ class TallyActivity : AppCompatActivity() {
         private const val STATE_CREATE_NAME = "pending_create_name"
         private const val STATE_CREATE_KEY = "pending_create_key"
         private const val STATE_CREATE_CATEGORIES = "pending_create_categories"
+        private const val STATE_LOCAL_TALLY_ID = "local_found_tally_id"
+        private const val STATE_LOCAL_FOUND = "local_found_epcs"
     }
 }
