@@ -168,9 +168,27 @@ export function BisDetailModal({
   }
 
   const bis = detail?.bis;
+  const recoveryStatus = detail?.weight_recovery?.status;
+  const weightValue = bis == null ? null : (
+    bis.weight_grams != null
+      ? (bis.weight_source === 'delivery_voucher'
+        ? <>{bis.weight_grams} g <span className="text-xs font-normal text-stone-400">· from delivery voucher</span></>
+        : `${bis.weight_grams} g`)
+      : recoveryStatus === 'not_on_voucher'
+        ? 'Not on BIS or voucher'
+        : recoveryStatus === 'unavailable'
+          ? 'Not recorded by BIS (portal not connected)'
+          : 'Not recorded by BIS'
+  );
+  // Positive confirmation only where a local weight is actually known
+  // (stock pages pass checkPiece.weight_grams; HUID Manager does not).
+  const localWeight = Number(checkPiece?.weight_grams);
+  const weightMatches = !!bis && bis.weight_grams != null
+    && Number.isFinite(localWeight) && localWeight > 0
+    && !(detail?.mismatches || []).some(m => m.field === 'weight_grams');
   const rows = bis ? [
     ['Product', bis.product], ['Material', bis.material],
-    ['Purity', bis.purity_raw], ['Weight', bis.weight_grams != null ? `${bis.weight_grams} g` : 'Not recorded by BIS'],
+    ['Purity', bis.purity_raw], ['Weight', weightValue],
     ['Hallmark date', bis.hallmark_date], ['BIS status', bis.bis_status],
     ['Jeweller', `${bis.jeweller_name} (${bis.jeweller_regno})`],
     ['Outlet', bis.outlet_name], ['AHC', `${bis.ahc_name} (${bis.ahc_regno})`],
@@ -227,6 +245,11 @@ export function BisDetailModal({
                 </div>
               ))}
             </div>
+            {weightMatches && (
+              <p className="text-xs text-[hsl(var(--success))] font-medium mt-2 flex items-center gap-1">
+                <ShieldCheck size={12} className="flex-shrink-0" /> Weight matches
+              </p>
+            )}
             {detail.has_images && (
               <div className="flex gap-3 mt-3">
                 <BisImage huid={huid} kind="huid" label="HUID mark" />

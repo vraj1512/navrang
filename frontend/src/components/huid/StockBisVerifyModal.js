@@ -92,7 +92,7 @@ export default function StockBisVerifyModal({ tagNumber, itemName, onClose }) {
                   {p.ok && p.found && p.bis && (
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                       {p.bis.product} · {p.bis.purity_raw}
-                      {p.bis.weight_grams != null ? ` · BIS ${p.bis.weight_grams}g` : ''}
+                      {p.bis.weight_grams != null ? ` · BIS ${p.bis.weight_grams}g${p.bis.weight_source === 'delivery_voucher' ? ' (voucher)' : ''}` : ''}
                       {p.piece_weight_grams != null ? ` · ours ${p.piece_weight_grams}g` : ''}
                       {p.bis.hallmark_date ? ` · ${p.bis.hallmark_date}` : ''}
                     </p>

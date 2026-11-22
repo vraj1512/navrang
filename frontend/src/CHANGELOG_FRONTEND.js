@@ -1013,6 +1013,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.10.2',
+    date: '2026-11-22',
+    title: 'Every HUID Gets Its Weight Verified, Not Just Its Code',
+    changes: [
+      {
+        emoji: '⚖️',
+        what: 'Weights recovered from your BIS delivery vouchers',
+        eli5: 'BIS Care tells us a hallmark code is real but often does not say the weight, so a tag like RN 15173 was verified without ever checking grams. But the weight IS written on the delivery voucher your jeweller got from the hallmarking centre. The ERP can now log in to the BIS Manak portal itself (it reads the captcha), open the right voucher for each piece, and copy the exact certified weight into the verification book.',
+      },
+      {
+        emoji: '🕰️',
+        what: 'Old, current and future pieces all covered',
+        eli5: 'Future pieces: every new BIS check that comes back without a weight immediately tries the voucher. Current pieces: re-opening a saved check quietly fills in the missing weight without asking BIS again. Old pieces: an admin button in HUID Manager recovers weights in batches (up to 200 at a time), a nightly job keeps sweeping 30 more, and a Sync button pulls the last 15 days of vouchers for any codes the shop already knows. About 940 old codes were waiting for this.',
+      },
+      {
+        emoji: '✅',
+        what: 'The weight is actually compared with your tag',
+        eli5: 'Once the voucher weight is in, the ERP checks it against the weight on your stock piece, just like it already checks BIS Care weights. A green tick says "Weight matches"; an amber line says exactly what differs, like ours 4.5 g vs voucher 4.0 g. The weight shows a small "from delivery voucher" note so you know where it came from. As always it only warns, never blocks saving.',
+      },
+      {
+        emoji: '🔐',
+        what: 'A BIS Portal card for the admin',
+        eli5: 'In HUID Manager, admins see a new BIS Portal card: enter the Manak portal username and password once (stored encrypted, never shown again), see whether the connection works and how many weights are still missing, then press Recover old weights or Sync recent vouchers. If the portal is down or the login expires, the ERP just says so and keeps working normally; it retries later by itself.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
