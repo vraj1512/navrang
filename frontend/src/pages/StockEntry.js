@@ -15,7 +15,7 @@ import {
   DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
   hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow,
   normalizePurityPreset, prepareImportedHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots, validateStockRow,
-  isCopperCoreRow, copperCoreWeight,
+  isCopperCoreRow, copperCoreWeight, purityPatchFromBisTouch,
 } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
@@ -680,6 +680,19 @@ function SingleStockEntry({ tagNumber }) {
     });
   }
 
+  // BIS live check auto-fill: adopt the certificate purity when it maps to a
+  // canonical POS preset and differs from what the form currently carries.
+  const fRef = useRef(f);
+  fRef.current = f;
+  const applyBisPurity = useCallback((bis) => {
+    if (!bis?.touch) return;
+    const patch = purityPatchFromBisTouch(fRef.current, bis.touch);
+    if (!patch) return;
+    setF((current) => ({ ...current, ...patch }));
+    toast.info(`Purity set to ${patch.purity} (${patch.touch}) from the BIS certificate`);
+    if (isMunimImport) setPurityImportIssue('');
+  }, [isMunimImport]);
+
   function chooseSupplierPurity(event) {
     const supplierPurity = event.target.value;
     const supplier = suppliers.find((entry) => String(entry.id) === String(f.supplier_id));
@@ -1011,6 +1024,7 @@ function SingleStockEntry({ tagNumber }) {
               categoriesLoading={huidCategoriesLoading}
               categoriesError={huidCategoriesError}
               huidManagerEntryIdsInUse={huidManagerEntryIds(f.huids)}
+              onBisVerified={(_index, bis) => applyBisPurity(bis)}
               onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
             />
           )}

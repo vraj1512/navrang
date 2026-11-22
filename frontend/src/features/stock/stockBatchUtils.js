@@ -71,6 +71,22 @@ export function hasCanonicalPurityPreset(item = {}) {
   return Boolean(preset && purityToken(item.purity) === preset.purity && purityToken(item.touch) === preset.touch);
 }
 
+// BIS hallmark touch -> canonical POS purity fields. Returns null when the
+// code BIS carries is not a preset we sell (never invent a purity).
+// 833 certificates cover the 21K/875 stock preset too (see huidPurityForStockTouch).
+export function purityPatchFromBisTouch(row = {}, bisTouch) {
+  if (isSilverRow(row)) return null;
+  const touch = purityToken(bisTouch);
+  if (!touch) return null;
+  let preset = PURITY_PRESETS.find((option) => option.touch === touch);
+  if (touch === '833' && purityToken(row.touch) === '875') {
+    preset = PURITY_PRESETS.find((option) => option.touch === '875');
+  }
+  if (!preset) return null;
+  if (purityToken(row.purity) === preset.purity && purityToken(row.touch) === preset.touch) return null;
+  return { purity: preset.purity, touch: preset.touch, supplier_purity: preset.supplierPurity };
+}
+
 export function makeBatchId() {
   const day = new Date().toISOString().slice(2, 10).replaceAll('-', '');
   return `NJ-${day}-R${crypto.randomUUID().slice(0, 4).toUpperCase()}`;

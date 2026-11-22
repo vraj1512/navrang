@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, memo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArchiveRestore, ArrowLeft, Check, ChevronRight, Gem, Loader2, Plus, Printer, RotateCcw, ShieldCheck, Tag, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isCopperCoreRow, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots,
+  purityPatchFromBisTouch,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -210,7 +211,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onCategoryBlur, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onRequestRemove, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
+function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onCategoryBlur, onUpdateRow, onUpdatePieces, onBisVerified, onAddAddon, onUpdateAddon, onRemoveAddon, onRequestRemove, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
   const net = computeNetWeight(row);
   const issueFields = new Set((issues || []).map((issue) => issue.field));
   const missing = (issues || []).map((issue) => issue.label);
@@ -329,6 +330,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               categoriesError={huidCategoriesError}
               enableHuidManagerImport
               huidManagerEntryIdsInUse={huidManagerEntryIdsInUse}
+              onBisVerified={onBisVerified}
               onChange={onUpdatePieces}
             />
 
@@ -658,6 +660,18 @@ export default function StockBatchEntry() {
   const changePurity = useCallback((sp) => {
     setRows((prev) => prev.map((r, i) => i === activeIndex ? applyPurityPreset(r, sp, supplier) : r));
   }, [activeIndex, supplier]);
+
+  // BIS live check auto-fill: adopt the certificate purity on the active row
+  // when it maps to a canonical POS preset and differs from the current one.
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const applyBisPurity = useCallback((_slotIndex, bis) => {
+    if (!bis?.touch) return;
+    const patch = purityPatchFromBisTouch(rowsRef.current[activeIndex] || {}, bis.touch);
+    if (!patch) return;
+    setRows((prev) => prev.map((r, i) => (i === activeIndex ? { ...r, ...patch } : r)));
+    toast.info(`Purity set to ${patch.purity} (${patch.touch}) from the BIS certificate`);
+  }, [activeIndex]);
 
   const applyCategoryDefaults = useCallback(async (row) => {
     const metal = row?.metal || 'Gold';
@@ -1010,6 +1024,7 @@ export default function StockBatchEntry() {
                 onCategoryBlur={applyCategoryDefaults}
                 onUpdateRow={updateRow}
                 onUpdatePieces={updatePieces}
+                onBisVerified={applyBisPurity}
                 onAddAddon={addAddon}
                 onUpdateAddon={updateAddon}
                 onRemoveAddon={removeAddon}

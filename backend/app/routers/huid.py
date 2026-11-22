@@ -17,7 +17,13 @@ from app import database
 from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import require_billing_create, require_huid_access, require_role, require_stock_view
+from app.dependencies import (
+    require_billing_create,
+    require_huid_access,
+    require_role,
+    require_stock_create,
+    require_stock_view,
+)
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -740,6 +746,59 @@ async def pos_check_huids(
             await asyncio.sleep(BULK_SPACING_SECONDS)
         try:
             doc = await _verify_and_store(code, current_user, local=local)
+            results[code] = {
+                "ok": True,
+                **_verification_summary(doc),
+                "bis": doc.get("bis"),
+                "cached": bool(doc.get("cached")),
+            }
+        except HTTPException as exc:
+            results[code] = {"ok": False, "error": str(exc.detail)}
+        except BisHuidError as exc:
+            results[code] = {"ok": False, "error": f"BIS verification failed: {exc}"}
+    return {"results": results}
+
+
+class StockEntryPiece(BaseModel):
+    """One piece as typed in stock entry (single add, batch, import review).
+    Everything except the code is optional; used only for mismatch comparison."""
+    huid: str
+    weight_grams: Optional[float] = None
+    purity: Optional[str] = None
+    issue_date: Optional[str] = None
+    centre: Optional[str] = None
+
+
+class StockEntryHuidCheckRequest(BaseModel):
+    pieces: List[StockEntryPiece] = Field(..., min_length=1, max_length=20)
+
+
+@router.post("/stock-entry/check")
+async def stock_entry_check_huids(
+    payload: StockEntryHuidCheckRequest,
+    force: bool = Query(False, description="Bypass the 24h fresh-cache"),
+    current_user: dict = Depends(require_stock_create),
+):
+    """BIS check for stock-entry staff: single add, batch entry and old-stock
+    import review. Up to 20 pieces per call, 24h cache, spaced live lookups.
+    Results auto-save into huid_verifications (with audit) via _verify_and_store;
+    stock_items and huid_entries are never touched. Warn-only: entry is never
+    blocked here. Mismatches are evaluated against the typed piece fields."""
+    codes: list = []
+    locals_by_code: dict = {}
+    for piece in payload.pieces:
+        code = normalize_huid(piece.huid)
+        if not is_valid_huid(code):
+            raise HTTPException(status_code=422, detail=f"Invalid HUID: {piece.huid}")
+        if code not in locals_by_code:
+            codes.append(code)
+            locals_by_code[code] = piece.model_dump()
+    results = {}
+    for index, code in enumerate(codes):
+        if index:
+            await asyncio.sleep(BULK_SPACING_SECONDS)
+        try:
+            doc = await _verify_and_store(code, current_user, force=force, local=locals_by_code[code])
             results[code] = {
                 "ok": True,
                 **_verification_summary(doc),

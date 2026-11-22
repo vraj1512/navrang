@@ -959,6 +959,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.10.0',
+    date: '2026-11-22',
+    title: 'BIS Checks Itself While You Add Stock',
+    changes: [
+      {
+        emoji: '🛡️',
+        what: 'HUID codes check themselves against BIS as you type',
+        eli5: 'The moment you finish typing a 6-letter hallmark code while adding stock, the ERP quietly asks the government BIS register about it. A green shield means the code is real; a red one means BIS does not know it or says the piece was already sold. This works everywhere you add stock: one item, a whole batch, and the old-stock import review.',
+      },
+      {
+        emoji: '✍️',
+        what: 'Weight, date, centre and category fill themselves in',
+        eli5: 'When BIS knows the piece, its certificate weight, hallmark date, hallmarking centre and product name are copied into the form for you, like someone reading the certificate over your shoulder. If the certificate purity differs from what you picked, the form corrects itself and tells you. Your own typed values are never erased by missing BIS data.',
+      },
+      {
+        emoji: '💾',
+        what: 'Every check is saved automatically',
+        eli5: 'You do not press a save button for the BIS check. Each lookup is written into the HUID verification book straight away with who checked it and when, and remembered for a day so the same code is not asked twice. The shield stays on the piece even if you close the page and come back to a saved draft.',
+      },
+      {
+        emoji: '🔎',
+        what: 'Differences shown in plain words, never a block',
+        eli5: 'If our weight or date disagrees with the certificate, a small amber line says exactly what differs, like "Weight (g): ours 2.5 vs BIS 2.673". If BIS says Sold or Melted, a red warning asks you to double-check. Nothing stops you from saving; the final call stays with you. Tap the shield any time to recheck with BIS live.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
