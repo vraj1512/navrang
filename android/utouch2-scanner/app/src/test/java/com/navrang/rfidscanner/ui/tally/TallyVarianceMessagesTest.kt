@@ -47,8 +47,12 @@ class TallyVarianceMessagesTest {
     @Test
     fun `unknown backend reason remains readable`() {
         assertEquals(
-            "wrong location",
+            "Item belongs to another location in ERP. Update its location or count it there.",
             tallyUnexpectedReasonMessage("wrong_location"),
+        )
+        assertEquals(
+            "some new reason",
+            tallyUnexpectedReasonMessage("some_new_reason"),
         )
     }
 
@@ -82,5 +86,28 @@ class TallyVarianceMessagesTest {
         assertEquals(false, tallyReasonBlocksCompletion("wrong_location"))
         assertEquals(false, tallyReasonBlocksCompletion("wrong_category"))
         assertEquals(false, tallyReasonBlocksCompletion("stock_item_not_found"))
+    }
+
+    @Test
+    fun `sold item reads are informational not errors`() {
+        assertEquals(true, tallyReasonIsInformational("stock_item_invoiced"))
+        assertEquals(true, tallyReasonIsInformational("wrong_category"))
+        assertEquals(false, tallyReasonIsInformational("tid_mismatch"))
+        assertEquals(false, tallyReasonIsInformational("stock_item_not_found"))
+        assertEquals(false, tallyReasonIsInformational("wrong_location"))
+    }
+
+    @Test
+    fun `sold item message explains the nearby tag plainly`() {
+        assertEquals(
+            "Sold item - already invoiced in ERP. Its tag is still nearby. Not an error; remove the tag when the piece leaves the shop.",
+            tallyUnexpectedReasonMessage("stock_item_invoiced"),
+        )
+    }
+
+    @Test
+    fun `informational reasons never block completion`() {
+        assertEquals(false, tallyReasonBlocksCompletion("stock_item_invoiced"))
+        assertEquals(false, tallyReasonBlocksCompletion("wrong_category"))
     }
 }
