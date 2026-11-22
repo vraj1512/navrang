@@ -3,9 +3,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:padding="12dp"
-    android:background="@drawable/bg_surface"
-    android:layout_marginBottom="10dp">
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
     <ImageView
         android:id="@+id/item_image"
@@ -57,7 +56,8 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:backgroundTint="@color/maroon"
-            android:text="Scan this"
+            android:text="Find &amp; scan"
+            android:textAllCaps="false"
             android:textColor="@color/surface"
             android:textSize="12sp"
             android:textStyle="bold" />
