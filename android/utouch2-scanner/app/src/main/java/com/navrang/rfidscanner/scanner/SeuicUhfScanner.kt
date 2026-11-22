@@ -134,10 +134,14 @@ class SeuicUhfScanner private constructor(
             // with other apps, so relying on its previous session/profile leaves range dependent
             // on whichever app used the gun last.
             setReaderParameter(radio, UHFService.PARAMETER_LINK_PROFILE, OEM_LINK_PROFILE, "link profile")
-            // OEM UHF Tool defaults for the E710-class module (decompiled uhftool): fastest
-            // inventory speed and start Q=1. IDs verified from app/libs/uhf.jar via javap.
-            setReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SPEED, 1, "inventory speed")
-            setReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_STARTQVALUE, 1, "start Q value")
+            // E710-class tuning from the decompiled OEM UHF Tool: fastest inventory speed and
+            // start Q=1 (IDs verified against app/libs/uhf.jar AND the gun's own
+            // /system/framework/uhf.jar). This gun carries an R106G module whose reader service
+            // rejects some E710 params, so these are best-effort: a rejection must not kill the
+            // scan. The OEM tool itself only enforces the session param and treats the rest as
+            // optional (UhfService.C() ignores their return values).
+            trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SPEED, 1, "inventory speed")
+            trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_STARTQVALUE, 1, "start Q value")
             setReaderParameter(
                 radio,
                 UHFService.PARAMETER_INVENTORY_SESSION,
@@ -888,6 +892,14 @@ class SeuicUhfScanner private constructor(
     private fun setReaderParameter(radio: UHFService, parameter: Int, value: Int, name: String) {
         if (!radio.setParameters(parameter, value)) {
             throw ScannerException.Unavailable("SEUIC reader rejected $name=$value")
+        }
+    }
+
+    /** Best-effort tuning: older modules (e.g. R106G) reject E710 params; keep scanning anyway. */
+    private fun trySetReaderParameter(radio: UHFService, parameter: Int, value: Int, name: String) {
+        val applied = runCatching { radio.setParameters(parameter, value) }.getOrDefault(false)
+        if (!applied) {
+            Log.i(TAG, "SEUIC reader does not support $name=$value on this module; using firmware default")
         }
     }
 
