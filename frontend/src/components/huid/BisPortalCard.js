@@ -80,13 +80,24 @@ export default function BisPortalCard() {
   async function recoverWeights() {
     setRecovering(true);
     try {
-      const res = await post('/huid-entries/bis-portal/recover-weights', { limit: 200 }, { timeout: 120000 });
-      const d = res.data || res;
-      const n = d.recovered ?? d.updated ?? d.count;
-      toast.success(n != null ? `Recovered weights for ${n} HUID${n === 1 ? '' : 's'}` : 'Weight recovery finished');
+      // Small chunks: 200 docs can span ~70 vouchers (several minutes) and
+      // die at the proxy timeout. 40 docs keeps each call well under a minute.
+      let recovered = 0, attempted = 0, errors = 0;
+      for (let i = 0; i < 5; i += 1) {
+        const res = await post('/huid-entries/bis-portal/recover-weights', { limit: 40 }, { timeout: 110000 });
+        const d = res.data || res;
+        recovered += d.recovered || 0;
+        attempted += d.attempted || 0;
+        errors += d.errors || 0;
+        if (d.skipped || !d.attempted) break;
+      }
+      toast.success(attempted
+        ? `Recovered ${recovered} weight${recovered === 1 ? '' : 's'} of ${attempted} checked${errors ? `, ${errors} job error${errors === 1 ? '' : 's'}` : ''}`
+        : 'No pending weights to recover');
       loadStatus();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Weight recovery failed'));
+      loadStatus();
     } finally {
       setRecovering(false);
     }
@@ -95,7 +106,7 @@ export default function BisPortalCard() {
   async function syncRecent() {
     setSyncing(true);
     try {
-      const res = await post('/huid-entries/bis-portal/sync-recent', {}, { timeout: 120000 });
+      const res = await post('/huid-entries/bis-portal/sync-recent', {}, { timeout: 290000 });
       const d = res.data || res;
       const n = d.synced ?? d.vouchers ?? d.count;
       toast.success(n != null ? `Synced ${n} recent voucher${n === 1 ? '' : 's'}` : 'Recent voucher sync finished');

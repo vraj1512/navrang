@@ -235,6 +235,22 @@ def test_b64_param_padded_ascii():
     assert b64_param("129381705") == base64.b64encode(b"129381705").decode()
 
 
+def test_captcha_from_text_shapes():
+    f = mod._captcha_from_text
+    assert f('{"captcha": "ab3x9z"}') == "ab3x9z"
+    assert f('```json\n{"captcha": "ab3x9z"}\n```') == "ab3x9z"
+    assert f('Sure! Here you go: {"captcha": "ab3x9z"} hope that helps') == "ab3x9z"
+    assert f('ab3x9z') == "ab3x9z"
+    assert f('AB3X9Z') == "ab3x9z"
+    assert f('a b 3 x 9 z') == "ab3x9z"
+    assert f('The characters are "sj d4 9 h" in blue.') == "sjd49h"
+    assert f('') is None
+    assert f(None) is None
+    assert f('I cannot read this image, sorry.') is None
+    assert f('{"captcha": "tooshort"}') is None  # 8 chars after cleanup
+    assert f('{"captcha": "ab1"}') is None
+
+
 def test_decode_captcha_body_url_encoded_base64():
     assert decode_captcha_body(CAPTCHA_BODY) == PNG_BYTES
     assert decode_captcha_body(base64.b64encode(PNG_BYTES).decode()) == PNG_BYTES
