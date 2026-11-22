@@ -42,6 +42,7 @@ from app.services.bis_huid_service import (
     compare_with_local,
     is_valid_huid,
     normalize_huid,
+    parse_bis_centre,
 )
 
 from slowapi import Limiter
@@ -518,6 +519,16 @@ async def _verify_and_store(huid: str, user: dict, *, force: bool = False, local
     if not force:
         cached = await _cached_verification(huid)
         if cached is not None:
+            # Re-derive the centre alias so docs cached before an alias-mapping
+            # change (e.g. PADMANI -> VAB) serve the current rule, no BIS call.
+            cached_bis = cached.get("bis") or {}
+            if cached.get("found") and cached_bis.get("ahc_name"):
+                mapped_centre = parse_bis_centre(cached_bis["ahc_name"])
+                if mapped_centre and mapped_centre != cached_bis.get("centre"):
+                    cached_bis["centre"] = mapped_centre
+                    await database.db.huid_verifications.update_one(
+                        {"huid": huid}, {"$set": {"bis.centre": mapped_centre}}
+                    )
             # Re-evaluate mismatches against the current local row for free.
             if cached.get("found") and local:
                 fresh_mismatches = compare_with_local(cached.get("bis") or {}, local)

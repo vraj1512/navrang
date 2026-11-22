@@ -980,6 +980,11 @@ const CHANGELOG = [
         eli5: 'You do not press a save button for the BIS check. Each lookup is written into the HUID verification book straight away with who checked it and when, and remembered for a day so the same code is not asked twice. The shield stays on the piece even if you close the page and come back to a saved draft.',
       },
       {
+        emoji: '🏛️',
+        what: 'Centre names recognised the way the shop says them',
+        eli5: 'BIS writes centre names its own way. Now "Shree" or "Shreeji" both fill in SHREEJI, "VAB" or "Padmani" both fill in VAB, and any other centre shows as Other. Codes checked earlier under the old naming are corrected automatically the next time they appear, without asking BIS again.',
+      },
+      {
         emoji: '🔎',
         what: 'Differences shown in plain words, never a block',
         eli5: 'If our weight or date disagrees with the certificate, a small amber line says exactly what differs, like "Weight (g): ours 2.5 vs BIS 2.673". If BIS says Sold or Melted, a red warning asks you to double-check. Nothing stops you from saving; the final call stays with you. Tap the shield any time to recheck with BIS live.',

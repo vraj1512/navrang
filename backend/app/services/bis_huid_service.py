@@ -85,12 +85,18 @@ def _parse_date(raw) -> Optional[str]:
 
 
 def _parse_centre(ahc_name: str) -> Optional[str]:
+    """Owner's mapping: VAB / Padmani -> VAB, Shree / Shreeji -> SHREEJI,
+    every other named centre -> OTHER."""
     upper = str(ahc_name or "").upper()
-    if "VAB" in upper:
+    if "VAB" in upper or "PADMANI" in upper:
         return "VAB"
-    if "SHREEJI" in upper or "SHRIJI" in upper:
+    if "SHREEJI" in upper or "SHRIJI" in upper or "SHREE" in upper:
         return "SHREEJI"
     return "OTHER" if upper.strip() else None
+
+
+# Public alias: routers re-map cached docs when the alias rules change.
+parse_bis_centre = _parse_centre
 
 
 def normalize_bis_record(raw: dict) -> dict:
