@@ -10,6 +10,8 @@ line when the UI starts calling a new one.
 
 from server import app
 
+from route_utils import effective_api_routes
+
 
 # (method, path) as registered, including the /api prefix from include_router.
 UI_ROUTES = [
@@ -45,7 +47,7 @@ UI_ROUTES = [
 
 def _registered():
     found = set()
-    for route in app.routes:
+    for route in effective_api_routes(app):
         for method in getattr(route, "methods", None) or ():
             if method in ("HEAD", "OPTIONS"):
                 continue

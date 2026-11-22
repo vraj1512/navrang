@@ -95,8 +95,9 @@ def app_client():
 def test_label_profiles_route_is_registered_before_the_tag_number_route(app_client):
     """Locks the fix for the shadowing bug at the production route table."""
     import server
+    from route_utils import effective_api_routes
 
-    paths = [getattr(route, "path", None) for route in server.app.routes]
+    paths = [route.path for route in effective_api_routes(server.app)]
     assert "/api/stock/label-profiles" in paths
     assert "/api/stock/{tag_number}" in paths
     assert paths.index("/api/stock/label-profiles") < paths.index("/api/stock/{tag_number}")
