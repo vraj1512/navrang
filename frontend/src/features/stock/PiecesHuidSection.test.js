@@ -502,4 +502,86 @@ describe('PiecesHuidSection BIS auto-check', () => {
     expect(slot.category).toBe('BANGLES');
     expect(slot._bis.found).toBe(true);
   });
+
+  test('Details icon opens the stored BIS record without a new BIS check', async () => {
+    post.mockResolvedValue(checkResponse('ABC123'));
+    await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })] });
+    await settle(600);
+    expect(post).toHaveBeenCalledTimes(1);
+
+    get.mockImplementation((url, config) => {
+      if (url === '/huid-entries/stock-entry/verifications') {
+        expect(config.params.huids).toBe('ABC123');
+        return Promise.resolve({ data: { verifications: { ABC123: {
+          found: true, alert: false, bis_status: 'Active', has_images: false,
+          mismatches: [], checked_at: '2026-11-22T09:00:00', cached: true,
+          bis: { ...BIS_RECORD, jeweller_name: 'NAVRANG JEWELLERS', jeweller_regno: 'HM/C-9160098724', job_no: 'J-77' },
+        } } } });
+      }
+      return Promise.resolve({ data: { groups: [], total: 0 } });
+    });
+
+    const detailsButton = [...container.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label') === 'View BIS details for ABC123');
+    expect(detailsButton).toBeTruthy();
+    await act(async () => { detailsButton.click(); });
+    await settle(100);
+
+    // Stored copy shown; no extra stock-entry check POST fired.
+    expect(post).toHaveBeenCalledTimes(1);
+    const dialogText = [...document.body.querySelectorAll('[role="dialog"]')].map((d) => d.textContent).join(' ');
+    expect(dialogText).toContain('NAVRANG JEWELLERS');
+    expect(dialogText).toContain('J-77');
+    expect(dialogText).toContain('22K916');
+  });
+
+  test('Details modal recheck uses the stock-entry endpoint and applies results', async () => {
+    post.mockResolvedValue(checkResponse('ABC123'));
+    const onChange = jest.fn();
+    await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })], onChangeSpy: onChange });
+    await settle(600);
+    expect(post).toHaveBeenCalledTimes(1);
+
+    get.mockImplementation((url) => {
+      if (url === '/huid-entries/stock-entry/verifications') {
+        return Promise.resolve({ data: { verifications: {} } });
+      }
+      return Promise.resolve({ data: { groups: [], total: 0 } });
+    });
+    const detailsButton = [...container.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label') === 'View BIS details for ABC123');
+    await act(async () => { detailsButton.click(); });
+    await settle(100);
+    // No stored copy: modal ran a live check through the stock endpoint.
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][0]).toBe('/huid-entries/stock-entry/check');
+
+    const recheck = [...document.body.querySelectorAll('button')]
+      .find((b) => b.textContent.includes('Recheck with BIS now'));
+    expect(recheck).toBeTruthy();
+    await act(async () => { recheck.click(); });
+    await settle(100);
+
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(post.mock.calls[2][0]).toBe('/huid-entries/stock-entry/check');
+    expect(post.mock.calls[2][2]).toMatchObject({ params: { force: true } });
+    const patch = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    expect(patch.huids[0]._bis.found).toBe(true);
+    expect(patch.huids[0].weight_grams).toBe('4.125');
+  });
+
+  test('manager-imported slots offer Details but no badge', async () => {
+    const imported = slotFromHuidManagerEntry(FULL_ENTRY);
+    await renderSection({
+      huids: [imported],
+      enableHuidManagerImport: true,
+      onChange: jest.fn(),
+    });
+    await settle(600);
+    expect(post).not.toHaveBeenCalled();
+    const detailsButton = [...container.querySelectorAll('button')]
+      .find((b) => (b.getAttribute('aria-label') || '').startsWith('View BIS details for'));
+    expect(detailsButton).toBeTruthy();
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('Verify BIS'))).toBe(false);
+  });
 });

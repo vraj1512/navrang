@@ -20,6 +20,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import (
     require_billing_create,
     require_huid_access,
+    require_huid_or_stock_create,
     require_role,
     require_stock_create,
     require_stock_view,
@@ -684,7 +685,7 @@ async def verify_stock_huids(
 async def get_huid_image(
     huid: str,
     kind: str = Query("huid", pattern="^(huid|article|article2)$"),
-    current_user: dict = Depends(require_huid_access),
+    current_user: dict = Depends(require_huid_or_stock_create),
 ):
     """F9: stream a BIS article image using the server-side bearer token.
     The path comes only from the stored BIS record (no user-supplied URLs)."""
@@ -705,6 +706,28 @@ async def get_huid_image(
         media_type=content_type,
         headers={"Cache-Control": "private, max-age=86400"},
     )
+
+
+@router.get("/stock-entry/verifications")
+async def stock_entry_list_verifications(
+    huids: str = Query(..., description="Comma-separated HUID codes, max 20"),
+    current_user: dict = Depends(require_stock_create),
+):
+    """Stored BIS details for stock-entry staff (single add, batch, import).
+    Read-only: returns the full stored verification doc (BIS record included),
+    never triggers a BIS call. Powers the details info icon."""
+    codes = [normalize_huid(c) for c in huids.split(",") if is_valid_huid(c)][:20]
+    if not codes:
+        return {"verifications": {}}
+    docs = await database.db.huid_verifications.find({"huid": {"$in": codes}}).to_list(length=len(codes))
+    verifications = {}
+    for doc in docs:
+        verifications[doc["huid"]] = {
+            **_verification_summary(doc),
+            "bis": doc.get("bis"),
+            "cached": True,
+        }
+    return {"verifications": verifications}
 
 
 @router.get("/pos/verifications")

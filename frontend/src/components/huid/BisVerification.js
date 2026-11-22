@@ -76,6 +76,10 @@ const FIELD_LABELS = {
   purity: 'Purity', weight_grams: 'Weight (g)', issue_date: 'Issue date', centre: 'Centre',
 };
 
+function normalizeCode(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
 function BisImage({ huid, kind, label }) {
   const [url, setUrl] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -105,18 +109,37 @@ function BisImage({ huid, kind, label }) {
   );
 }
 
-export function BisDetailModal({ huid, initial, onClose, onVerified }) {
+export function BisDetailModal({
+  huid, initial, onClose, onVerified,
+  verifyPath, checkPath, checkPiece,
+}) {
   const [detail, setDetail] = useState(initial || null);
   const [loading, setLoading] = useState(!initial?.bis && initial?.found !== false);
   const [rechecking, setRechecking] = useState(false);
 
+  // Stock-entry pages pass checkPath (stock.create gated) because staff there
+  // may not carry the HUID module that /verify/{huid} requires.
+  const verifyUrl = verifyPath || `/huid-entries/verify/${huid}`;
+  async function fetchDetail(force) {
+    const config = { params: force ? { force: true } : {} };
+    if (checkPath) {
+      const res = await post(checkPath, { pieces: [{ huid, ...(checkPiece || {}) }] }, config);
+      const data = res.data || res;
+      return (data.results || {})[normalizeCode(huid)];
+    }
+    const res = await post(verifyUrl, null, config);
+    return res.data || res;
+  }
+
   useEffect(() => {
+    // A full record (stored copy) was already provided: show it, no BIS call.
+    if (initial?.bis || initial?.found === false) return;
     let alive = true;
     (async () => {
       try {
-        const res = await post(`/huid-entries/verify/${huid}`);
+        const d = await fetchDetail(false);
         if (!alive) return;
-        const d = res.data || res;
+        if (d && d.ok === false) throw new Error(d.error || 'BIS verification failed');
         setDetail(d);
         onVerified?.(huid, d);
       } catch (err) {
@@ -132,8 +155,8 @@ export function BisDetailModal({ huid, initial, onClose, onVerified }) {
   async function recheck() {
     setRechecking(true);
     try {
-      const res = await post(`/huid-entries/verify/${huid}`, null, { params: { force: true } });
-      const d = res.data || res;
+      const d = await fetchDetail(true);
+      if (d && d.ok === false) throw new Error(d.error || 'BIS recheck failed');
       setDetail(d);
       onVerified?.(huid, d);
       toast.success('Rechecked with BIS');

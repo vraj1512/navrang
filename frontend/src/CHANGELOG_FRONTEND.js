@@ -989,6 +989,11 @@ const CHANGELOG = [
         what: 'Differences shown in plain words, never a block',
         eli5: 'If our weight or date disagrees with the certificate, a small amber line says exactly what differs, like "Weight (g): ours 2.5 vs BIS 2.673". If BIS says Sold or Melted, a red warning asks you to double-check. Nothing stops you from saving; the final call stays with you. Tap the shield any time to recheck with BIS live.',
       },
+      {
+        emoji: 'ℹ️',
+        what: 'A Details button shows the whole BIS certificate',
+        eli5: 'Every piece with a HUID now has a small gold Details button next to the shield. Tap it to see everything BIS recorded: the jeweller and their licence number, the shop outlet, the hallmarking centre, the job number, the photos, and the exact weight and date. It opens the saved copy instantly without asking BIS again, and a Recheck button inside asks BIS fresh whenever you want.',
+      },
     ],
   },
 ];
