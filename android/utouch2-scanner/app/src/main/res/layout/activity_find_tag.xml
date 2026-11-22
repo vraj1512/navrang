@@ -16,10 +16,10 @@
         android:paddingBottom="20dp">
         <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="44dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textAllCaps="false" android:textColor="@color/surface" android:textSize="14sp" android:stateListAnimator="@null" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Find my item" android:textColor="@color/surface" android:textSize="24sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Pick one product, then follow the beeps to its box." android:textColor="@color/white_60" android:textSize="14sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Pick one product, then follow the beeps to its box" android:textColor="@color/white_60" android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Locator: the signal meter is this screen's one rich moment -->
+    <!-- Locator: the heat meter is this screen's one rich moment -->
     <ScrollView
         android:id="@+id/locator_panel"
         android:layout_width="match_parent"
@@ -31,42 +31,58 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
             android:orientation="vertical"
             android:padding="20dp">
 
-            <ImageView
-                android:id="@+id/target_image"
-                android:layout_width="88dp"
-                android:layout_height="88dp"
-                android:background="@color/surface_alt"
-                android:contentDescription="Selected product image"
-                android:scaleType="fitCenter" />
-
-            <TextView
-                android:id="@+id/target_title"
+            <!-- Target identity: photo beside the name, not a centered stack -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textColor="@color/charcoal"
-                android:textSize="17sp"
-                android:textStyle="bold" />
+                android:background="@drawable/bg_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="12dp">
 
-            <TextView
-                android:id="@+id/target_meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:gravity="center"
-                android:textColor="@color/muted"
-                android:textSize="13sp" />
+                <ImageView
+                    android:id="@+id/target_image"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:background="@color/surface_alt"
+                    android:contentDescription="Selected product image"
+                    android:scaleType="fitCenter" />
 
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="0dp">
+
+                    <TextView
+                        android:id="@+id/target_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/charcoal"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/target_meta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/muted"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Heat meter: level word, thick semantic bar, real dBm figure in hallmark gold -->
             <TextView
                 android:id="@+id/signal_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="24dp"
                 android:gravity="center"
                 android:text="Ready"
                 android:textColor="@color/charcoal"
@@ -77,25 +93,38 @@
                 android:id="@+id/signal_meter"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="16dp"
+                android:layout_height="20dp"
                 android:layout_marginTop="12dp"
                 android:max="100"
                 android:progress="0"
                 android:progressTint="@color/signal_green" />
 
             <TextView
+                android:id="@+id/signal_dbm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text=""
+                android:textColor="@color/gold"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/rssi_value"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Pull the trigger. Faster beeps mean you are closer."
+                android:text="Pull the trigger or tap Start searching"
                 android:textColor="@color/muted"
                 android:textSize="14sp" />
 
             <Button
                 android:id="@+id/locate_button"
                 style="@style/Button.Primary"
+                android:layout_marginTop="24dp"
                 android:text="Start searching" />
 
             <Button
@@ -119,10 +148,10 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <EditText android:id="@+id/search_input" style="@style/Input" android:hint="Tag number, HUID, or product name" android:inputType="text" android:singleLine="true" />
+            <EditText android:id="@+id/search_input" style="@style/Input" android:hint="Tag number, HUID, or product name" android:imeOptions="actionSearch" android:inputType="text" android:singleLine="true" />
             <Button android:id="@+id/search_button" style="@style/Button.Primary" android:text="Search ERP stock" />
 
-            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Enter a tag number, HUID, or name." android:textColor="@color/muted" android:textSize="14sp" />
+            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Enter a tag number, HUID, or name" android:textColor="@color/muted" android:textSize="14sp" />
             <LinearLayout android:id="@+id/product_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
 
         </LinearLayout>

@@ -12,6 +12,9 @@ import android.os.VibratorManager
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -77,13 +80,23 @@ class FindTagActivity : AppCompatActivity() {
             returnHome()
         }
         binding.searchButton.setOnClickListener { search(binding.searchInput.text?.toString().orEmpty()) }
-        binding.searchInput.setOnEditorActionListener { _, _, _ ->
-            search(binding.searchInput.text?.toString().orEmpty())
-            true
+        // This gun's IME delivers only ACTION_DOWN to editor listeners (traced on device);
+        // accept IME_ACTION_SEARCH/DONE/GO or a raw Enter DOWN, and swallow the matching UP.
+        binding.searchInput.setOnEditorActionListener { _, actionId, event ->
+            val enterDown = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            val enterUp = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE ||
+                actionId == EditorInfo.IME_ACTION_GO || enterDown
+            ) {
+                binding.searchInput.post { search(binding.searchInput.text?.toString().orEmpty()) }
+                true
+            } else {
+                enterUp
+            }
         }
         binding.locateButton.setOnClickListener { toggleLocating() }
         binding.changeTargetButton.setOnClickListener { clearTarget() }
-        binding.resultStatus.text = "Enter a tag number, HUID, or name."
+        binding.resultStatus.text = "Enter a tag number, HUID, or name"
         intent.getLongExtra(EXTRA_TAG_NUMBER, -1L).takeIf { it >= 0 }?.let { tagNumber ->
             binding.resultStatus.text = "Loading tag #$tagNumber…"
             lifecycleScope.launch {
@@ -94,11 +107,11 @@ class FindTagActivity : AppCompatActivity() {
                             selectTarget(match)
                             if (intent.getBooleanExtra(EXTRA_AUTO_START, false)) startLocating()
                         } else {
-                            binding.resultStatus.text = "Tag #$tagNumber not found. Search manually."
+                            binding.resultStatus.text = "Tag #$tagNumber not found. Search manually"
                         }
                     }
                     .onFailure {
-                        binding.resultStatus.text = "Could not load tag #$tagNumber. Search manually."
+                        binding.resultStatus.text = "Could not load tag #$tagNumber. Search manually"
                         showError(it)
                     }
             }
@@ -111,9 +124,10 @@ class FindTagActivity : AppCompatActivity() {
     }
 
     private fun search(query: String) {
+        hideKeyboard()
         if (query.isBlank()) {
             binding.productContainer.removeAllViews()
-            binding.resultStatus.text = "Enter a tag number, HUID, or name."
+            binding.resultStatus.text = "Enter a tag number, HUID, or name"
             return
         }
         binding.searchButton.busy(true)
@@ -125,7 +139,7 @@ class FindTagActivity : AppCompatActivity() {
                     renderProducts(matches)
                     if (matches.size == 1) selectTarget(matches.single())
                 }
-                .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
+                .onFailure { binding.resultStatus.text = "Search failed"; showError(it) }
             binding.searchButton.busy(false)
         }
     }
@@ -133,7 +147,7 @@ class FindTagActivity : AppCompatActivity() {
     private fun renderProducts(items: List<StockItemDto>) {
         binding.productContainer.removeAllViews()
         binding.resultStatus.text = when {
-            items.isEmpty() -> "No product matched. Check the tag number."
+            items.isEmpty() -> "No product matched. Check the tag number"
             items.size == 1 -> "1 tagged product"
             else -> "${items.size} tagged products"
         }
@@ -148,10 +162,13 @@ class FindTagActivity : AppCompatActivity() {
             setBackgroundResource(R.drawable.bg_surface)
         }
         val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(ContextCompat.getColor(context, R.color.surface_alt))
             contentDescription = "${item.itemName} product image"
-            load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
+            load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) {
+                crossfade(true)
+                error(R.color.surface_alt)
+            }
         }
         row.addView(image, LinearLayout.LayoutParams(dp(74), dp(74)))
         val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
@@ -175,6 +192,7 @@ class FindTagActivity : AppCompatActivity() {
 
     private fun selectTarget(item: StockItemDto) {
         stopLocating()
+        hideKeyboard()
         target = item
         smoothedRssi = null
         binding.searchPanel.visibility = View.GONE
@@ -199,6 +217,7 @@ class FindTagActivity : AppCompatActivity() {
         stopLocating()
         target = null
         smoothedRssi = null
+        binding.signalDbm.visibility = View.GONE
         binding.locatorPanel.visibility = View.GONE
         binding.searchPanel.visibility = View.VISIBLE
     }
@@ -209,15 +228,25 @@ class FindTagActivity : AppCompatActivity() {
 
     private fun startLocating() {
         val item = target ?: return
-        val epc = item.rfidEpc ?: return
+        val epc = item.rfidEpc
+        if (epc.isNullOrBlank()) {
+            // Dead-button fix: say why instead of silently doing nothing.
+            binding.signalLabel.text = "No RFID tag"
+            binding.signalLabel.setTextColor(color(R.color.signal_red))
+            binding.rssiValue.text = "Tag #${item.tagNumber} has no EPC in the ERP. Attach a tag first"
+            return
+        }
         if (isLocating) return
         isLocating = true
         smoothedRssi = null
         lastCueAt = 0L
+        // The hunt can take minutes of sweeping shelves; never let the screen sleep mid-find.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding.locateButton.text = "Stop searching"
         binding.signalLabel.text = "Searching…"
         binding.signalLabel.setTextColor(color(R.color.muted))
-        binding.rssiValue.text = "Sweep nearby boxes. Faster beeps mean you are closer."
+        binding.signalDbm.visibility = View.GONE
+        binding.rssiValue.text = "Sweep nearby boxes. Faster beeps mean you are closer"
 
         locateJob = lifecycleScope.launch {
             runCatching {
@@ -233,13 +262,14 @@ class FindTagActivity : AppCompatActivity() {
                     runOnUiThread {
                         binding.signalLabel.text = "Error"
                         binding.signalLabel.setTextColor(color(R.color.signal_red))
-                        binding.rssiValue.text = error.message ?: "Scanner error"
+                        binding.rssiValue.text = "${error.message ?: "Scanner error"}. Tap Start searching to retry"
                     }
                     showError(error)
                 }
             }
             runOnUiThread {
                 isLocating = false
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 binding.locateButton.text = "Start searching"
                 tone?.stopTone()
             }
@@ -270,12 +300,13 @@ class FindTagActivity : AppCompatActivity() {
             binding.signalLabel.text = if (isLocating) "Searching…" else "Ready"
             binding.signalLabel.setTextColor(color(R.color.muted))
             binding.rssiValue.text = if (isLocating) {
-                "Sweep nearby boxes. Faster beeps mean you are closer."
+                "Sweep nearby boxes. Faster beeps mean you are closer"
             } else {
-                "Pull the trigger. Faster beeps mean you are closer."
+                "Pull the trigger or tap Start searching"
             }
             binding.signalMeter.progress = 0
             binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))
+            binding.signalDbm.visibility = View.GONE
             return
         }
         val rssi = smoothedRssi!!.roundToInt()
@@ -285,6 +316,8 @@ class FindTagActivity : AppCompatActivity() {
         binding.signalLabel.setTextColor(color(level.color))
         binding.signalMeter.progress = progress
         binding.signalMeter.progressTintList = ColorStateList.valueOf(color(level.color))
+        binding.signalDbm.visibility = View.VISIBLE
+        binding.signalDbm.text = "$rssi dBm"
         binding.rssiValue.text = level.hint
 
         val now = System.currentTimeMillis()
@@ -305,7 +338,14 @@ class FindTagActivity : AppCompatActivity() {
         locateJob = null
         tone?.stopTone()
         runCatching { vibrator.cancel() }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding.locateButton.text = "Start searching"
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(binding.root.windowToken, 0)
+        binding.searchInput.clearFocus()
     }
 
     override fun onStart() {
@@ -355,26 +395,26 @@ class FindTagActivity : AppCompatActivity() {
     ) {
         COLD(
             "COLD",
-            "Wrong stack. Move to the next box.",
+            "Wrong stack. Move to the next box",
             R.color.signal_amber,
             1_200, 80,
         ),
         WARMER(
             "WARMER",
-            "This stack. Open nearby boxes.",
+            "This stack. Open nearby boxes",
             R.color.gold,
             600, 100,
         ),
         HOT(
             "HOT",
-            "Open this box.",
+            "Open this box",
             R.color.signal_green,
             250, 120,
             vibrate = true, vibrateDurationMs = 60,
         ),
         FOUND(
             "FOUND",
-            "In this box. Take it out.",
+            "In this box. Take it out",
             R.color.signal_green,
             150, 140,
             vibrate = true, vibrateDurationMs = 100,
