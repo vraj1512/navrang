@@ -68,4 +68,24 @@ class LocalTallySessionTest {
         assertEquals(0, s.seed(listOf("4E4A00015001", "4E4A00015002", "4E4A00019999")))
         assertEquals(1, s.seed(listOf("4E4A00015003")))
     }
+
+    @Test
+    fun progressRowsTickPerCategoryFromLocalFoundSet() {
+        val s = LocalTallySession(
+            "tally-2",
+            listOf(
+                item(1, "4E4A00000001", "CHAIN"),
+                item(2, "4E4A00000002", "CHAIN"),
+                item(3, "4E4A00000003", "RING"),
+            ),
+        )
+        s.observe("4E4A00000001")
+        val rows = s.progressRows(byMetal = false)
+        assertEquals(listOf("CHAIN", "RING"), rows.map { it.label })
+        assertEquals(TallyProgressRow("CHAIN", 1, 2, 1), rows[0])
+        assertEquals(TallyProgressRow("RING", 0, 1, 1), rows[1])
+        s.observe("4E4A00000002")
+        assertEquals(TallyProgressRow("CHAIN", 2, 2, 0), s.progressRows(byMetal = false)[0])
+        assertEquals(100, s.progressRows(byMetal = false)[0].percent)
+    }
 }

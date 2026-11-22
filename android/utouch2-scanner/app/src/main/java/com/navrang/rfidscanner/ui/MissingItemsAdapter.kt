@@ -13,7 +13,10 @@ import com.navrang.rfidscanner.network.StockItemDto
 
 data class MissingItemWithImages(val tagNumber: Long, val itemName: String, val location: String, val imageUrl: String?)
 
-class MissingItemsAdapter(private val onScanClick: (Long) -> Unit) : RecyclerView.Adapter<MissingItemsAdapter.ViewHolder>() {
+class MissingItemsAdapter(
+    private val onScanClick: (Long) -> Unit,
+    private val onFindClick: ((Long) -> Unit)? = null,
+) : RecyclerView.Adapter<MissingItemsAdapter.ViewHolder>() {
     private val items = mutableListOf<MissingItemWithImages>()
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -22,6 +25,7 @@ class MissingItemsAdapter(private val onScanClick: (Long) -> Unit) : RecyclerVie
         val tag: TextView = view.findViewById(R.id.item_tag)
         val location: TextView = view.findViewById(R.id.item_location)
         val scanButton: Button = view.findViewById(R.id.scan_this_button)
+        val findButton: Button = view.findViewById(R.id.find_this_button)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -46,6 +50,12 @@ class MissingItemsAdapter(private val onScanClick: (Long) -> Unit) : RecyclerVie
             holder.image.setBackgroundResource(R.color.surface_alt)
         }
         holder.scanButton.setOnClickListener { onScanClick(item.tagNumber) }
+        if (onFindClick != null) {
+            holder.findButton.visibility = View.VISIBLE
+            holder.findButton.setOnClickListener { onFindClick.invoke(item.tagNumber) }
+        } else {
+            holder.findButton.visibility = View.GONE
+        }
     }
 
     override fun getItemCount() = items.size
