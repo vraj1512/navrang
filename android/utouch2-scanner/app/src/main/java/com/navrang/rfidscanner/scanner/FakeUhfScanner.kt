@@ -106,11 +106,13 @@ class FakeUhfScanner(
     override suspend fun scanContinuous(
         idleTimeoutMs: Long,
         onProgress: (tagCount: Int) -> Unit,
+        onTag: (epc: String) -> Unit,
         onTidProgress: (done: Int, total: Int) -> Unit,
     ): List<RfidTagRead> {
         if (!ready || !armed) throw ScannerException.Unavailable("Fake scanner is not open")
         val reads = buildList { while (pendingReads.isNotEmpty()) add(pendingReads.removeFirst()) }
         if (reads.isEmpty()) throw ScannerException.NoTag()
+        reads.map { it.epc }.distinct().forEach(onTag)
         onProgress(reads.size)
         onTidProgress(reads.size, reads.size)
         return reads
