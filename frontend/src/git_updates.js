@@ -2879,5 +2879,10 @@ const GIT_UPDATES = [
     {type:"chore",title:"chore(huid): trace 15 borrowed-HUID stock pieces, annotate tags for re-hallmarking; mark test tag 14001 ledger entry",commit:"f255b486"},
     {type:"fix",title:"fix(huid): tag 15133 code corrected GCBQFK -> K45AW4 per owner stamp check; 5C4BZ2 ledger note: code is real, belongs to another product",commit:"4e706fed"}
   ]},
+  {date:"2026-11-22",updates:[
+    {type:"feat",title:"feat(tally): category-scoped stock tallies — pick one or more ERP categories (e.g. Chain) and count only those items",commit:"11e673bf"},
+    {type:"feat",title:"feat(scanner): category tally picker on the SEUIC gun with live per-category counts, whole-shop default",commit:"56d936d5"},
+    {type:"feat",title:"feat(scanner): OEM-style continuous scan — keeps firing until Stop, 5-min no-new-tag safety net, tag-ID read progress",commit:"56d936d5"}
+  ]},
 ];
 export default GIT_UPDATES;
