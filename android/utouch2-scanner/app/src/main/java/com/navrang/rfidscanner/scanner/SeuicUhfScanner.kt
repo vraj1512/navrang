@@ -146,6 +146,10 @@ class SeuicUhfScanner private constructor(
             // and allow extra retries before a tag is dropped from a round. Best-effort on R106G.
             trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_MAXQVALUE, 8, "max Q value")
             trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_RETRYCOUNT, 3, "inventory retry count")
+            // S2 sessions keep answered tags quiet until the target flips. Toggling A/B each
+            // round makes stragglers re-answer on "scan again" passes without a session reset.
+            // id 13 verified in the device uhf.jar; effect on R106G firmware unproven, so best-effort.
+            trySetReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_TOGGLETARGET, 1, "toggle target")
             // Module beeper off: the app plays its own throttled tones, doubling beeps wastes
             // battery and drowns the geiger cadence in Find mode.
             trySetReaderParameter(radio, UHFService.PARAMETER_SOUND, 0, "module beeper")

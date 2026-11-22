@@ -752,7 +752,7 @@ class TallyActivity : AppCompatActivity() {
                 return@launch
             }
             barcodeConfirmListening = true
-            sheetBinding.barcodeConfirmButton.text = "Waiting for barcode… press trigger · tap to cancel"
+            sheetBinding.barcodeConfirmButton.text = "Waiting for barcode… tap to cancel"
             sheetBinding.barcodeConfirmStatus.text = "Aim at the missing item's barcode or HUID and press the trigger."
         }
     }
