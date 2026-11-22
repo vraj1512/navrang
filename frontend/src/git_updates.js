@@ -2882,7 +2882,8 @@ const GIT_UPDATES = [
   {date:"2026-11-22",updates:[
     {type:"feat",title:"feat(tally): category-scoped stock tallies — pick one or more ERP categories (e.g. Chain) and count only those items",commit:"11e673bf"},
     {type:"feat",title:"feat(scanner): category tally picker on the SEUIC gun with live per-category counts, whole-shop default",commit:"56d936d5"},
-    {type:"feat",title:"feat(scanner): OEM-style continuous scan — keeps firing until Stop, 5-min no-new-tag safety net, tag-ID read progress",commit:"56d936d5"}
+    {type:"feat",title:"feat(scanner): OEM-style continuous scan — keeps firing until Stop, 5-min no-new-tag safety net, tag-ID read progress",commit:"56d936d5"},
+    {type:"feat",title:"feat(huid): BIS live autofill on stock entry — typing a HUID auto-checks BIS, fills weight/date/centre/category/purity and auto-saves the verification (single add, batch, old-stock import)",commit:"f1d583b5"}
   ]},
 ];
 export default GIT_UPDATES;
