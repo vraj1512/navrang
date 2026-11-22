@@ -1062,6 +1062,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.11.0',
+    date: '2026-11-22',
+    title: 'Security Overhaul: Real IPs, New Locks, Human Check on Tracking',
+    changes: [
+      {
+        emoji: '🚪',
+        what: 'The ERP now sees who is really knocking',
+        eli5: 'Every visitor passes through two doormen (Cloudflare and nginx) before reaching the ERP, and the ERP only ever saw the doorman\u2019s face, so all 1,241 requests in the log looked like they came from one person. That meant one loud visitor could use up the whole "30 requests per minute" allowance for everybody. Now the doorman writes the visitor\u2019s real address on a slip (X-Real-IP), and the ERP reads it, but only when the slip comes from its own doormen, never from a stranger. Limits, login records and audit logs now count each visitor separately.',
+      },
+      {
+        emoji: '🧱',
+        what: 'Old padlocks swapped for new ones',
+        eli5: 'The software building blocks the ERP stands on had known cracks that researchers published: the photo library (Pillow) had 91 published issues, the upload reader 12, and the browser\u2019s axios messenger 12. We upgraded about 25 backend blocks (photo library, upload reader, web framework, database drivers, PDF maker) and the frontend messenger, and removed an unused block (zod) entirely. Both "critical" warnings in the frontend are gone. Everything was re-tested: 1,933 backend checks and all 56 frontend checks pass, and invoice PDFs still render exactly the same.',
+      },
+      {
+        emoji: '🧑\u200d🤝\u200d🧑',
+        what: 'Order tracking gets a human check and a strict queue',
+        eli5: 'The public "track my order" page had no queue limit at all, so a robot could try thousands of order-number and phone combinations to fish out customer orders. It now allows only 10 tries per minute per visitor, and delivery-confirmation links get the same 10-per-minute rule (printed QR codes keep working, no puzzle there). The tracking page can also show a Cloudflare "I am human" tick-box: it stays hidden until the admin adds the two Turnstile keys in settings, then every tracking request must pass it. No keys set means nothing changes for customers today.',
+      },
+      {
+        emoji: '🏬',
+        what: 'Search stays inside your shop, plus small padlocks',
+        eli5: 'The top search bar looked through customers, suppliers and stock from ALL firms even when you were logged into one shop; now it only shows your own shop\u2019s things, like every other screen. A few small locks too: catalogue search treats what you type as plain text (a "." no longer means "any letter" to the database), the WhatsApp webhook refuses messages when its secret stamp is not configured instead of waving everyone through, uploaded photos are labelled by what they actually are (a PNG renamed .jpg is stored as a PNG), and the visitor-counting notebook now forgets old pages so it cannot grow forever.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

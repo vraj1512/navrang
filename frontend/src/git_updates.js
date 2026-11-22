@@ -2890,5 +2890,12 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(huid): BIS Manak voucher weight recovery — old, current and future HUID weights fetched from delivery vouchers and verified against local pieces (v2.10.2)",commit:"34a722c2"},
     {type:"fix",title:"fix(huid): BIS portal captcha solved reliably (plain OCR prompt, 4-8 chars), Recover weights runs in 40-piece chunks (no Network Error), transient portal failures retry in 1h not 7d (v2.10.3)",commit:"127c000c"}
   ]},
+  {date:"2026-11-22",updates:[
+    {type:"fix",title:"fix(security): real client IP via trusted X-Real-IP middleware (outermost ASGI) + stale rate-limit key eviction — per-visitor limits, sessions and audit logs see true IPs (v2.11.0)",commit:"2b6ac47f"},
+    {type:"fix",title:"fix(deps): backend CVE bumps — Pillow 12.3.0, python-multipart 0.0.34, fastapi 0.165/starlette 1.10, pymongo 4.20.1, cryptography 50.0.2, weasyprint 70 (v2.11.0)",commit:"c066cb1f"},
+    {type:"fix",title:"fix(deps): frontend axios 1.21.1, npm audit fix (48→26 vulns, both criticals cleared), removed unused zod (v2.11.0)",commit:"b107fff1"},
+    {type:"feat",title:"feat(security): order tracking 10/min per visitor + optional Cloudflare Turnstile human check (activates when both keys set), delivery confirm 10/min (v2.11.0)",commit:"1179abd2"},
+    {type:"fix",title:"fix(security): firm-scoped global search, escaped catalog regex, fail-closed WhatsApp webhook signature, magic-byte upload ContentType, explicit .env ignores (v2.11.0)",commit:"c865ca4d"}
+  ]},
 ];
 export default GIT_UPDATES;
