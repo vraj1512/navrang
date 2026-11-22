@@ -3,6 +3,8 @@ package com.navrang.rfidscanner.ui.verify
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.app.AlertDialog
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -33,6 +35,7 @@ class VerifyActivity : AppCompatActivity() {
     private var scannerOwnerToken = 0L
     private var isScanning = false
     private var barcodeListening = false
+    private var loadGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +48,17 @@ class VerifyActivity : AppCompatActivity() {
             binding.scanButton.isEnabled = false
         }
         binding.loadButton.setOnClickListener { loadItem() }
+        binding.tagNumber.setOnEditorActionListener { v, actionId, event ->
+            val enter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER
+            val enterDown = enter && event!!.action == KeyEvent.ACTION_DOWN
+            val enterUp = enter && event!!.action == KeyEvent.ACTION_UP
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO || enterDown) {
+                // This device's IME delivers only the DOWN event to the listener, so
+                // act on DOWN (deferred past IME key handling) and swallow the UP.
+                v.post { loadItem() }
+                true
+            } else enterUp
+        }
         binding.scanButton.setOnClickListener { scanAndVerify() }
         // HUID fallback: the same gun's 2D imager reads the barcode when RFID won't.
         binding.barcodeButton.setOnClickListener { scanBarcode() }
@@ -92,12 +106,18 @@ class VerifyActivity : AppCompatActivity() {
     private fun loadItem() {
         selectedTag = null
         binding.scanButton.isEnabled = false
+        hideKeyboard()
+        // A new load invalidates the previous product: never leave the old photo
+        // and summary on screen while the new search runs or after it fails.
+        resetProductView()
         val query = binding.tagNumber.text?.toString()?.trim().orEmpty()
         if (query.isBlank()) { binding.result.text = "Enter a tag number or HUID."; return }
         binding.loadButton.busy(true)
+        val generation = ++loadGeneration
         lifecycleScope.launch {
             runCatching { container.rfidRepository.search(query) }
                 .onSuccess { items ->
+                    if (generation != loadGeneration) return@onSuccess
                     when {
                         items.isEmpty() -> binding.result.text = "No ERP product matches $query."
                         items.size == 1 -> selectItem(items.single())
@@ -108,9 +128,22 @@ class VerifyActivity : AppCompatActivity() {
                             .show()
                     }
                 }
-                .onFailure { showError(it) }
-            binding.loadButton.busy(false)
+                .onFailure { if (generation == loadGeneration) showError(it) }
+            if (generation == loadGeneration) binding.loadButton.busy(false)
         }
+    }
+
+    private fun resetProductView() {
+        binding.itemImage.setImageDrawable(null)
+        binding.itemImage.visibility = View.GONE
+        binding.imageNote.visibility = View.GONE
+        binding.itemSummary.text = "Search for one printed product tag to begin."
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(binding.tagNumber.windowToken, 0)
+        binding.tagNumber.clearFocus()
     }
 
     private fun selectItem(item: StockItemDto) {
@@ -118,8 +151,29 @@ class VerifyActivity : AppCompatActivity() {
         isScanning = false
         binding.tagNumber.setText(item.tagNumber.toString())
         selectedTag = item.tagNumber
-        binding.itemImage.visibility = View.VISIBLE
-        binding.itemImage.load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
+        val imageUrl = apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())
+        if (imageUrl != null) {
+            binding.itemImage.visibility = View.VISIBLE
+            binding.imageNote.visibility = View.GONE
+            binding.itemImage.load(imageUrl) {
+                crossfade(true)
+                listener(
+                    onSuccess = { _, _ ->
+                        binding.imageNote.visibility = View.GONE
+                        // Bring the photo into view: staff must see the exact product
+                        // before sticking the tag, not a keyboard or the search box.
+                        binding.root.post { binding.root.smoothScrollTo(0, binding.itemImage.top) }
+                    },
+                    onError = { _, _ ->
+                        binding.itemImage.visibility = View.GONE
+                        binding.imageNote.visibility = View.VISIBLE
+                    },
+                )
+            }
+        } else {
+            binding.itemImage.visibility = View.GONE
+            binding.imageNote.visibility = View.VISIBLE
+        }
         binding.itemSummary.text = "#${item.tagNumber}  ·  ${item.itemName}\n${item.metal} ${item.purity}  ·  ${item.category}  ·  ${"%.3f".format(item.netWeightGrams)} g\nHUID ${item.huid ?: "—"}\nExpected EPC ${EpcCodec.forTag(item.tagNumber)}"
         val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
         val alreadyComplete = item.tagWorkflowState == "attached_tallied"
@@ -190,6 +244,8 @@ class VerifyActivity : AppCompatActivity() {
         super.onPause()
         if (barcodeListening) {
             barcodeListening = false
+            binding.barcodeButton.text = "Scan barcode / HUID"
+            binding.barcodeButton.setOnClickListener { scanBarcode() }
             lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
         }
         if (isScanning) {

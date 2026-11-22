@@ -10,7 +10,7 @@
         android:id="@+id/item_image"
         android:layout_width="84dp"
         android:layout_height="84dp"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:background="@color/surface_alt"
         android:contentDescription="Product image" />
 
