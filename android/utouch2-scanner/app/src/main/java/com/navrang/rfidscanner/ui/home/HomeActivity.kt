@@ -17,6 +17,7 @@ import com.navrang.rfidscanner.ui.verify.VerifyActivity
 import com.navrang.rfidscanner.ui.batch.VerifyBatchActivity
 import com.navrang.rfidscanner.ui.location.NameLocationActivity
 import com.navrang.rfidscanner.scanner.ScannerDiagnostics
+import com.navrang.rfidscanner.scanner.SeuicMisc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,20 +71,24 @@ class HomeActivity : AppCompatActivity() {
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
         val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        if (level < 0 || scale <= 0) return
-        val percent = level * 100 / scale
         val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        // SEUIC docks can report nonsense levels (0%, 200%): trust the charge state, not the number.
-        binding.batteryStatus.text = when {
-            charging && percent in 1..100 -> "$percent% · charging"
-            charging -> "On power"
-            percent in 1..100 -> "$percent%"
-            else -> "—"
+        val mainPct = if (level >= 0 && scale > 0) (level * 100 / scale).takeIf { it in 1..100 } else null
+        lifecycleScope.launch {
+            // The CRUISE2 grip pack powers the UHF radio; the main-pack broadcast can read 1%
+            // while docked. miscservice reads the real grip gauge, so prefer it when present.
+            val grip = withContext(Dispatchers.IO) { runCatching { SeuicMisc.gripBatteryPercent() }.getOrNull() }
+            val pct = grip ?: mainPct
+            binding.batteryStatus.text = when {
+                pct != null && charging -> "$pct% · charging"
+                pct != null -> "$pct%"
+                charging -> "On power"
+                else -> "—"
+            }
+            binding.batteryStatus.setTextColor(
+                getColor(if (pct != null && pct <= 15 && !charging) com.navrang.rfidscanner.R.color.signal_red else com.navrang.rfidscanner.R.color.surface),
+            )
         }
-        binding.batteryStatus.setTextColor(
-            getColor(if (percent in 1..15 && !charging) com.navrang.rfidscanner.R.color.signal_red else com.navrang.rfidscanner.R.color.surface),
-        )
     }
 
 }

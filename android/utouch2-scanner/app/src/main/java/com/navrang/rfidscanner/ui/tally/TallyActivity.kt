@@ -69,6 +69,9 @@ class TallyActivity : AppCompatActivity() {
     private val liveFound = linkedSetOf<String>()
     private val liveOutside = linkedSetOf<String>()
     @Volatile private var lastLiveMatchAt = 0L
+    private var barcodeConfirmSheet: BottomSheetDialog? = null
+    private var barcodeConfirmBinding: BottomSheetMissingItemsBinding? = null
+    private var barcodeConfirmListening = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -710,6 +713,14 @@ class TallyActivity : AppCompatActivity() {
         sheetBinding.missingItemsRecycler.adapter = adapter
         sheetBinding.missingItemsRecycler.layoutManager = LinearLayoutManager(this)
         sheetBinding.closeSheetButton.setOnClickListener { dialog.dismiss() }
+        // Barcode fallback: RFID can't read through metal; the 2D imager can read the HUID.
+        // Ticks the item off locally only - the ERP missing list clears when its tag reads.
+        barcodeConfirmSheet = dialog
+        barcodeConfirmBinding = sheetBinding
+        sheetBinding.barcodeConfirmButton.visibility =
+            if (container.barcodeScanner.available) View.VISIBLE else View.GONE
+        sheetBinding.barcodeConfirmButton.setOnClickListener { startBarcodeConfirm() }
+        dialog.setOnDismissListener { stopBarcodeConfirm() }
         adapter.submitList(missing.map { item ->
             MissingItemWithImages(
                 tagNumber = item.tagNumber,
@@ -721,6 +732,95 @@ class TallyActivity : AppCompatActivity() {
         dialog.show()
     }
 
+
+    private fun startBarcodeConfirm() {
+        val sheetBinding = barcodeConfirmBinding ?: return
+        if (barcodeConfirmListening) {
+            // Cancel without tearing down the sheet.
+            barcodeConfirmListening = false
+            sheetBinding.barcodeConfirmButton.text = "Confirm by barcode"
+            sheetBinding.barcodeConfirmStatus.text = "Barcode scan cancelled."
+            lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
+            return
+        }
+        lifecycleScope.launch {
+            val started = withContext(Dispatchers.IO) {
+                container.barcodeScanner.start { barcode -> runOnUiThread { onBarcodeConfirmed(barcode) } }
+            }
+            if (!started) {
+                sheetBinding.barcodeConfirmStatus.text = "Barcode engine unavailable on this device."
+                return@launch
+            }
+            barcodeConfirmListening = true
+            sheetBinding.barcodeConfirmButton.text = "Waiting for barcode… press trigger · tap to cancel"
+            sheetBinding.barcodeConfirmStatus.text = "Aim at the missing item's barcode or HUID and press the trigger."
+        }
+    }
+
+    private fun stopBarcodeConfirm() {
+        if (!barcodeConfirmListening && barcodeConfirmSheet == null) return
+        barcodeConfirmListening = false
+        barcodeConfirmSheet = null
+        barcodeConfirmBinding = null
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
+    }
+
+    private fun onBarcodeConfirmed(barcode: String) {
+        val sheetBinding = barcodeConfirmBinding ?: return
+        barcodeConfirmListening = false
+        sheetBinding.barcodeConfirmButton.text = "Confirm by barcode"
+        val session = localSession
+        if (session == null) {
+            sheetBinding.barcodeConfirmStatus.text = "No active tally to confirm against."
+            return
+        }
+        val clean = barcode.trim()
+        // Fast path: the frozen snapshot already carries HUIDs for most items.
+        val item = session.missingItems().firstOrNull {
+            it.huid?.equals(clean, ignoreCase = true) == true || it.tagNumber.toString() == clean
+        }
+        if (item == null) {
+            sheetBinding.barcodeConfirmStatus.text = "Looking up $clean in ERP…"
+            lifecycleScope.launch {
+                val found = runCatching { container.rfidRepository.search(clean) }.getOrNull()
+                    ?.firstOrNull { candidate ->
+                        session.missingItems().any { it.tagNumber == candidate.tagNumber }
+                    }
+                if (found == null) {
+                    sheetBinding.barcodeConfirmStatus.text =
+                        "$clean is not one of the missing items in this tally."
+                } else {
+                    applyBarcodeFound(session, found.tagNumber, sheetBinding)
+                }
+            }
+            return
+        }
+        applyBarcodeFound(session, item.tagNumber, sheetBinding)
+    }
+
+    private fun applyBarcodeFound(session: LocalTallySession, tagNumber: Long, sheetBinding: BottomSheetMissingItemsBinding) {
+        val item = session.missingItems().firstOrNull { it.tagNumber == tagNumber } ?: return
+        val match = session.observe(item.expectedEpc)
+        persistLocalSession()
+        renderLive()
+        playRfidReadConfirmation()
+        sheetBinding.barcodeConfirmStatus.text = if (match == LocalTallySession.Match.NEW) {
+            "✓ #$tagNumber ${item.itemName} found by barcode. Counted on this gun; ERP updates when its RFID tag reads."
+        } else {
+            "#$tagNumber was already counted."
+        }
+        // Refresh the missing list in place so the sheet reflects the new count.
+        val adapter = sheetBinding.missingItemsRecycler.adapter as? MissingItemsAdapter
+        adapter?.submitList(session.missingItems().map { missing ->
+            MissingItemWithImages(
+                tagNumber = missing.tagNumber,
+                itemName = missing.itemName,
+                location = missing.shelf ?: missing.location,
+                imageUrl = missing.thumbnailUrl ?: missing.imageUrls.firstOrNull(),
+            )
+        })
+        sheetBinding.missingSheetSubtitle.text = "Find these ${session.missingCount} item(s) and scan again"
+    }
 
     private fun persistLocalSession() {
         val session = localSession ?: return
@@ -789,6 +889,7 @@ class TallyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        stopBarcodeConfirm()
         if (isScanning) {
             container.scanner.requestStop()
         }
@@ -810,6 +911,10 @@ class TallyActivity : AppCompatActivity() {
         SeuicTriggerDiagnostics.observe(event)
         if (event.isSeuicTriggerPress()) {
             when {
+                barcodeConfirmListening -> {
+                    lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.triggerScan() } }
+                    return true
+                }
                 isScanning -> stopScanning()
                 isSaving -> return super.dispatchKeyEvent(event)
                 pendingBatchId != null && binding.scanButton.isEnabled -> savePendingBatch()

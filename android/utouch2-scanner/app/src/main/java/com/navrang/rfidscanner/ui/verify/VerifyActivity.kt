@@ -32,6 +32,7 @@ class VerifyActivity : AppCompatActivity() {
     private var selectedTag: Long? = null
     private var scannerOwnerToken = 0L
     private var isScanning = false
+    private var barcodeListening = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,9 +46,46 @@ class VerifyActivity : AppCompatActivity() {
         }
         binding.loadButton.setOnClickListener { loadItem() }
         binding.scanButton.setOnClickListener { scanAndVerify() }
+        // HUID fallback: the same gun's 2D imager reads the barcode when RFID won't.
+        binding.barcodeButton.setOnClickListener { scanBarcode() }
+        binding.barcodeButton.visibility =
+            if (container.barcodeScanner.available) View.VISIBLE else View.GONE
         intent.getLongExtra(EXTRA_TAG_NUMBER, -1).takeIf { it >= 0 }?.let {
             binding.tagNumber.setText(it.toString())
             loadItem()
+        }
+    }
+
+    private fun scanBarcode() {
+        if (barcodeListening) return
+        binding.result.text = "Aim at the barcode or QR on the tag, then press the trigger."
+        lifecycleScope.launch {
+            val started = withContext(Dispatchers.IO) {
+                container.barcodeScanner.start { barcode ->
+                    runOnUiThread {
+                        barcodeListening = false
+                        binding.barcodeButton.text = "Scan barcode / HUID"
+                        binding.barcodeButton.setOnClickListener { scanBarcode() }
+                        binding.tagNumber.setText(barcode)
+                        playRfidReadConfirmation()
+                        loadItem()
+                        lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
+                    }
+                }
+            }
+            if (!started) {
+                binding.result.text = "Barcode engine unavailable on this device. Type the HUID instead."
+                return@launch
+            }
+            barcodeListening = true
+            binding.barcodeButton.text = "Waiting for barcode… tap to cancel"
+            binding.barcodeButton.setOnClickListener {
+                barcodeListening = false
+                binding.barcodeButton.text = "Scan barcode / HUID"
+                binding.barcodeButton.setOnClickListener { scanBarcode() }
+                binding.result.text = "Barcode scan cancelled."
+                lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
+            }
         }
     }
 
@@ -150,6 +188,10 @@ class VerifyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (barcodeListening) {
+            barcodeListening = false
+            lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.stop() } }
+        }
         if (isScanning) {
             container.scanner.requestStop()
         }
@@ -169,9 +211,15 @@ class VerifyActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
-        if (event.isSeuicTriggerPress() && !isScanning && binding.scanButton.isEnabled && selectedTag != null) {
-            scanAndVerify()
-            return true
+        if (event.isSeuicTriggerPress()) {
+            if (barcodeListening) {
+                lifecycleScope.launch(Dispatchers.IO) { runCatching { container.barcodeScanner.triggerScan() } }
+                return true
+            }
+            if (!isScanning && binding.scanButton.isEnabled && selectedTag != null) {
+                scanAndVerify()
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
