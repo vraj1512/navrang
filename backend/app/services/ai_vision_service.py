@@ -280,9 +280,12 @@ async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict
         await http_client.aclose()
 
 
-async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Dict:
+async def _detect_via_openai_vision(image_base64: str, system_prompt: str, *, media_type: str = "image/jpeg") -> Dict:
     """
     🚨 CRITICAL FIX #17: Detect jewelry using OpenAI GPT-4 Vision with timeout protection.
+
+    media_type must match the actual bytes: Claude-backed gateways reject a
+    PNG sent as image/jpeg (BIS portal captchas are PNG).
     """
     from openai import AsyncOpenAI
     import json
@@ -320,7 +323,7 @@ async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Di
                         {
                             "type": "image_url",
                             "image_url": {
-                                "url": f"data:image/jpeg;base64,{image_base64}",
+                                "url": f"data:{media_type};base64,{image_base64}",
                                 "detail": "high"
                             }
                         }
