@@ -750,11 +750,32 @@ async def huid_nightly_recheck_job():
             checked += 1
             if str(bis.get("bis_status") or "").lower() in {"sold", "melted", "damaged", "melted/damaged"}:
                 alerts += 1
+
+        # Voucher weight sweep: fill weights BIS Care returns as NA for old
+        # pieces from our own portal delivery vouchers (warn-only fallback).
+        weights_recovered = weight_jobs = 0
+        try:
+            from app.routers.huid import sweep_voucher_weights
+
+            sweep = await sweep_voucher_weights(limit=30)
+            weights_recovered = int(sweep.get("recovered") or 0)
+            weight_jobs = int(sweep.get("weight_jobs") or 0)
+        except ImportError:
+            pass  # portal service not deployed yet
+        except Exception as exc:
+            logging.warning("[HUID] voucher weight sweep failed: %s", exc)
+
         logging.info(
-            "[AUDIT:END] Job=%s checked=%s failed=%s alerts=%s",
-            job_name, checked, failed, alerts,
+            "[AUDIT:END] Job=%s checked=%s failed=%s alerts=%s weights_recovered=%s weight_jobs=%s",
+            job_name, checked, failed, alerts, weights_recovered, weight_jobs,
         )
-        return {"checked": checked, "failed": failed, "alerts": alerts}
+        return {
+            "checked": checked,
+            "failed": failed,
+            "alerts": alerts,
+            "weights_recovered": weights_recovered,
+            "weight_jobs": weight_jobs,
+        }
     except Exception as exc:
         logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
         return {}

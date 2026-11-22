@@ -6,6 +6,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import { BisBadge, BisDetailModal, BisFormResult } from '../components/huid/BisVerification';
+import BisPortalCard from '../components/huid/BisPortalCard';
 
 const PURITY_LABELS = { '916': '916 · 22K', '833': '833 · 20K', '750': '750 · 18K' };
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
@@ -488,6 +489,9 @@ export default function HUIDManager() {
               {alerts.length > 5 && <p className="text-xs text-destructive mt-1">+{alerts.length - 5} more</p>}
             </div>
           )}
+
+          {/* ── BIS Portal weight recovery (admin) ── */}
+          {isAdmin && <BisPortalCard />}
 
           {/* ── Add Form ── */}
           <div className="bg-card rounded-card border border-stone-100 shadow-card p-5">

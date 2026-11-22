@@ -96,6 +96,18 @@ class Config:
     BIS_API_EMAIL: str = os.getenv('BIS_API_EMAIL', '')
     BIS_API_PASSWORD: str = os.getenv('BIS_API_PASSWORD', '')
 
+    # ============ BIS MANAK JEWELLER PORTAL (delivery-voucher weights) ============
+    # Portal login credentials are stored encrypted in Mongo (bis_portal_settings);
+    # these env vars are only a fallback when no settings doc exists.
+    # BIS_PORTAL_SECRET seeds the Fernet key for the stored portal password.
+    # When empty, the key is derived from JWT_SECRET_KEY instead (documented
+    # fallback in app/services/bis_portal_service.py). Never reuses the gallery key.
+    BIS_PORTAL_SECRET: str = os.getenv('BIS_PORTAL_SECRET', '')
+    BIS_PORTAL_USERNAME: str = os.getenv('BIS_PORTAL_USERNAME', '')
+    BIS_PORTAL_PASSWORD: str = os.getenv('BIS_PORTAL_PASSWORD', '')
+    BIS_PORTAL_CML_NO: str = os.getenv('BIS_PORTAL_CML_NO', '7817084')
+    BIS_PORTAL_OUTLET_ID: str = os.getenv('BIS_PORTAL_OUTLET_ID', '9703')
+
     # ============ CLOUDFLARE R2 STORAGE ============
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
     R2_ACCESS_KEY_ID: str = os.getenv('R2_ACCESS_KEY_ID', '')

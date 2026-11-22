@@ -1,0 +1,236 @@
+import React, { useState } from 'react';
+import { ChevronDown, ChevronRight, Globe, RefreshCw, Download } from 'lucide-react';
+import { get, getApiErrorMessage, post, put } from '../../utils/api';
+import { toast } from 'sonner';
+
+const DEFAULT_SETTINGS = {
+  username: '', password: '', cml_no: '7817084', outlet_id: '9703', enabled: false,
+};
+
+/**
+ * Admin-only BIS Portal (weight recovery) card for HUID Manager.
+ * Collapsed by default; expanding loads the portal status/settings.
+ * The password is write-only: an empty field keeps the stored one.
+ * Backend endpoints may not be deployed yet — every call fails soft.
+ */
+export default function BisPortalCard() {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState(null);       // raw GET /status payload
+  const [statusError, setStatusError] = useState('');
+  const [loadingStatus, setLoadingStatus] = useState(false);
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS });
+  const [saving, setSaving] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  async function loadStatus() {
+    setLoadingStatus(true);
+    setStatusError('');
+    try {
+      const res = await get('/huid-entries/bis-portal/status');
+      const d = res.data || res;
+      setStatus(d);
+      const s = d.settings || d;
+      setSettings(prev => ({
+        ...prev,
+        username: s.username || '',
+        password: '', // never prefill: write-only
+        cml_no: s.cml_no || DEFAULT_SETTINGS.cml_no,
+        outlet_id: s.outlet_id || DEFAULT_SETTINGS.outlet_id,
+        enabled: !!s.enabled,
+      }));
+    } catch (err) {
+      // 404 while the backend rolls out, or portal simply not configured.
+      setStatusError(getApiErrorMessage(err, 'BIS Portal status unavailable'));
+    } finally {
+      setLoadingStatus(false);
+    }
+  }
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && !status && !loadingStatus) loadStatus();
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        username: settings.username.trim(),
+        cml_no: settings.cml_no.trim() || DEFAULT_SETTINGS.cml_no,
+        outlet_id: settings.outlet_id.trim() || DEFAULT_SETTINGS.outlet_id,
+        enabled: settings.enabled,
+      };
+      // Empty password = keep the stored one (backend keeps encrypted copy).
+      if (settings.password) payload.password = settings.password;
+      const res = await put('/huid-entries/bis-portal/settings', payload);
+      const d = res.data || res;
+      setStatus(prev => ({ ...(prev || {}), ...d, settings: undefined }));
+      setSettings(prev => ({ ...prev, password: '' }));
+      toast.success('BIS Portal settings saved');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to save BIS Portal settings'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function recoverWeights() {
+    setRecovering(true);
+    try {
+      const res = await post('/huid-entries/bis-portal/recover-weights', { limit: 200 }, { timeout: 120000 });
+      const d = res.data || res;
+      const n = d.recovered ?? d.updated ?? d.count;
+      toast.success(n != null ? `Recovered weights for ${n} HUID${n === 1 ? '' : 's'}` : 'Weight recovery finished');
+      loadStatus();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Weight recovery failed'));
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  async function syncRecent() {
+    setSyncing(true);
+    try {
+      const res = await post('/huid-entries/bis-portal/sync-recent', {}, { timeout: 120000 });
+      const d = res.data || res;
+      const n = d.synced ?? d.vouchers ?? d.count;
+      toast.success(n != null ? `Synced ${n} recent voucher${n === 1 ? '' : 's'}` : 'Recent voucher sync finished');
+      loadStatus();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Voucher sync failed'));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  const busy = recovering || syncing;
+  const inp = 'border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] w-full bg-white';
+  const lbl = 'text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block';
+
+  return (
+    <div className="bg-card rounded-card border border-stone-100 shadow-card">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 p-4 text-left"
+      >
+        <span className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+          <Globe size={15} className="text-[hsl(var(--success))]" />
+          BIS Portal (weight recovery)
+          {status && (
+            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+              status.enabled
+                ? 'bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'
+                : 'bg-stone-100 text-stone-500 dark:text-stone-400'
+            }`}>
+              {status.enabled ? 'Enabled' : 'Disabled'}
+            </span>
+          )}
+        </span>
+        {open ? <ChevronDown size={16} className="text-stone-400" /> : <ChevronRight size={16} className="text-stone-400" />}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4 space-y-4">
+          {loadingStatus && <p className="text-xs text-stone-500 dark:text-stone-400">Loading portal status…</p>}
+          {statusError && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              {statusError}. You can still save settings below.
+            </p>
+          )}
+          {status?.last_sync_at && (
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Last voucher sync: {String(status.last_sync_at).slice(0, 16).replace('T', ' ')}
+            </p>
+          )}
+
+          {/* Settings */}
+          <form onSubmit={saveSettings} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <label className={lbl}>Portal username (email)</label>
+                <input
+                  value={settings.username}
+                  onChange={e => setSettings(p => ({ ...p, username: e.target.value }))}
+                  placeholder="portal login email"
+                  autoComplete="off"
+                  className={inp}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className={lbl}>Portal password</label>
+                <input
+                  type="password"
+                  value={settings.password}
+                  onChange={e => setSettings(p => ({ ...p, password: e.target.value }))}
+                  placeholder="unchanged"
+                  autoComplete="new-password"
+                  className={inp}
+                />
+                <p className="text-xs text-stone-400 mt-1">Leave empty to keep the stored password.</p>
+              </div>
+              <div>
+                <label className={lbl}>CML no</label>
+                <input
+                  value={settings.cml_no}
+                  onChange={e => setSettings(p => ({ ...p, cml_no: e.target.value }))}
+                  className={inp}
+                />
+              </div>
+              <div>
+                <label className={lbl}>Outlet ID</label>
+                <input
+                  value={settings.outlet_id}
+                  onChange={e => setSettings(p => ({ ...p, outlet_id: e.target.value }))}
+                  className={inp}
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
+              <input
+                type="checkbox"
+                checked={settings.enabled}
+                onChange={e => setSettings(p => ({ ...p, enabled: e.target.checked }))}
+              />
+              Enable portal weight recovery
+            </label>
+            <button
+              type="submit"
+              disabled={saving}
+              className="w-full bg-[hsl(var(--success))] text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-50 transition-colors"
+            >
+              {saving ? 'Saving…' : 'Save portal settings'}
+            </button>
+          </form>
+
+          {/* Actions */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={recoverWeights}
+              disabled={busy}
+              className="flex-1 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+            >
+              <Download size={14} className={recovering ? 'animate-pulse' : ''} />
+              {recovering ? 'Recovering…' : 'Recover weights'}
+            </button>
+            <button
+              type="button"
+              onClick={syncRecent}
+              disabled={busy}
+              className="flex-1 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+              {syncing ? 'Syncing…' : 'Sync recent vouchers'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

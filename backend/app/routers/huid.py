@@ -26,7 +26,7 @@ from app.dependencies import (
     require_stock_view,
 )
 from app.utils.audit import create_audit_log
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import (
     merge_huid_categories,
@@ -457,10 +457,17 @@ class HuidBulkVerifyRequest(BaseModel):
     huids: Optional[List[str]] = Field(None, max_length=100)
 
 
+# Voucher-weight recovery: BIS Care returns weight=NA for old pieces, so the
+# exact weight is fetched from our own BIS portal delivery vouchers instead.
+WEIGHT_RECOVERY_BACKOFF_SECONDS = 7 * 24 * 3600
+PORTAL_DEFAULT_CML_NO = "7817084"
+
+
 def _verification_summary(doc: Optional[dict]) -> Optional[dict]:
     """Compact per-row badge payload; never leaks the raw BIS blob or paths."""
     if not doc:
         return None
+    bis = doc.get("bis") or {}
     return {
         "found": bool(doc.get("found")),
         "checked_at": doc.get("checked_at"),
@@ -468,6 +475,8 @@ def _verification_summary(doc: Optional[dict]) -> Optional[dict]:
         "bis_status": doc.get("bis_status") or "",
         "has_images": bool(doc.get("has_images")),
         "alert": str(doc.get("bis_status") or "").strip().lower() in ALERT_STATUSES,
+        "weight_source": bis.get("weight_source") or ("bis" if bis.get("weight_grams") is not None else None),
+        "weight_recovery": doc.get("weight_recovery"),
     }
 
 
@@ -507,6 +516,166 @@ async def _store_verification(huid: str, result: dict, local: Optional[dict], us
     return doc
 
 
+async def _record_weight_recovery(doc: dict, status: str, error: Optional[str] = None) -> None:
+    """Persist one recovery attempt marker (7-day backoff anchor)."""
+    marker = {"status": status, "attempted_at_epoch": datetime.now(timezone.utc).timestamp()}
+    if error:
+        marker["error"] = str(error)[:300]
+    doc["weight_recovery"] = marker
+    await database.db.huid_verifications.update_one(
+        {"huid": doc.get("huid")}, {"$set": {"weight_recovery": marker}}
+    )
+
+
+async def _apply_voucher_weight(doc: dict, weights: Optional[dict], *, local: Optional[dict] = None) -> bool:
+    """Apply a fetched voucher weight map to one verification doc. weights=None
+    means the job's voucher fetch failed. Mutates doc in place and persists."""
+    now = datetime.now(timezone.utc).timestamp()
+    bis = doc.get("bis") or {}
+    huid = normalize_huid(doc.get("huid"))
+    weight = None if weights is None else weights.get(huid)
+    if weight is None:
+        status = "error" if weights is None else "not_on_voucher"
+        await _record_weight_recovery(doc, status, "voucher fetch failed" if weights is None else None)
+        return False
+    weight = float(weight)
+    bis["weight_grams"] = weight
+    bis["weight_source"] = "delivery_voucher"
+    if local is None:
+        local = await database.db.huid_entries.find_one({"huid": huid, "deleted_at": None})
+    mismatches = compare_with_local(bis, local) if local else (doc.get("mismatches") or [])
+    doc["mismatches"] = mismatches
+    marker = {"status": "ok", "attempted_at_epoch": now}
+    doc["weight_recovery"] = marker
+    await database.db.huid_verifications.update_one(
+        {"huid": huid},
+        {"$set": {
+            "bis.weight_grams": weight,
+            "bis.weight_source": "delivery_voucher",
+            "mismatches": mismatches,
+            "weight_recovery": marker,
+        }},
+    )
+    return True
+
+
+async def _recover_voucher_weight(doc: dict, *, local: Optional[dict] = None) -> bool:
+    """Warn-only fallback: fill bis.weight_grams from our BIS portal delivery
+    voucher when BIS Care returned no weight. Never raises, never blocks a
+    verification. Returns True only when a weight was recovered."""
+    try:
+        bis = doc.get("bis") or {}
+        if not doc.get("found") or bis.get("weight_grams") is not None:
+            return False
+        job_no = str(bis.get("job_no") or "").strip()
+        request_no = str(bis.get("request_no") or "").strip()
+        if not job_no or not request_no:
+            return False
+        try:
+            from app.services import bis_portal_service as portal_module
+        except ImportError:
+            return False
+
+        marker = doc.get("weight_recovery")
+        if marker is None:
+            # Fresh _store_verification docs omit persisted fields; read the
+            # stored marker so a forced re-verify cannot dodge the backoff.
+            stored = await database.db.huid_verifications.find_one({"huid": doc.get("huid")})
+            marker = (stored or {}).get("weight_recovery")
+        if marker:
+            last = float(marker.get("attempted_at_epoch") or 0)
+            if marker.get("status") != "ok" and (
+                datetime.now(timezone.utc).timestamp() - last < WEIGHT_RECOVERY_BACKOFF_SECONDS
+            ):
+                return False
+
+        settings = await portal_module.get_portal_settings() or {}
+        cml_no = str(settings.get("cml_no") or PORTAL_DEFAULT_CML_NO).strip()
+        if str(bis.get("jeweller_regno") or "").strip() != cml_no:
+            return False
+
+        try:
+            weights = await portal_module.bis_portal_service.fetch_voucher_weights(
+                job_no, request_no, bis.get("material") or "Gold"
+            )
+        except portal_module.BisPortalAuthError as exc:
+            await _record_weight_recovery(doc, "unavailable", exc)
+            return False
+        except portal_module.BisPortalError as exc:
+            await _record_weight_recovery(doc, "error", exc)
+            return False
+        return await _apply_voucher_weight(doc, weights or {}, local=local)
+    except Exception:
+        # Recovery is best-effort; a portal/DB hiccup must never break verify.
+        return False
+
+
+def _weight_sweep_query(cml_no: str, now_epoch: float) -> dict:
+    """Docs eligible for a voucher-weight sweep (shared: nightly + manual)."""
+    return {
+        "found": True,
+        "bis.weight_grams": None,
+        "bis.jeweller_regno": cml_no,
+        "bis.job_no": {"$nin": [None, ""]},
+        "$or": [
+            {"weight_recovery": {"$exists": False}},
+            {"weight_recovery": None},
+            {"weight_recovery.attempted_at_epoch": {"$lt": now_epoch - WEIGHT_RECOVERY_BACKOFF_SECONDS}},
+        ],
+    }
+
+
+async def sweep_voucher_weights(*, huids: Optional[list] = None, limit: int = 50) -> dict:
+    """Grouped voucher-weight sweep shared by the nightly job and the admin
+    recover-weights endpoint. One fetch_jobs_weights call for all jobs."""
+    from app.services.bis_portal_service import bis_portal_service, get_portal_settings
+
+    empty = {"recovered": 0, "not_on_voucher": 0, "errors": 0, "attempted": 0, "weight_jobs": 0}
+    status = await bis_portal_service.status()
+    if not status.get("configured") or not status.get("enabled", True):
+        return {**empty, "skipped": True}
+    settings = await get_portal_settings() or {}
+    cml_no = str(settings.get("cml_no") or PORTAL_DEFAULT_CML_NO).strip()
+    query = _weight_sweep_query(cml_no, datetime.now(timezone.utc).timestamp())
+    if huids:
+        query["huid"] = {"$in": list(huids)}
+    docs = await database.db.huid_verifications.find(query).sort(
+        "checked_at_epoch", 1
+    ).to_list(length=limit)
+    if not docs:
+        return empty
+
+    groups: dict = {}
+    for doc in docs:
+        bis = doc.get("bis") or {}
+        key = (bis.get("job_no"), bis.get("request_no"), bis.get("material") or "Gold")
+        groups.setdefault(key, []).append(doc)
+    jobs = [
+        {"job_no": key[0], "request_no": key[1], "material": key[2]}
+        for key in groups
+    ]
+    result = await bis_portal_service.fetch_jobs_weights(jobs)
+    weights_by_job = result.get("weights") or {}
+
+    recovered = not_on_voucher = errors = 0
+    for (job_no, _request_no, _material), group_docs in groups.items():
+        weights = weights_by_job.get(job_no)
+        for doc in group_docs:
+            if await _apply_voucher_weight(doc, weights):
+                recovered += 1
+            elif weights is None:
+                errors += 1
+            else:
+                not_on_voucher += 1
+    return {
+        "recovered": recovered,
+        "not_on_voucher": not_on_voucher,
+        "errors": errors,
+        "attempted": len(docs),
+        "weight_jobs": len(jobs),
+    }
+
+
 async def _cached_verification(huid: str) -> Optional[dict]:
     doc = await database.db.huid_verifications.find_one({"huid": huid})
     if not doc:
@@ -538,6 +707,9 @@ async def _verify_and_store(huid: str, user: dict, *, force: bool = False, local
                         {"huid": huid}, {"$set": {"mismatches": fresh_mismatches}}
                     )
                     cached["mismatches"] = fresh_mismatches
+            # Self-heal old cached docs missing a weight, without a BIS call.
+            if cached.get("found") and (cached.get("bis") or {}).get("weight_grams") is None:
+                await _recover_voucher_weight(cached, local=local)
             cached["cached"] = True
             return cached
 
@@ -549,6 +721,8 @@ async def _verify_and_store(huid: str, user: dict, *, force: bool = False, local
         raise HTTPException(status_code=502, detail=f"BIS verification failed: {exc}")
 
     doc = await _store_verification(huid, result, local, user)
+    if doc.get("found") and (doc.get("bis") or {}).get("weight_grams") is None:
+        await _recover_voucher_weight(doc, local=local)
     await create_audit_log(
         action="verify",
         resource_type="huid_entry",
@@ -596,6 +770,244 @@ async def verify_huid_bulk(
         except HTTPException as exc:
             results.append({"huid": code, "ok": False, "error": str(exc.detail)})
     return {"results": results, "requested": len(codes)}
+
+
+class PortalSettingsRequest(BaseModel):
+    username: str
+    password: Optional[str] = None
+    cml_no: str = PORTAL_DEFAULT_CML_NO
+    outlet_id: Optional[str] = None
+    enabled: bool = True
+
+
+class PortalRecoverWeightsRequest(BaseModel):
+    huids: Optional[List[str]] = Field(None, max_length=100)
+    limit: int = Field(50, ge=1, le=200)
+
+
+class PortalSyncRecentRequest(BaseModel):
+    days: int = Field(15, ge=1, le=15)
+
+
+@router.get("/bis-portal/status")
+async def portal_status(
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """BIS portal connection state plus weight-recovery coverage counts.
+    Flat settings fields merged over status() for the settings UI."""
+    from app.services.bis_portal_service import bis_portal_service, get_portal_settings
+
+    try:
+        status = await bis_portal_service.status()
+        settings = await get_portal_settings() or {}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"BIS portal status failed: {exc}")
+    missing_weight = await database.db.huid_verifications.count_documents(
+        {"found": True, "bis.weight_grams": None}
+    )
+    recovered = await database.db.huid_verifications.count_documents(
+        {"bis.weight_source": "delivery_voucher"}
+    )
+    return {
+        "enabled": False,
+        "username": "",
+        "cml_no": PORTAL_DEFAULT_CML_NO,
+        "outlet_id": "",
+        **{k: settings[k] for k in ("enabled", "username", "cml_no", "outlet_id") if settings.get(k) is not None},
+        **status,
+        "last_sync_at": await _last_portal_sync_at(),
+        "missing_weight": missing_weight,
+        "recovered": recovered,
+    }
+
+
+async def _last_portal_sync_at() -> Optional[str]:
+    docs = await database.db.huid_verifications.find(
+        {"checked_by": "portal-sync"}
+    ).sort("checked_at_epoch", -1).to_list(length=1)
+    return docs[0].get("checked_at") if docs else None
+
+
+@router.put("/bis-portal/settings")
+async def update_portal_settings(
+    payload: PortalSettingsRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Save BIS portal credentials/settings. Password is never echoed back."""
+    from app.services.bis_portal_service import save_portal_settings
+
+    await save_portal_settings(
+        username=payload.username,
+        password=payload.password,
+        cml_no=payload.cml_no,
+        outlet_id=payload.outlet_id,
+        enabled=payload.enabled,
+        user=current_user.get("username") or "",
+    )
+    await create_audit_log(
+        action="update",
+        resource_type="bis_portal_settings",
+        resource_id=payload.cml_no,
+        user=current_user,
+        details={
+            "username": payload.username,
+            "cml_no": payload.cml_no,
+            "outlet_id": payload.outlet_id,
+            "enabled": payload.enabled,
+            "password_changed": bool(payload.password),
+        },
+    )
+    return {
+        "saved": True,
+        "username": payload.username,
+        "cml_no": payload.cml_no,
+        "outlet_id": payload.outlet_id,
+        "enabled": payload.enabled,
+    }
+
+
+@router.post("/bis-portal/recover-weights")
+async def portal_recover_weights(
+    payload: PortalRecoverWeightsRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Manual voucher-weight sweep for old HUIDs whose BIS weight is NA.
+    Grouped per job, spaced inside the portal service. Warn-only."""
+    from app.services.bis_portal_service import BisPortalError
+
+    codes = None
+    if payload.huids:
+        codes = [normalize_huid(c) for c in payload.huids]
+        codes = [c for c in codes if is_valid_huid(c)]
+    try:
+        result = await sweep_voucher_weights(huids=codes, limit=payload.limit)
+    except BisPortalError as exc:
+        raise HTTPException(status_code=502, detail=f"BIS portal sweep failed: {exc}")
+    await create_audit_log(
+        action="recover_weights",
+        resource_type="bis_portal_settings",
+        resource_id=None,
+        user=current_user,
+        details={"huids": codes, "limit": payload.limit, **result},
+    )
+    return result
+
+
+@router.post("/bis-portal/sync-recent")
+async def portal_sync_recent(
+    payload: PortalSyncRecentRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Pull recent completed portal jobs and fill voucher weights. New pieces
+    get a minimal verification doc ONLY when the HUID already exists locally
+    (huid_entries or stock huids[]). Never calls BIS Care (rate discipline)."""
+    from app.services.bis_portal_service import (
+        BisPortalError,
+        bis_portal_service,
+        get_portal_settings,
+    )
+
+    settings = await get_portal_settings() or {}
+    cml_no = str(settings.get("cml_no") or PORTAL_DEFAULT_CML_NO).strip()
+    today = get_ist_now().date()
+    from_date = (today - timedelta(days=payload.days)).strftime("%Y-%m-%d")
+    try:
+        jobs = await bis_portal_service.list_completed_jobs(from_date, today.strftime("%Y-%m-%d"))
+        fetched = await bis_portal_service.fetch_jobs_weights(jobs or [])
+    except BisPortalError as exc:
+        raise HTTPException(status_code=502, detail=f"BIS portal sync failed: {exc}")
+    weights_by_job = fetched.get("weights") or {}
+    errors = fetched.get("errors") or []
+
+    voucher_huids = {h for weights in weights_by_job.values() for h in weights}
+    updated = created = 0
+    if voucher_huids:
+        existing = await database.db.huid_verifications.find(
+            {"huid": {"$in": list(voucher_huids)}}
+        ).to_list(length=len(voucher_huids))
+        existing_by_huid = {d.get("huid"): d for d in existing}
+        local_entries = await database.db.huid_entries.find(
+            {"huid": {"$in": list(voucher_huids)}, "deleted_at": None}
+        ).to_list(length=len(voucher_huids))
+        local_by_huid = {e.get("huid"): e for e in local_entries}
+        stock_items = await database.db.stock_items.find(
+            {"huids.huid": {"$in": list(voucher_huids)}}
+        ).to_list(length=2000)
+        stock_pieces = {}
+        for item in stock_items:
+            for piece in item.get("huids") or []:
+                code = normalize_huid(piece.get("huid"))
+                stock_pieces.setdefault(code, piece)
+
+        for job in jobs or []:
+            job_no = str(job.get("jobNo") or job.get("job_no") or "").strip()
+            request_no = str(job.get("requestNo") or job.get("request_no") or "").strip()
+            material = job.get("materialCategory") or job.get("material") or "Gold"
+            for raw_huid, weight in (weights_by_job.get(job_no) or {}).items():
+                code = normalize_huid(raw_huid)
+                existing_doc = existing_by_huid.get(code)
+                if existing_doc is not None:
+                    if existing_doc.get("found") and (existing_doc.get("bis") or {}).get("weight_grams") is None:
+                        local = local_by_huid.get(code) or stock_pieces.get(code)
+                        if await _apply_voucher_weight(existing_doc, {code: weight}, local=local):
+                            updated += 1
+                    continue
+                local = local_by_huid.get(code) or stock_pieces.get(code)
+                if local is None:
+                    continue  # unknown locally: do not fabricate records
+                bis = {
+                    "huid": code,
+                    "weight_grams": float(weight),
+                    "weight_source": "delivery_voucher",
+                    "job_no": job_no,
+                    "request_no": request_no,
+                    "jeweller_regno": cml_no,
+                    "material": material,
+                }
+                doc = {
+                    "huid": code,
+                    "found": True,
+                    "bis": bis,
+                    "raw": None,
+                    "mismatches": compare_with_local(bis, local),
+                    "bis_status": "",
+                    "has_images": False,
+                    "checked_at": get_ist_now_isoformat(),
+                    "checked_at_epoch": datetime.now(timezone.utc).timestamp(),
+                    "checked_by": "portal-sync",
+                    "weight_recovery": {
+                        "status": "ok",
+                        "attempted_at_epoch": datetime.now(timezone.utc).timestamp(),
+                    },
+                }
+                await database.db.huid_verifications.update_one(
+                    {"huid": code}, {"$set": doc}, upsert=True
+                )
+                existing_by_huid[code] = doc
+                created += 1
+
+    await create_audit_log(
+        action="sync_recent",
+        resource_type="bis_portal_settings",
+        resource_id=None,
+        user=current_user,
+        details={
+            "days": payload.days,
+            "jobs": len(jobs or []),
+            "voucher_huids": len(voucher_huids),
+            "updated": updated,
+            "created": created,
+        },
+    )
+    return {
+        "jobs": len(jobs or []),
+        "voucher_huids": len(voucher_huids),
+        "vouchers": len(jobs or []),
+        "updated": updated,
+        "synced": updated + created,
+        "created": created,
+        "errors": errors,
+    }
 
 
 @router.get("/alerts")
