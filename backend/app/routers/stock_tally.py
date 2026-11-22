@@ -16,6 +16,7 @@ from pymongo.read_concern import ReadConcern
 from app import database
 from app.dependencies import require_inventory_read, require_inventory_write
 from app.models.stock_tally import (
+    StockTallyCategoriesResponse,
     StockTallyCreateRequest,
     StockTallyDetail,
     StockTallyListResponse,
@@ -112,7 +113,7 @@ def _bson_size(value: dict) -> int:
     return len(BSON.encode(value))
 
 
-def _stock_query(location_scope: str) -> dict:
+def _stock_query(location_scope: str, categories: Optional[list[str]] = None) -> dict:
     query = {
         "deleted_at": None,
         "invoice_id": None,
@@ -134,11 +135,21 @@ def _stock_query(location_scope: str) -> dict:
     else:
         # Preserve the original per-location eligibility contract.
         query["location"] = location_scope
+    if categories:
+        # Optional category scope narrows the snapshot without relaxing eligibility.
+        query["category"] = {
+            "$in": [
+                re.compile(f"^{re.escape(category)}$", re.IGNORECASE)
+                for category in categories
+            ]
+        }
     return query
 
 
-async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
-    query = _stock_query(location_scope)
+async def _load_snapshot_stock_items(
+    location_scope: str, categories: Optional[list[str]] = None
+) -> list[dict]:
+    query = _stock_query(location_scope, categories)
     projection = {
         "_id": 0,
         "tag_number": 1,
@@ -288,6 +299,7 @@ def build_tally_detail(document: dict) -> dict:
         "id": document["id"],
         "name": document["name"],
         "location_scope": document["location_scope"],
+        "categories": document.get("categories"),
         "status": document["status"],
         "eligibility_rule": document["eligibility_rule"],
         "notes": document.get("notes"),
@@ -319,6 +331,7 @@ def _summary(document: dict) -> dict:
             "id": document["id"],
             "name": document["name"],
             "location_scope": document["location_scope"],
+            "categories": document.get("categories"),
             "status": document["status"],
             "counts": document["summary_counts"],
             "scan_batch_count": document.get("scan_batch_count", 0),
@@ -328,7 +341,7 @@ def _summary(document: dict) -> dict:
         }
     detail = build_tally_detail(document)
     return {key: detail[key] for key in (
-        "id", "name", "location_scope", "status", "counts", "scan_batch_count",
+        "id", "name", "location_scope", "categories", "status", "counts", "scan_batch_count",
         "created_at", "created_by", "completed_at",
     )}
 
@@ -345,11 +358,16 @@ async def create_stock_tally(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
-    create_hash = _payload_hash({
+    create_hash_payload = {
         "name": payload.name.strip(),
         "location_scope": payload.location_scope,
         "notes": payload.notes,
-    })
+    }
+    if payload.categories is not None:
+        # Old idempotency keys hashed name/location_scope/notes only; adding the key
+        # only for category-scoped tallies keeps whole-shop replays hash-identical.
+        create_hash_payload["categories"] = payload.categories
+    create_hash = _payload_hash(create_hash_payload)
     existing = await database.db.stock_tallies.find_one({
         "created_by_id": current_user["id"],
         "idempotency_key": payload.idempotency_key,
@@ -362,7 +380,7 @@ async def create_stock_tally(
             )
         return {"session": build_tally_detail(existing), "idempotent_replay": True}
 
-    stock_items = await _load_snapshot_stock_items(payload.location_scope)
+    stock_items = await _load_snapshot_stock_items(payload.location_scope, payload.categories)
     if len(stock_items) > MAX_EXPECTED_ITEMS:
         raise HTTPException(
             status_code=409,
@@ -377,12 +395,19 @@ async def create_stock_tally(
             status_code=409,
             detail="Eligible stock contains duplicate tag numbers; tally was not created",
         )
+    if not snapshot and payload.categories is not None:
+        requested = ", ".join(f"'{category}'" for category in payload.categories)
+        raise HTTPException(
+            status_code=409,
+            detail=f"No eligible RFID-tagged stock in categories {requested}",
+        )
 
     now = get_ist_now_isoformat()
     document = {
         "id": str(uuid.uuid4()),
         "name": payload.name.strip(),
         "location_scope": payload.location_scope,
+        "categories": payload.categories,
         "status": "active",
         "eligibility_rule": ELIGIBILITY_RULE,
         "notes": payload.notes,
@@ -436,6 +461,7 @@ async def create_stock_tally(
         user=current_user,
         details={
             "location_scope": payload.location_scope,
+            "categories": payload.categories,
             "expected_count": len(snapshot),
             "eligibility_rule": ELIGIBILITY_RULE,
         },
@@ -448,6 +474,7 @@ async def list_stock_tallies(
     location_scope: Optional[str] = Query(
         None, pattern="^(showroom|vault|karigar|other|all)$"
     ),
+    category: Optional[str] = Query(None, max_length=80),
     limit: int = Query(100, ge=1, le=200),
     current_user: dict = Depends(require_inventory_read),
 ):
@@ -457,6 +484,13 @@ async def list_stock_tallies(
         query["status"] = status
     if location_scope:
         query["location_scope"] = location_scope
+    if category is not None and category.strip():
+        query["categories"] = {
+            "$elemMatch": {
+                "$regex": f"^{re.escape(category.strip())}$",
+                "$options": "i",
+            }
+        }
     total = await database.db.stock_tallies.count_documents(query)
     cursor = database.db.stock_tallies.find(
         query,
@@ -465,6 +499,7 @@ async def list_stock_tallies(
             "id": 1,
             "name": 1,
             "location_scope": 1,
+            "categories": 1,
             "status": 1,
             "summary_counts": 1,
             "scan_batch_count": 1,
@@ -475,6 +510,26 @@ async def list_stock_tallies(
     ).sort("created_at", -1).limit(limit)
     documents = [document async for document in cursor]
     return {"items": [_summary(document) for document in documents], "total": total}
+@router.get("/categories", response_model=StockTallyCategoriesResponse)
+async def list_stock_tally_categories(
+    current_user: dict = Depends(require_inventory_read),
+):
+    """Tally-eligible stock counts per category, for the category picker.
+
+    Declared before the /{tally_id} routes so FastAPI does not treat
+    "categories" as a tally id.
+    """
+    del current_user
+    pipeline = [
+        {"$match": _stock_query("all")},
+        {"$group": {"_id": "$category", "expected": {"$sum": 1}}},
+    ]
+    rows = [
+        {"category": str(row.get("_id") or "Unknown"), "expected": int(row["expected"])}
+        async for row in database.db.stock_items.aggregate(pipeline)
+    ]
+    rows.sort(key=lambda row: row["category"].casefold())
+    return {"items": rows}
 @router.get("/{tally_id}", response_model=StockTallyDetail)
 async def get_stock_tally(
     tally_id: str,
@@ -562,6 +617,7 @@ async def append_stock_tally_scan(
                 "tag_number": 1,
                 "status": 1,
                 "location": 1,
+                "category": 1,
                 "deleted_at": 1,
                 "invoice_id": 1,
                 "rfid_epc": 1,
@@ -595,6 +651,15 @@ async def append_stock_tally_scan(
             and item.get("location") != document_before["location_scope"]
         ):
             reason = "wrong_location"
+        elif (
+            document_before.get("categories")
+            and str(item.get("category") or "").strip().casefold()
+            not in {
+                str(category).strip().casefold()
+                for category in document_before["categories"]
+            }
+        ):
+            reason = "wrong_category"
         elif (
             item.get("tag_workflow_required") is True
             and (

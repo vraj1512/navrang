@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -1033,3 +1034,380 @@ def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):
     ))
     assert cloned["session"]["counts"]["scanned"] == 0
     assert cloned["session"]["unexpected_reads"][0]["reason"] == "tid_mismatch"
+
+
+def raw_stock_item(tag_number, category="Ring", location="showroom", status="in_stock", **extra):
+    item = {
+        "tag_number": tag_number,
+        "item_name": f"Item {tag_number}",
+        "category": category,
+        "metal": "Gold",
+        "purity": "22K",
+        "location": location,
+        "status": status,
+        "rfid_epc": tally._tag_number_to_epc(tag_number),
+        "rfid_tid": f"E280{tag_number:04X}",
+    }
+    item.update(extra)
+    return item
+
+
+def test_create_request_normalizes_category_list():
+    payload = StockTallyCreateRequest(
+        idempotency_key="normalize-0001",
+        categories=[" Chain ", "chain", "", "Ring", " ring "],
+    )
+    assert payload.categories == ["Chain", "Ring"]
+
+    assert StockTallyCreateRequest(
+        idempotency_key="normalize-0002", categories=[],
+    ).categories is None
+    assert StockTallyCreateRequest(
+        idempotency_key="normalize-0003", categories=["  ", ""],
+    ).categories is None
+    assert StockTallyCreateRequest(
+        idempotency_key="normalize-0004",
+    ).categories is None
+
+    with pytest.raises(ValueError):
+        StockTallyCreateRequest(idempotency_key="normalize-0005", categories=["x" * 81])
+    with pytest.raises(ValueError):
+        StockTallyCreateRequest(
+            idempotency_key="normalize-0006", categories=[f"Cat{i}" for i in range(31)],
+        )
+
+
+def test_stock_query_adds_case_insensitive_category_union_and_keeps_eligibility():
+    plain = tally._stock_query("all")
+    assert "category" not in plain
+
+    scoped = tally._stock_query("all", ["Chain", "Ring"])
+    assert scoped["category"] == {
+        "$in": [
+            re.compile(r"^Chain$", re.IGNORECASE),
+            re.compile(r"^Ring$", re.IGNORECASE),
+        ]
+    }
+    assert scoped["$or"] == plain["$or"]
+    for key in ("deleted_at", "invoice_id", "status", "rfid_epc", "rfid_tid"):
+        assert scoped[key] == plain[key]
+    assert "location" not in scoped
+
+
+def test_create_category_scoped_tally_snapshots_category_union(monkeypatch):
+    stock_items = SimpleNamespace(find=Mock(return_value=AsyncCursor([
+        raw_stock_item(14001, category="chain"),
+        raw_stock_item(14002, category="RING"),
+    ])))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    audit = AsyncMock()
+    monkeypatch.setattr(tally, "create_audit_log", audit)
+
+    result = asyncio.run(tally.create_stock_tally(
+        StockTallyCreateRequest(
+            location_scope="all",
+            idempotency_key="categories-0001",
+            categories=[" Chain ", "chain", "Ring"],
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    query = stock_items.find.call_args.args[0]
+    assert query["category"] == {
+        "$in": [
+            re.compile(r"^Chain$", re.IGNORECASE),
+            re.compile(r"^Ring$", re.IGNORECASE),
+        ]
+    }
+    assert query["$or"] == tally._stock_query("all")["$or"]
+    assert result["session"]["categories"] == ["Chain", "Ring"]
+    assert result["session"]["counts"]["expected"] == 2
+    inserted = stock_tallies.insert_one.call_args.args[0]
+    assert inserted["categories"] == ["Chain", "Ring"]
+    assert inserted["idempotency_payload_hash"] == tally._payload_hash({
+        "name": "Stock Tally",
+        "location_scope": "all",
+        "notes": None,
+        "categories": ["Chain", "Ring"],
+    })
+    assert audit.call_args.kwargs["details"]["categories"] == ["Chain", "Ring"]
+
+
+def test_create_category_scoped_tally_with_no_eligible_stock_is_409(monkeypatch):
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(
+            stock_items=SimpleNamespace(find=Mock(return_value=AsyncCursor([]))),
+            stock_tallies=stock_tallies,
+        ),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    with pytest.raises(tally.HTTPException) as exc_info:
+        asyncio.run(tally.create_stock_tally(
+            StockTallyCreateRequest(
+                location_scope="all",
+                idempotency_key="empty-categories-0001",
+                categories=["Chain"],
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "'Chain'" in exc_info.value.detail
+    stock_tallies.insert_one.assert_not_awaited()
+
+
+def test_create_replays_category_scoped_tally_with_same_idempotency_key(monkeypatch):
+    stored_hash = tally._payload_hash({
+        "name": "Stock Tally",
+        "location_scope": "all",
+        "notes": None,
+        "categories": ["Chain", "Ring"],
+    })
+    existing = tally_document(
+        location_scope="all",
+        categories=["Chain", "Ring"],
+        idempotency_payload_hash=stored_hash,
+    )
+    stock_items = SimpleNamespace(find=Mock())
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=existing),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+
+    result = asyncio.run(tally.create_stock_tally(
+        StockTallyCreateRequest(
+            location_scope="all",
+            idempotency_key="categories-0001",
+            categories=[" Chain ", "Ring"],
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["idempotent_replay"] is True
+    assert result["session"]["categories"] == ["Chain", "Ring"]
+    stock_items.find.assert_not_called()
+    stock_tallies.insert_one.assert_not_awaited()
+
+    with pytest.raises(tally.HTTPException) as exc_info:
+        asyncio.run(tally.create_stock_tally(
+            StockTallyCreateRequest(
+                location_scope="all",
+                idempotency_key="categories-0001",
+                categories=["Chain"],
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+    assert exc_info.value.status_code == 409
+    assert "different tally details" in exc_info.value.detail
+
+
+def test_create_whole_shop_replays_legacy_hash_without_categories_key(monkeypatch):
+    legacy_hash = tally._payload_hash({
+        "name": "Stock Tally",
+        "location_scope": "all",
+        "notes": None,
+    })
+    existing = tally_document(location_scope="all", idempotency_payload_hash=legacy_hash)
+    stock_items = SimpleNamespace(find=Mock())
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=existing),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+
+    result = asyncio.run(tally.create_stock_tally(
+        StockTallyCreateRequest(location_scope="all", idempotency_key="whole-shop-legacy-01"),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["idempotent_replay"] is True
+    assert result["session"]["categories"] is None
+    stock_tallies.insert_one.assert_not_awaited()
+
+
+def test_scan_classifies_wrong_category_for_eligible_out_of_scope_item(monkeypatch):
+    in_scope_epc = tally._tag_number_to_epc(15001)
+    wrong_category_epc = tally._tag_number_to_epc(15002)
+    categories = ["Chain", "Ring"]
+    before = tally_document(
+        expected_snapshot=[expected_item(15001, category="Chain", expected_tid="E280A1")],
+        location_scope="all",
+        categories=categories,
+    )
+
+    async def append_batch(_filter, update, **_kwargs):
+        batch = update["$push"]["scan_batches"]
+        return tally_document(
+            expected_snapshot=before["expected_snapshot"],
+            location_scope="all",
+            categories=categories,
+            scan_batch_ids=[batch["batch_id"]],
+            scan_batches=[batch],
+            scan_batch_count=1,
+        )
+
+    stock_items = SimpleNamespace(find=Mock(return_value=AsyncCursor([
+        {
+            "tag_number": 15001,
+            "status": "in_stock",
+            "location": "showroom",
+            "category": "chain",
+            "rfid_epc": in_scope_epc,
+            "rfid_tid": "E280A1",
+        },
+        {
+            "tag_number": 15002,
+            "status": "in_stock",
+            "location": "showroom",
+            "category": "Bangle",
+            "rfid_epc": wrong_category_epc,
+            "rfid_tid": "E280B2",
+        },
+    ])))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=before),
+        find_one_and_update=AsyncMock(side_effect=append_batch),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.append_stock_tally_scan(
+        "tally-1",
+        StockTallyScanBatchRequest(
+            batch_id="batch-category-0001",
+            epcs=[in_scope_epc, wrong_category_epc],
+            tid_by_epc={in_scope_epc: "E280A1", wrong_category_epc: "E280B2"},
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    projection = stock_items.find.call_args.args[1]
+    assert projection["category"] == 1
+    assert result["session"]["counts"]["scanned"] == 1
+    assert result["session"]["unexpected_reads"] == [{
+        "epc": wrong_category_epc,
+        "decoded_tag_number": 15002,
+        "reason": "wrong_category",
+    }]
+
+
+def test_categories_endpoint_counts_eligible_stock_sorted_case_insensitively(monkeypatch):
+    aggregate = Mock(return_value=AsyncCursor([
+        {"_id": "ring", "expected": 2},
+        {"_id": "Bangle", "expected": 5},
+        {"_id": "Chain", "expected": 3},
+        {"_id": None, "expected": 1},
+    ]))
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=SimpleNamespace(aggregate=aggregate)),
+    )
+
+    result = asyncio.run(tally.list_stock_tally_categories(
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    pipeline = aggregate.call_args.args[0]
+    assert pipeline == [
+        {"$match": tally._stock_query("all")},
+        {"$group": {"_id": "$category", "expected": {"$sum": 1}}},
+    ]
+    assert result == {"items": [
+        {"category": "Bangle", "expected": 5},
+        {"category": "Chain", "expected": 3},
+        {"category": "ring", "expected": 2},
+        {"category": "Unknown", "expected": 1},
+    ]}
+
+
+def test_categories_route_is_declared_before_tally_id_routes():
+    paths = [route.path for route in tally.router.routes]
+    assert paths.index("/stock-tallies/categories") < paths.index("/stock-tallies/{tally_id}")
+
+
+def test_summary_and_detail_expose_categories_with_legacy_default_none():
+    legacy = tally.build_tally_detail(tally_document())
+    assert legacy["categories"] is None
+    assert StockTallyDetail.model_validate(legacy).categories is None
+
+    scoped = tally_document(location_scope="all", categories=["Chain", "Ring"])
+    detail = StockTallyDetail.model_validate(tally.build_tally_detail(scoped))
+    assert detail.categories == ["Chain", "Ring"]
+
+    scoped["summary_counts"] = {
+        "expected": 2, "scanned": 0, "missing": 2,
+        "unexpected": 0, "duplicate": 0, "invalid": 0,
+    }
+    summary = tally._summary(scoped)
+    assert summary["categories"] == ["Chain", "Ring"]
+    assert tally._summary(tally_document())["categories"] is None
+
+
+def test_list_filter_matches_category_case_insensitively_and_projects_categories(monkeypatch):
+    listed = tally_document(location_scope="all", categories=["Chain", "Ring"])
+    listed["summary_counts"] = {
+        "expected": 2, "scanned": 0, "missing": 2,
+        "unexpected": 0, "duplicate": 0, "invalid": 0,
+    }
+    find = Mock(return_value=AsyncCursor([listed]))
+    stock_tallies = SimpleNamespace(
+        count_documents=AsyncMock(return_value=1),
+        find=find,
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_tallies=stock_tallies),
+    )
+
+    result = asyncio.run(tally.list_stock_tallies(
+        status=None,
+        location_scope=None,
+        category=" chain ",
+        limit=100,
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    expected_query = {
+        "categories": {"$elemMatch": {"$regex": "^chain$", "$options": "i"}}
+    }
+    assert stock_tallies.count_documents.call_args.args[0] == expected_query
+    assert find.call_args.args[0] == expected_query
+    assert find.call_args.args[1]["categories"] == 1
+    assert result["items"][0]["categories"] == ["Chain", "Ring"]
