@@ -398,7 +398,10 @@ class SeuicUhfScanner private constructor(
             throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
         }
         return serialized {
-            requireActiveSession(requestedGeneration)
+            // Only a real teardown (disarm bumped the generation) may reject this call. A
+            // sticky stopRequested left by the previous Stop must not poison the next Start:
+            // clearing it below is what makes stop -> start work without leaving the screen.
+            requireForegroundSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
             withLocateRadioProfile(radio) {
@@ -423,7 +426,10 @@ class SeuicUhfScanner private constructor(
             throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
         }
         return serialized {
-            requireActiveSession(requestedGeneration)
+            // Same rule as locate(): a user Stop is a clean finish, not a dead session. The
+            // old code checked stopRequested here and every Start after a Stop failed with
+            // "session is no longer in the foreground" until the user left and re-entered.
+            requireForegroundSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
             withLocateRadioProfile(radio) {
@@ -463,6 +469,9 @@ class SeuicUhfScanner private constructor(
             ) {
                 val nowMillis = System.currentTimeMillis()
                 observeTargetCallbacks(tracker, nowMillis)
+                // OEM UHF Tool polls the retained tag map alongside callbacks; with S0 every
+                // round refreshes the target RSSI even when the callback batch misses a cycle.
+                collectTargetTags(radio, tracker, nowMillis)
                 val nowNanos = System.nanoTime()
                 if (nowNanos >= nextUpdateNanos) {
                     onSignal(tracker.current(nowMillis))
@@ -470,6 +479,8 @@ class SeuicUhfScanner private constructor(
                 }
                 Thread.sleep(INVENTORY_POLL_INTERVAL_MS)
             }
+            // OEM stop sequence: flag first, let the in-flight round settle, then stop once.
+            Thread.sleep(LOCATE_STOP_SETTLE_MS)
             if (!radio.inventoryStop()) {
                 throw ScannerException.Unavailable("SEUIC continuous target inventory did not stop")
             }
@@ -517,6 +528,14 @@ class SeuicUhfScanner private constructor(
         drainCallbackTags().forEach { tag ->
             val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
                 ?: return@forEach
+            tracker.observe(parsed.epcHex, tag.rssi, observedAtMillis)
+        }
+    }
+
+    private fun collectTargetTags(radio: UHFService, tracker: FreshTagSignalTracker, observedAtMillis: Long) {
+        for (tag in radio.getTagIDs().orEmpty()) {
+            val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                ?: continue
             tracker.observe(parsed.epcHex, tag.rssi, observedAtMillis)
         }
     }
@@ -949,19 +968,35 @@ class SeuicUhfScanner private constructor(
                 embeddedTidEnabled = false
             }
         }
+        // Nonstop locate profile, copied from the OEM UHF Tool SearchActivity.onResume:
+        // session S0 makes the target answer EVERY inventory round (S2 goes quiet after one
+        // read, which on this R106G means seconds of silence between beeps), and link
+        // profile 0 is the most robust modulation for weak far-away backscatter. Both are
+        // restored on exit so tallies keep their fast P6/S2 profile.
+        trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SESSION, LOCATE_SESSION, "locate session S0")
+        trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SESSION_TARGET, 0, "locate target A")
+        trySetReaderParameter(radio, UHFService.PARAMETER_LINK_PROFILE, LOCATE_LINK_PROFILE, "locate link profile")
         // Filter in software from the normal inventory callback. On the connected CRUISE2
         // firmware, PARAMETER_TAG_FILTER reports successful inventory rounds but suppresses
         // both IReadTagsListener and getTagIDs results for the selected short Navrang EPC.
         if (!radio.setParamBytes(UHFService.PARAMETER_TAG_FILTER, null)) {
             if (restoreEmbeddedTid) restoreEmbeddedTidQuietly(radio)
+            restoreInventoryProfileQuietly(radio)
             throw ScannerException.Unavailable("SEUIC reader could not clear its previous EPC filter")
         }
         return try {
             operation()
         } finally {
             clearTargetFilterQuietly(radio)
+            restoreInventoryProfileQuietly(radio)
             if (restoreEmbeddedTid) restoreEmbeddedTidQuietly(radio)
         }
+    }
+
+    private fun restoreInventoryProfileQuietly(radio: UHFService) {
+        trySetReaderParameter(radio, UHFService.PARAMETER_LINK_PROFILE, OEM_LINK_PROFILE, "restore link profile")
+        trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SESSION, OEM_INVENTORY_SESSION, "restore inventory session")
+        trySetReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SESSION_TARGET, OEM_INVENTORY_TARGET, "restore inventory target")
     }
 
     private fun restoreEmbeddedTidQuietly(radio: UHFService) {
@@ -1076,6 +1111,13 @@ class SeuicUhfScanner private constructor(
         }
     }
 
+    /** Entry check for a NEW operation: a pending stop flag belongs to the previous run. */
+    private fun requireForegroundSession(expectedGeneration: Long) {
+        if (!sessionArmed || sessionGeneration.get() != expectedGeneration) {
+            throw ScannerException.Unavailable("SEUIC scanner session is no longer in the foreground")
+        }
+    }
+
     private fun currentStatus(): ScannerStatus = ScannerStatus(
         ready = state == State.OPEN,
         region = verifiedRegion,
@@ -1182,6 +1224,9 @@ class SeuicUhfScanner private constructor(
         const val LOCATE_CYCLE_MS = 100L
         const val LOCATE_UPDATE_INTERVAL_MS = 100L
         const val LOCATE_SIGNAL_FRESHNESS_MS = 750L
+        // OEM UHF Tool SearchActivity.b(): wait 150ms after the stop flag before inventoryStop
+        // so the module finishes its in-flight round instead of erroring mid-command.
+        const val LOCATE_STOP_SETTLE_MS = 150L
         const val TARGET_RESULT_SETTLE_POLLS = 6
         const val TARGET_RESULT_SETTLE_INTERVAL_MS = 25L
         const val MAX_EMBEDDED_TID_ROUND_MS = 1_000L
@@ -1223,6 +1268,10 @@ class SeuicUhfScanner private constructor(
         const val OEM_LINK_PROFILE = 6
         const val OEM_INVENTORY_SESSION = 2
         const val OEM_INVENTORY_TARGET = 0
+        // OEM UHF Tool SEARCH profile (SearchActivity.onResume): P0 / S0. S0 tags re-answer
+        // every round for nonstop RSSI; P0 is the most sensitive profile for distance finding.
+        const val LOCATE_LINK_PROFILE = 0
+        const val LOCATE_SESSION = 0
     }
 }
 
