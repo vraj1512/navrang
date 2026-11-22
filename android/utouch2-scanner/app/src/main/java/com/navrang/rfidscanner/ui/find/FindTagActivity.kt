@@ -51,7 +51,9 @@ class FindTagActivity : AppCompatActivity() {
     private var scannerOwnerToken = 0L
     private var isLocating = false
     private var tone: ToneGenerator? = null
+    private var toneVolume = -1
     private var lastCueAt = 0L
+    private val trendTracker = RssiTrendTracker()
 
     // Exponential moving average for signal smoothing — removes jitter like AirTag
     private var smoothedRssi: Double? = null
@@ -74,7 +76,8 @@ class FindTagActivity : AppCompatActivity() {
             stopLocating()
             returnHome()
         }
-        tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+        tone = ToneGenerator(AudioManager.STREAM_MUSIC, 60)
+        toneVolume = 60
         binding.backButton.setOnClickListener {
             stopLocating()
             returnHome()
@@ -240,6 +243,7 @@ class FindTagActivity : AppCompatActivity() {
         isLocating = true
         smoothedRssi = null
         lastCueAt = 0L
+        trendTracker.reset()
         // The hunt can take minutes of sweeping shelves; never let the screen sleep mid-find.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding.locateButton.text = "Stop searching"
@@ -312,8 +316,24 @@ class FindTagActivity : AppCompatActivity() {
         val rssi = smoothedRssi!!.roundToInt()
         val level = SignalLevel.from(rssi)
         val progress = ((rssi + 90) * 2).coerceIn(4, 100)
-        binding.signalLabel.text = level.label
-        binding.signalLabel.setTextColor(color(level.color))
+        // Honest arrow: RSSI carries no direction, only strength. Rising vs ~1s ago means
+        // walking toward the tag; falling means walking away. Never a spatial arrow.
+        val trend = trendTracker.observe(System.currentTimeMillis(), smoothedRssi!!)
+        val arrow = when (trend) {
+            RssiTrendTracker.Trend.CLOSER -> "↑ "
+            RssiTrendTracker.Trend.FARTHER -> "↓ "
+            RssiTrendTracker.Trend.STEADY -> ""
+        }
+        binding.signalLabel.text = arrow + level.label
+        binding.signalLabel.setTextColor(
+            color(
+                when (trend) {
+                    RssiTrendTracker.Trend.CLOSER -> R.color.signal_green
+                    RssiTrendTracker.Trend.FARTHER -> R.color.signal_amber
+                    RssiTrendTracker.Trend.STEADY -> level.color
+                },
+            ),
+        )
         binding.signalMeter.progress = progress
         binding.signalMeter.progressTintList = ColorStateList.valueOf(color(level.color))
         binding.signalDbm.visibility = View.VISIBLE
@@ -323,6 +343,16 @@ class FindTagActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         if (now - lastCueAt >= level.cadenceMillis) {
             lastCueAt = now
+            // OEM UHF Tool scales beep loudness with RSSI: a far tag whispers, the box in
+            // front of you is loud. With nonstop S0 inventory the FOUND cadence is 150ms,
+            // so full-volume beeps back-to-back are unbearable. Recreate only when the
+            // volume step changes (ToneGenerator volume is fixed at construction).
+            val volume = ((rssi + 85) * 2).coerceIn(15, 70)
+            if (volume != toneVolume) {
+                runCatching { tone?.release() }
+                tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, volume) }.getOrNull()
+                toneVolume = volume
+            }
             tone?.startTone(ToneGenerator.TONE_PROP_BEEP, level.toneMillis)
             if (level.vibrate && vibrator.hasVibrator()) {
                 vibrator.vibrate(VibrationEffect.createOneShot(level.vibrateDurationMs, VibrationEffect.DEFAULT_AMPLITUDE))
