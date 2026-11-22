@@ -363,7 +363,9 @@ async def _solve_captcha(png_bytes: bytes) -> Optional[str]:
     try:
         if provider == "openai":
             from app.services.ai_vision_service import _detect_via_openai_vision
-            result = await _detect_via_openai_vision(image_b64, _CAPTCHA_PROMPT)
+            result = await _detect_via_openai_vision(
+                image_b64, _CAPTCHA_PROMPT, media_type="image/png"
+            )
         else:
             # Google variant consumes raw bytes, not base64.
             from app.services.ai_vision_service import _scan_via_google_vision
