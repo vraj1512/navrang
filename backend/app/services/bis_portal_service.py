@@ -353,36 +353,100 @@ _CAPTCHA_PROMPT = (
 )
 
 
+def _captcha_from_text(raw: str) -> Optional[str]:
+    """Pull the 6-char captcha out of a model reply: bare text, JSON, or
+    JSON/prose mix. Returns lowercase alnum of exactly 6 chars, else None."""
+    text = (raw or "").strip()
+    if not text:
+        return None
+    # JSON anywhere in the reply (possibly fenced or wrapped in prose).
+    m = re.search(r'\{[^{}]*"captcha"[^{}]*\}', text, re.S)
+    if m:
+        try:
+            import json as _json
+            val = str(_json.loads(m.group(0)).get("captcha") or "")
+            cleaned = re.sub(r"[^a-z0-9]", "", val.lower())
+            if len(cleaned) == 6:
+                return cleaned
+        except ValueError:
+            pass
+    # Bare answer: the whole reply is just the characters (maybe spaced).
+    cleaned = re.sub(r"[^a-z0-9]", "", text.lower())
+    if len(cleaned) == 6:
+        return cleaned
+    # Quoted token inside prose, e.g. characters "sjd49h".
+    for q in re.findall(r'["\u201c\u201d\']([A-Za-z0-9 ]{6,12})["\u201c\u201d\']', text):
+        cand = re.sub(r"[^a-z0-9]", "", q.lower())
+        if len(cand) == 6:
+            return cand
+    return None
+
+
 async def _solve_captcha(png_bytes: bytes) -> Optional[str]:
     """Solve the login captcha with the configured AI vision provider.
     Returns the lowercase alphanumeric text, or None when no provider is
-    configured or the reply is unusable."""
+    configured or the reply is unusable.
+
+    Deliberately does NOT reuse the jewelry detector: its hardcoded
+    "analyze this jewelry" user message and json_object response_format
+    make gateway models refuse or return prose. This is a plain vision
+    question with tolerant parsing instead."""
     from app.config.ai_config import ai_config
 
     provider = ai_config.get_active_vision_provider()
     if not provider:
         return None
 
-    image_b64 = base64.b64encode(png_bytes).decode("ascii")
     try:
         if provider == "openai":
-            from app.services.ai_vision_service import _detect_via_openai_vision
-            result = await _detect_via_openai_vision(
-                image_b64, _CAPTCHA_PROMPT, media_type="image/png"
+            from openai import AsyncOpenAI
+
+            image_b64 = base64.b64encode(png_bytes).decode("ascii")
+            http_client = httpx.AsyncClient(
+                timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
             )
+            client = AsyncOpenAI(**{
+                **ai_config.openai_client_kwargs(),
+                "http_client": http_client,
+            })
+            try:
+                response = await client.chat.completions.create(
+                    model=ai_config.OPENAI_VISION_MODEL,
+                    messages=[
+                        {"role": "system", "content": _CAPTCHA_PROMPT},
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": "Read the captcha in this image."},
+                                {
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:image/png;base64,{image_b64}",
+                                        "detail": "high",
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                    max_tokens=1500,
+                    temperature=0,
+                )
+                raw = response.choices[0].message.content or ""
+            finally:
+                await http_client.aclose()
         else:
             # Google variant consumes raw bytes, not base64.
             from app.services.ai_vision_service import _scan_via_google_vision
             result = await _scan_via_google_vision(png_bytes, _CAPTCHA_PROMPT)
+            raw = str((result or {}).get("captcha") or "")
     except Exception as exc:
         logger.warning("Captcha vision call failed: %s", exc)
         return None
 
-    if not isinstance(result, dict):
-        return None
-    raw = str(result.get("captcha") or "")
-    cleaned = re.sub(r"[^a-z0-9]", "", raw.lower())
-    return cleaned or None
+    solved = _captcha_from_text(raw)
+    if not solved:
+        logger.warning("Captcha vision reply unusable: %r", (raw or "")[:120])
+    return solved
 
 
 # ─────────────────────────── service ───────────────────────────

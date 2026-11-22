@@ -117,15 +117,28 @@ describe('BisPortalCard', () => {
     expect(inputByLabel('Portal password').value).toBe('');
   });
 
-  test('recover-weights posts limit 200 and reports the count', async () => {
-    post.mockResolvedValue({ data: { recovered: 12 } });
+  test('recover-weights posts small chunks and reports the total', async () => {
+    post.mockResolvedValue({ data: { recovered: 12, attempted: 12 } });
     await renderOpen();
     await act(async () => { buttonByText('Recover weights').click(); });
     await settle();
     const [url, body] = post.mock.calls[0];
     expect(url).toBe('/huid-entries/bis-portal/recover-weights');
-    expect(body).toEqual({ limit: 200 });
-    expect(toast.success).toHaveBeenCalledWith('Recovered weights for 12 HUIDs');
+    expect(body).toEqual({ limit: 40 });
+    // loops up to 5 chunks while each returns pending docs
+    expect(post.mock.calls.length).toBe(5);
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('Recovered 60 weights of 60 checked')
+    );
+  });
+
+  test('recover-weights stops when nothing is pending', async () => {
+    post.mockResolvedValue({ data: { recovered: 0, attempted: 0 } });
+    await renderOpen();
+    await act(async () => { buttonByText('Recover weights').click(); });
+    await settle();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('No pending weights to recover');
   });
 
   test('sync-recent posts an empty body and reports the count', async () => {
