@@ -22,6 +22,7 @@ from app.config import Config
 from app.database import connect_to_mongodb, close_mongodb_connection, db
 from app.services.cache_service import connect_redis, close_redis
 from app.middleware.request_id import RequestIDMiddleware
+from app.middleware.real_ip import RealIPMiddleware
 from app.middleware.auth_middleware import AuthenticationMiddleware
 from app.dependencies import require_role
 from app.routers.family_rollups import router as family_rollups_router
@@ -267,10 +268,30 @@ class SimpleRateLimitMiddleware(BaseHTTPMiddleware):
         self.limit = limit
         self.window = window_seconds
         self._hits: dict[str, list[float]] = {}
+        self._last_sweep = 0.0
+
+    def _sweep_stale(self, now: float) -> None:
+        """Evict IP keys whose hit windows have fully expired.
+
+        Without this, _hits grows forever (one key per visitor IP ever seen),
+        because dispatch only prunes timestamps for the IP being requested.
+        Runs at most once per window so the O(n) scan stays amortized O(1)
+        per request.
+        """
+        if now - self._last_sweep < self.window:
+            return
+        self._last_sweep = now
+        stale = [
+            ip for ip, hits in self._hits.items()
+            if not hits or now - hits[-1] >= self.window
+        ]
+        for ip in stale:
+            del self._hits[ip]
 
     async def dispatch(self, request, call_next):
         client_ip = request.client.host if request.client else "unknown"
         now = time.time()
+        self._sweep_stale(now)
         hits = self._hits.get(client_ip, [])
         hits = [t for t in hits if now - t < self.window]
         if len(hits) >= self.limit:
@@ -561,6 +582,18 @@ async def add_security_headers(request: Request, call_next):
     )
 
     return response
+
+
+# ============ REAL CLIENT IP (audit #1) ============
+# Registered LAST so it is the OUTERMOST middleware (Starlette prepends each
+# add_middleware, and SlowAPIMiddleware + add_security_headers above are added
+# after CORS). Port 8000 is only reachable via host nginx, which connects from
+# a private docker-bridge peer and sets X-Real-IP to the true visitor. The
+# middleware rewrites scope['client'] before ANY inner layer runs, so slowapi
+# get_remote_address, SimpleRateLimitMiddleware, and session/audit logging all
+# see the real visitor IP with zero per-router edits. Headers from public
+# peers are never trusted. See app/middleware/real_ip.py.
+app.add_middleware(RealIPMiddleware)
 
 # ============ BACKGROUND JOBS ============
 
