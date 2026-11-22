@@ -460,7 +460,18 @@ class HuidBulkVerifyRequest(BaseModel):
 # Voucher-weight recovery: BIS Care returns weight=NA for old pieces, so the
 # exact weight is fetched from our own BIS portal delivery vouchers instead.
 WEIGHT_RECOVERY_BACKOFF_SECONDS = 7 * 24 * 3600
+# Portal down / fetch failed is OUR problem, not the piece's: retry after an
+# hour instead of parking the HUID for a week (import-old-stock hit this).
+WEIGHT_RECOVERY_RETRY_SECONDS = 3600
 PORTAL_DEFAULT_CML_NO = "7817084"
+
+
+def _recovery_backoff_seconds(marker: Optional[dict]) -> float:
+    """Per-status backoff: definitive 'not on voucher' waits 7 days, transient
+    portal failures retry within the hour."""
+    if (marker or {}).get("status") in ("unavailable", "error"):
+        return WEIGHT_RECOVERY_RETRY_SECONDS
+    return WEIGHT_RECOVERY_BACKOFF_SECONDS
 
 
 def _verification_summary(doc: Optional[dict]) -> Optional[dict]:
@@ -585,7 +596,7 @@ async def _recover_voucher_weight(doc: dict, *, local: Optional[dict] = None) ->
         if marker:
             last = float(marker.get("attempted_at_epoch") or 0)
             if marker.get("status") != "ok" and (
-                datetime.now(timezone.utc).timestamp() - last < WEIGHT_RECOVERY_BACKOFF_SECONDS
+                datetime.now(timezone.utc).timestamp() - last < _recovery_backoff_seconds(marker)
             ):
                 return False
 
@@ -620,6 +631,8 @@ def _weight_sweep_query(cml_no: str, now_epoch: float) -> dict:
         "$or": [
             {"weight_recovery": {"$exists": False}},
             {"weight_recovery": None},
+            {"weight_recovery.status": {"$in": ["unavailable", "error"]},
+             "weight_recovery.attempted_at_epoch": {"$lt": now_epoch - WEIGHT_RECOVERY_RETRY_SECONDS}},
             {"weight_recovery.attempted_at_epoch": {"$lt": now_epoch - WEIGHT_RECOVERY_BACKOFF_SECONDS}},
         ],
     }

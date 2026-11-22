@@ -340,6 +340,36 @@ def test_portal_error_marks_error_status(env):
     assert "voucher page changed" in result["weight_recovery"]["error"]
 
 
+def test_transient_failure_retries_after_one_hour(env):
+    # Portal was down 2h ago: import-old-stock must self-heal on next verify,
+    # not sit in the 7-day not_on_voucher backoff.
+    old = time.time() - 2 * 3600
+    env["verifications"].docs["5C4BZ2"] = make_doc(
+        "5C4BZ2", recovery={"status": "unavailable", "attempted_at_epoch": old})
+    env["portal"].bis_portal_service.fetch_voucher_weights.return_value = {"5C4BZ2": 4.5}
+    result = run(huid_router.verify_huid("5C4BZ2", request=None, force=False, current_user=ADMIN))
+    assert result["bis"]["weight_grams"] == 4.5
+    assert result["weight_recovery"]["status"] == "ok"
+
+
+def test_transient_failure_still_backs_off_within_the_hour(env):
+    recent = time.time() - 60
+    env["verifications"].docs["5C4BZ2"] = make_doc(
+        "5C4BZ2", recovery={"status": "error", "attempted_at_epoch": recent})
+    run(huid_router.verify_huid("5C4BZ2", request=None, force=False, current_user=ADMIN))
+    assert env["portal"].bis_portal_service.fetch_voucher_weights.await_count == 0
+
+
+def test_sweep_query_includes_recent_transient_failures():
+    now = time.time()
+    q = huid_router._weight_sweep_query("7817084", now)
+    branches = q["$or"]
+    transient = [b for b in branches if "weight_recovery.status" in b]
+    assert len(transient) == 1
+    assert transient[0]["weight_recovery.status"]["$in"] == ["unavailable", "error"]
+    assert transient[0]["weight_recovery.attempted_at_epoch"]["$lt"] == now - 3600
+
+
 def test_backoff_expires_after_seven_days(env):
     old = time.time() - 8 * 24 * 3600
     env["verifications"].docs["5C4BZ2"] = make_doc(
