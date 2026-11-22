@@ -2886,7 +2886,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(huid): BIS live autofill on stock entry — typing a HUID auto-checks BIS, fills weight/date/centre/category/purity and auto-saves the verification (single add, batch, old-stock import)",commit:"f1d583b5"},
     {type:"feat",title:"feat(huid): BIS centre aliases — Shree/Shreeji -> SHREEJI, VAB/Padmani -> VAB, rest Other; cached checks self-correct",commit:"1f267f55"},
     {type:"feat",title:"feat(huid): Details button on stock-entry pieces — full BIS certificate (jeweller, outlet, AHC, job no, photos) from the saved copy, recheck on demand",commit:"04197925"},
-    {type:"fix",title:"fix(upload): big phone photos (S25 Ultra) no longer rejected — every photo path compresses first, then checks the 10MB limit",commit:"a9e1ab83"}
+    {type:"fix",title:"fix(upload): big phone photos (S25 Ultra) no longer rejected — every photo path compresses first, then checks the 10MB limit",commit:"a9e1ab83"},
+    {type:"feat",title:"feat(huid): BIS Manak voucher weight recovery — old, current and future HUID weights fetched from delivery vouchers and verified against local pieces (v2.10.2)",commit:"34a722c2"}
   ]},
 ];
 export default GIT_UPDATES;
