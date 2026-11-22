@@ -24,6 +24,7 @@ from app.services.bis_huid_service import (
     is_valid_huid,
     normalize_bis_record,
     normalize_huid,
+    parse_bis_centre,
 )
 
 # Real BIS record shape (trimmed to the fields the ERP consumes).
@@ -108,6 +109,35 @@ def test_normalize_na_weight_and_shreeji():
     assert bis["weight_grams"] is None
     assert bis["centre"] == "SHREEJI"
     assert bis["touch"] == "750"
+
+
+def test_cached_doc_centre_alias_remapped_without_bis_call(verify_env):
+    run(huid_router.stock_entry_check_huids(_entry_payload({"huid": "5C4BZ2"}), force=False, current_user=STOCK_ENTRY_USER))
+    doc = verify_env["verifications"].docs["5C4BZ2"]
+    # Simulate a doc cached under the old rules: PADMANI mapped to OTHER.
+    doc["bis"]["ahc_name"] = "PADMANI HALLMARKING CENTRE"
+    doc["bis"]["centre"] = "OTHER"
+    result = run(huid_router.stock_entry_check_huids(_entry_payload({"huid": "5C4BZ2"}), force=False, current_user=STOCK_ENTRY_USER))
+    entry = result["results"]["5C4BZ2"]
+    assert entry["cached"] is True
+    assert entry["bis"]["centre"] == "VAB"
+    assert verify_env["verifications"].docs["5C4BZ2"]["bis"]["centre"] == "VAB"
+    assert verify_env["state"]["verifies"] == 1, "alias remap must not call BIS again"
+
+
+def test_centre_aliases_owner_mapping():
+    # Owner's rule: SHREE/SHREEJI -> SHREEJI, VAB/PADMANI -> VAB, rest OTHER.
+    assert parse_bis_centre("SHREE HALLMARKING CENTRE") == "SHREEJI"
+    assert parse_bis_centre("SHREEJI AHC PVT LTD") == "SHREEJI"
+    assert parse_bis_centre("SHRIJI AHC") == "SHREEJI"
+    assert parse_bis_centre("PADMANI HALLMARKING CENTRE") == "VAB"
+    assert parse_bis_centre("Padmani AHC Pvt Ltd") == "VAB"
+    assert parse_bis_centre("VAB HALLMARKING CENTRE") == "VAB"
+    assert parse_bis_centre("SOME OTHER AHC") == "OTHER"
+    assert parse_bis_centre("") is None
+    assert parse_bis_centre(None) is None
+    bis = normalize_bis_record({**REAL_BIS_RECORD, "str_ahc_name": "PADMANI HALLMARKING CENTRE"})
+    assert bis["centre"] == "VAB"
 
 
 def test_verify_found_and_token_reuse():
@@ -276,7 +306,13 @@ class FakeCollection:
             doc = {self.key: key_value}
             self.docs[key_value] = doc
         for field, value in (update.get("$set") or {}).items():
-            doc[field] = value
+            if "." in field:
+                head, tail = field.split(".", 1)
+                container = doc.setdefault(head, {})
+                if isinstance(container, dict):
+                    container[tail] = value
+            else:
+                doc[field] = value
         return _Result(1)
 
 
