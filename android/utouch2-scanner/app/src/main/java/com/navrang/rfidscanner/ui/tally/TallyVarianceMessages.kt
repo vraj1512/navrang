@@ -17,6 +17,7 @@ internal fun tallyUnexpectedReasonMessage(reason: String, status: String? = null
     "rfid_not_bound" -> "ERP has no verified RFID binding. Use Attach & Verify."
     "tid_missing" -> "Chip TID was not read. Scan this item again closer."
     "tid_mismatch" -> "RFID chip does not match ERP. Use Attach & Verify."
+    "wrong_category" -> "Different category (outside this tally). Not an error - count it in its own tally."
     "wrong_status" -> status
         ?.takeIf(String::isNotBlank)
         ?.let { "ERP status is ${it.replace('_', ' ')}. Verify the item or update ERP." }

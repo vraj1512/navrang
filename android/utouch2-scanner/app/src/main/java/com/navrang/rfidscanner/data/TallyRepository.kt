@@ -3,6 +3,7 @@ package com.navrang.rfidscanner.data
 import com.navrang.rfidscanner.network.CreateTallyRequest
 import com.navrang.rfidscanner.network.NavrangApi
 import com.navrang.rfidscanner.network.StockTallyDto
+import com.navrang.rfidscanner.network.TallyCategoriesResponse
 import com.navrang.rfidscanner.network.TallyScanRequest
 import com.navrang.rfidscanner.scanner.RfidTagRead
 
@@ -11,9 +12,17 @@ class TallyRepository(private val api: NavrangApi) {
     suspend fun create(
         name: String,
         idempotencyKey: String,
+        categories: List<String>? = null,
     ): StockTallyDto = api.createTally(
-        CreateTallyRequest(name, "all", idempotencyKey, notes = "Daily whole-shop RFID count"),
+        CreateTallyRequest(
+            name, "all", idempotencyKey,
+            notes = categories?.takeIf { it.isNotEmpty() }
+                ?.let { "Daily RFID count · ${it.joinToString(", ")}" }
+                ?: "Daily whole-shop RFID count",
+            categories = categories?.takeIf { it.isNotEmpty() },
+        ),
     ).session
+    suspend fun categories(): TallyCategoriesResponse = api.tallyCategories()
     suspend fun detail(id: String): StockTallyDto = api.tally(id)
     suspend fun resume(id: String): StockTallyDto = api.resumeTally(id)
     suspend fun saveBatch(
