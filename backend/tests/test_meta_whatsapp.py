@@ -136,10 +136,13 @@ def test_wrong_signature_is_rejected(monkeypatch):
     assert verify_signature("", b"{}") is False
 
 
-def test_no_secret_means_dev_mode(monkeypatch):
+def test_no_secret_fails_closed(monkeypatch):
     from app.config import Config
     monkeypatch.setattr(Config, "META_APP_SECRET", "")
-    assert verify_signature("sha256=nope", b"{}") is True
+    # Fail closed: an unset secret must never accept any signature. The
+    # webhook route 503s before this is reached; other callers get False.
+    assert verify_signature("sha256=nope", b"{}") is False
+    assert verify_signature("", b"{}") is False
 
 
 # ── webhook parsing: Meta sends two shapes on one field ───────────────────────

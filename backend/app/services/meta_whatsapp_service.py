@@ -273,7 +273,10 @@ def verify_signature(header_value: str, raw_body: bytes) -> bool:
     """X-Hub-Signature-256 = sha256=hex(hmac_sha256(app_secret, body))."""
     secret = Config.META_APP_SECRET
     if not secret:
-        return True  # no secret configured: dev mode, not a production claim
+        # Fail closed: without a secret no signature can be trusted. The
+        # webhook route already 503s when META_APP_SECRET is unset; returning
+        # True here would silently accept forged payloads for any other caller.
+        return False
     if not header_value or not header_value.startswith("sha256="):
         return False
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
