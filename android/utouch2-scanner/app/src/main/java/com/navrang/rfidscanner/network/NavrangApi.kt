@@ -45,6 +45,7 @@ interface NavrangApi {
     @PATCH("stock/rfid/bulk") suspend fun verifyRfidBulk(@Body request: BulkRfidVerifyRequest): BulkRfidVerifyResponse
     @PATCH("stock/location/bulk") suspend fun assignLocationBulk(@Body request: BulkLocationAssignRequest): BulkLocationAssignResponse
     @GET("stock-tallies") suspend fun tallies(): TallyListResponse
+    @GET("stock-tallies/categories") suspend fun tallyCategories(): TallyCategoriesResponse
     @POST("stock-tallies") suspend fun createTally(@Body request: CreateTallyRequest): TallyMutationResponse
     @GET("stock-tallies/{id}") suspend fun tally(@Path("id") id: String): StockTallyDto
     @POST("stock-tallies/{id}/resume") suspend fun resumeTally(@Path("id") id: String): StockTallyDto

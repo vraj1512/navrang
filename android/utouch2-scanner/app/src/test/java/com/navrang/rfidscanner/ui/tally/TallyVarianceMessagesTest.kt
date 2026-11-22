@@ -61,6 +61,14 @@ class TallyVarianceMessagesTest {
     }
 
     @Test
+    fun `wrong category reads are explained as expected scope variance`() {
+        assertEquals(
+            "Different category (outside this tally). Not an error - count it in its own tally.",
+            tallyUnexpectedReasonMessage("wrong_category"),
+        )
+    }
+
+    @Test
     fun `stale and unverifiable RFID reasons block tally completion`() {
         assertEquals(true, tallyReasonBlocksCompletion("rfid_changed_after_snapshot"))
         assertEquals(true, tallyReasonBlocksCompletion("tid_mismatch"))
@@ -72,6 +80,7 @@ class TallyVarianceMessagesTest {
     @Test
     fun `non RFID inventory variance does not use the stale RFID completion block`() {
         assertEquals(false, tallyReasonBlocksCompletion("wrong_location"))
+        assertEquals(false, tallyReasonBlocksCompletion("wrong_category"))
         assertEquals(false, tallyReasonBlocksCompletion("stock_item_not_found"))
     }
 }

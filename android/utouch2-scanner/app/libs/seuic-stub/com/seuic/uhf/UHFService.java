@@ -8,6 +8,9 @@ public class UHFService {
     public static int PARAMETER_LINK_PROFILE = Integer.valueOf(0);
     public static int PARAMETER_INVENTORY_SESSION = Integer.valueOf(0);
     public static int PARAMETER_INVENTORY_SESSION_TARGET = Integer.valueOf(0);
+    // Verified via javap -constants on app/libs/uhf.jar: SPEED=3, STARTQVALUE=9.
+    public static int PARAMETER_INVENTORY_SPEED = Integer.valueOf(3);
+    public static int PARAMETER_ALGORITHM_STARTQVALUE = Integer.valueOf(9);
     public static int PARAMETER_EXTENSIONS_TAGFOCUS = Integer.valueOf(0);
     public static int PARAMETER_EXTENSIONS_FASTID = Integer.valueOf(0);
     public static int PARAMETER_CLEAR_EPCLIST_WHEN_START_INVENTORY = Integer.valueOf(0);

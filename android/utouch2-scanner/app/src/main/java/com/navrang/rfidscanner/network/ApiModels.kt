@@ -154,7 +154,10 @@ data class CreateTallyRequest(
     @Json(name = "location_scope") val locationScope: String,
     @Json(name = "idempotency_key") val idempotencyKey: String,
     val notes: String? = null,
+    val categories: List<String>? = null,
 )
+data class TallyCategoryDto(val category: String, val expected: Int = 0)
+data class TallyCategoriesResponse(val items: List<TallyCategoryDto> = emptyList())
 data class TallyScanRequest(
     @Json(name = "batch_id") val batchId: String,
     val epcs: List<String>,
@@ -197,6 +200,7 @@ data class TallyInvalidReadDto(val epc: String, val reason: String)
 data class StockTallyDto(
     val id: String, val name: String = "Stock tally", val status: String,
     @Json(name = "location_scope") val locationScope: String = "all",
+    val categories: List<String>? = null,
     @Json(name = "eligibility_rule") val eligibilityRule: String? = null, val notes: String? = null,
     @Json(name = "expected_snapshot") val expectedSnapshot: List<TallyItemDto> = emptyList(),
     @Json(name = "scanned_items") val scannedItems: List<TallyItemDto> = emptyList(),

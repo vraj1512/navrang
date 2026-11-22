@@ -134,6 +134,10 @@ class SeuicUhfScanner private constructor(
             // with other apps, so relying on its previous session/profile leaves range dependent
             // on whichever app used the gun last.
             setReaderParameter(radio, UHFService.PARAMETER_LINK_PROFILE, OEM_LINK_PROFILE, "link profile")
+            // OEM UHF Tool defaults for the E710-class module (decompiled uhftool): fastest
+            // inventory speed and start Q=1. IDs verified from app/libs/uhf.jar via javap.
+            setReaderParameter(radio, UHFService.PARAMETER_INVENTORY_SPEED, 1, "inventory speed")
+            setReaderParameter(radio, UHFService.PARAMETER_ALGORITHM_STARTQVALUE, 1, "start Q value")
             setReaderParameter(
                 radio,
                 UHFService.PARAMETER_INVENTORY_SESSION,
@@ -325,13 +329,15 @@ class SeuicUhfScanner private constructor(
     override suspend fun scanContinuous(
         idleTimeoutMs: Long,
         onProgress: (tagCount: Int) -> Unit,
+        onTidProgress: (done: Int, total: Int) -> Unit,
     ): List<RfidTagRead> {
         val requestedGeneration = sessionGeneration.get()
         return serialized {
             requireActiveSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
-            val tags = inventoryContinuous(radio, requestedGeneration, onProgress)
+            val idleTimeout = idleTimeoutMs.coerceIn(MIN_CONTINUOUS_IDLE_MS, MAX_CONTINUOUS_IDLE_MS)
+            val tags = inventoryContinuous(radio, requestedGeneration, idleTimeout, onProgress)
             if (tags.isEmpty()) throw ScannerException.NoTag()
             if (tags.size > MAX_BATCH_TAGS) {
                 throw ScannerException.Unavailable("More than $MAX_BATCH_TAGS tags were detected; scan a smaller area")
@@ -344,12 +350,14 @@ class SeuicUhfScanner private constructor(
             // inventoryContinuous honored stopRequested and returned cleanly; clear the flag so the
             // TID-read loop (which calls requireActiveSession on every tag) doesn't throw.
             stopRequested = false
+            onTidProgress(0, tags.size)
             buildList {
                 for (tag in tags) {
                     requireActiveSession(requestedGeneration)
                     val read = readTag(radio, tag)
                     requireActiveSession(requestedGeneration)
                     add(read)
+                    onTidProgress(size, tags.size)
                 }
                 requireActiveSession(requestedGeneration)
             }
@@ -579,12 +587,16 @@ class SeuicUhfScanner private constructor(
     private fun inventoryContinuous(
         radio: UHFService,
         expectedGeneration: Long,
+        idleTimeoutMs: Long,
         onProgress: (tagCount: Int) -> Unit,
     ): List<EPC> {
         state = State.SCANNING
         var stopped = false
         val accumulated = SeuicInventoryAccumulator<EPC>()
         var lastProgressCount = 0
+        // OEM UHF Tool behavior: fire continuously at full power until Stop. The idle timeout is
+        // only a no-NEW-tags safety net; every fresh unique tag resets it.
+        var lastNewTagMillis = System.currentTimeMillis()
         try {
             callbackTags.clear()
             if (!radio.inventoryStart()) {
@@ -601,9 +613,15 @@ class SeuicUhfScanner private constructor(
                 }
                 drainCallbackTags().forEach { tag -> accumulated.addVendorTag(tag) }
                 val afterCount = accumulated.count()
-                if (afterCount > beforeCount && afterCount != lastProgressCount) {
-                    lastProgressCount = afterCount
-                    onProgress(afterCount)
+                if (afterCount > beforeCount) {
+                    lastNewTagMillis = System.currentTimeMillis()
+                    if (afterCount != lastProgressCount) {
+                        lastProgressCount = afterCount
+                        onProgress(afterCount)
+                    }
+                } else if (System.currentTimeMillis() - lastNewTagMillis > idleTimeoutMs) {
+                    Log.i(TAG, "Continuous inventory idle safety timeout after ${idleTimeoutMs}ms with ${afterCount} tags")
+                    break
                 }
                 Thread.sleep(INVENTORY_POLL_INTERVAL_MS)
             }
@@ -1113,7 +1131,7 @@ class SeuicUhfScanner private constructor(
         const val MIN_BATCH_WINDOW_MS = 500L
         const val MAX_BATCH_WINDOW_MS = 10_000L
         const val MIN_CONTINUOUS_IDLE_MS = 1_000L
-        const val MAX_CONTINUOUS_IDLE_MS = 10_000L
+        const val MAX_CONTINUOUS_IDLE_MS = 600_000L
         const val MIN_LOCATE_WINDOW_MS = 100L
         const val MAX_LOCATE_WINDOW_MS = 2_000L
         const val MAX_BATCH_TAGS = 5000

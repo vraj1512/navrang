@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -12,7 +14,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.navrang.rfidscanner.databinding.ActivityTallyBinding
 import com.navrang.rfidscanner.databinding.BottomSheetMissingItemsBinding
+import com.navrang.rfidscanner.databinding.BottomSheetTallyScopeBinding
 import com.navrang.rfidscanner.network.StockTallyDto
+import com.navrang.rfidscanner.network.TallyCategoryDto
 import com.navrang.rfidscanner.network.isAmbiguousNetworkFailure
 import com.navrang.rfidscanner.scanner.RfidTagRead
 import com.navrang.rfidscanner.ui.MissingItemsAdapter
@@ -44,9 +48,10 @@ class TallyActivity : AppCompatActivity() {
     private var pendingReads: List<RfidTagRead> = emptyList()
     private var pendingCreateName: String? = null
     private var pendingCreateKey: String? = null
+    private var pendingCreateCategories: List<String>? = null
     private var scannerOwnerToken = 0L
     private var isCreatingTally = false
-    private var createConfirmation: AlertDialog? = null
+    private var scopeSheet: BottomSheetDialog? = null
     private val recoveryPrefs by lazy {
         getSharedPreferences("tally_recovery", MODE_PRIVATE)
     }
@@ -70,11 +75,20 @@ class TallyActivity : AppCompatActivity() {
             restorePendingReads()
         }
         pendingCreateName = savedInstanceState?.getString(STATE_CREATE_NAME)
+            ?: recoveryPrefs.getString(STATE_CREATE_NAME, null)
         pendingCreateKey = savedInstanceState?.getString(STATE_CREATE_KEY)
+            ?: recoveryPrefs.getString(STATE_CREATE_KEY, null)
+        pendingCreateCategories = savedInstanceState?.getStringArrayList(STATE_CREATE_CATEGORIES)
+            ?: recoveryPrefs.getString(STATE_CREATE_CATEGORIES, null)?.let { raw ->
+                runCatching {
+                    val array = JSONArray(raw)
+                    List(array.length()) { array.getString(it) }
+                }.getOrNull()
+            }
         binding.backButton.setOnClickListener { returnHome() }
         binding.resumeButton.setOnClickListener { loadTallies() }
         binding.newButton.setOnClickListener {
-            if (pendingCreateKey != null) retryCreateTally() else confirmNewDailyTally()
+            if (pendingCreateKey != null) retryCreateTally() else showTallyScopePicker()
         }
         binding.scanButton.setOnClickListener {
             if (pendingBatchId != null) {
@@ -125,30 +139,143 @@ class TallyActivity : AppCompatActivity() {
         }
     }
 
-    private fun confirmNewDailyTally() {
-        if (isCreatingTally || createConfirmation?.isShowing == true) return
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Start a new whole-shop tally?")
-            .setMessage("This creates a fresh snapshot of every eligible gold and silver item in the shop.")
-            .setPositiveButton("Start") { _, _ -> beginCreateTally() }
-            .setNegativeButton("Cancel", null)
-            .create()
-        createConfirmation = dialog
+    private fun showTallyScopePicker() {
+        if (isCreatingTally || scopeSheet?.isShowing == true) return
+        val dialog = BottomSheetDialog(this)
+        val sheetBinding = BottomSheetTallyScopeBinding.inflate(layoutInflater)
+        dialog.setContentView(sheetBinding.root)
+        scopeSheet = dialog
         dialog.setOnDismissListener {
-            if (createConfirmation === dialog) createConfirmation = null
+            if (scopeSheet === dialog) scopeSheet = null
         }
+        sheetBinding.sheetCancelButton.setOnClickListener { dialog.dismiss() }
+        loadTallyScopes(dialog, sheetBinding)
         dialog.show()
     }
 
-    private fun beginCreateTally() {
+    private fun loadTallyScopes(dialog: BottomSheetDialog, sheetBinding: BottomSheetTallyScopeBinding) {
+        sheetBinding.sheetProgress.visibility = View.VISIBLE
+        sheetBinding.optionsContainer.removeAllViews()
+        sheetBinding.startTallyButton.isEnabled = false
+        sheetBinding.startTallyButton.text = "Start tally"
+        sheetBinding.sheetSubtitle.text = "Loading categories…"
+        lifecycleScope.launch {
+            runCatching { container.tallyRepository.categories().items }
+                .onSuccess { categories ->
+                    if (!dialog.isShowing) return@onSuccess
+                    sheetBinding.sheetProgress.visibility = View.GONE
+                    sheetBinding.sheetSubtitle.text = if (categories.isEmpty()) {
+                        "No per-category counts available. You can still count the whole shop."
+                    } else {
+                        "Whole shop is selected by default. Tick one or more categories to narrow the count."
+                    }
+                    val wholeShopExpected = categories.sumOf { it.expected }
+                    val categoryChecks = mutableListOf<Pair<TallyCategoryDto, CheckBox>>()
+                    val wholeShopCheck = scopeCheckBox("Whole shop ($wholeShopExpected items)")
+                    sheetBinding.optionsContainer.addView(wholeShopCheck)
+                    fun selectedCategories(): List<String>? =
+                        if (wholeShopCheck.isChecked) null
+                        else categoryChecks.filter { it.second.isChecked }.map { it.first.category }
+                    fun updateStartButton() {
+                        val selected = selectedCategories()
+                        val expected = if (selected == null) wholeShopExpected
+                        else categoryChecks.filter { it.second.isChecked }.sumOf { it.first.expected }
+                        sheetBinding.startTallyButton.isEnabled = selected == null || selected.isNotEmpty()
+                        sheetBinding.startTallyButton.text = "Start tally ($expected items)"
+                    }
+                    wholeShopCheck.setOnCheckedChangeListener { _, checked ->
+                        if (checked) categoryChecks.forEach { it.second.isChecked = false }
+                        updateStartButton()
+                    }
+                    categories.forEach { category ->
+                        val check = scopeCheckBox("${category.category} (${category.expected} items)")
+                        check.setOnCheckedChangeListener { _, checked ->
+                            if (checked) wholeShopCheck.isChecked = false
+                            updateStartButton()
+                        }
+                        categoryChecks += category to check
+                        sheetBinding.optionsContainer.addView(check)
+                    }
+                    wholeShopCheck.isChecked = true
+                    updateStartButton()
+                    sheetBinding.startTallyButton.setOnClickListener {
+                        val selected = selectedCategories()
+                        val expected = if (selected == null) wholeShopExpected
+                        else categoryChecks.filter { it.second.isChecked }.sumOf { it.first.expected }
+                        confirmTallyScope(selected, expected)
+                    }
+                }
+                .onFailure { error ->
+                    if (!dialog.isShowing) return@onFailure
+                    sheetBinding.sheetProgress.visibility = View.GONE
+                    sheetBinding.sheetSubtitle.text = "Could not load categories. Check the connection and retry."
+                    showError(error)
+                    val retry = Button(this@TallyActivity, null, 0, com.google.android.material.R.style.Widget_MaterialComponents_Button_OutlinedButton)
+                    retry.text = "Retry loading categories"
+                    retry.setOnClickListener { loadTallyScopes(dialog, sheetBinding) }
+                    sheetBinding.optionsContainer.addView(retry)
+                }
+        }
+    }
+
+    private fun scopeCheckBox(label: String): CheckBox = CheckBox(this).apply {
+        text = label
+        textSize = 16f
+        minHeight = (56 * resources.displayMetrics.density).toInt()
+        val pad = (8 * resources.displayMetrics.density).toInt()
+        setPadding(pad, pad, pad, pad)
+    }
+
+    private fun confirmTallyScope(categories: List<String>?, expected: Int) {
+        val scopeText = categories
+            ?.let { "only ${it.joinToString(", ")} ($expected items)" }
+            ?: "every eligible gold and silver item in the shop ($expected items)"
+        AlertDialog.Builder(this)
+            .setTitle(if (categories == null) "Start a new whole-shop tally?" else "Start a category tally?")
+            .setMessage("This creates a fresh snapshot of $scopeText. Items outside it will show as unexpected, not missing.")
+            .setPositiveButton("Start") { _, _ -> beginCreateTally(categories) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun beginCreateTally(categories: List<String>? = null) {
         if (isCreatingTally) return
-        createConfirmation?.dismiss()
-        createConfirmation = null
+        scopeSheet?.dismiss()
+        scopeSheet = null
         val date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-        pendingCreateName = "Daily shop tally · $date"
+        val scoped = categories?.takeIf { it.isNotEmpty() }
+        pendingCreateCategories = scoped
+        pendingCreateName = when {
+            scoped == null -> "Daily shop tally · $date"
+            scoped.size == 1 -> "${scoped[0]} tally · $date"
+            scoped.size == 2 -> "${scoped[0]} + ${scoped[1]} tally · $date"
+            else -> "${scoped[0]} + ${scoped.size - 1} more tally · $date"
+        }
         pendingCreateKey = UUID.randomUUID().toString()
-        binding.status.text = "Creating today's whole-shop snapshot…"
+        persistPendingCreate()
+        binding.status.text = scoped
+            ?.let { "Creating today's ${it.joinToString(", ")} snapshot…" }
+            ?: "Creating today's whole-shop snapshot…"
         retryCreateTally()
+    }
+
+    private fun persistPendingCreate() {
+        recoveryPrefs.edit()
+            .putString(STATE_CREATE_NAME, pendingCreateName)
+            .putString(STATE_CREATE_KEY, pendingCreateKey)
+            .putString(STATE_CREATE_CATEGORIES, pendingCreateCategories?.let { JSONArray(it).toString() })
+            .commit()
+    }
+
+    private fun clearPendingCreate() {
+        pendingCreateName = null
+        pendingCreateKey = null
+        pendingCreateCategories = null
+        recoveryPrefs.edit()
+            .remove(STATE_CREATE_NAME)
+            .remove(STATE_CREATE_KEY)
+            .remove(STATE_CREATE_CATEGORIES)
+            .commit()
     }
 
     private fun retryCreateTally() {
@@ -159,10 +286,9 @@ class TallyActivity : AppCompatActivity() {
         binding.newButton.busy(true)
         binding.newButton.text = "Creating tally…"
         lifecycleScope.launch {
-            runCatching { container.tallyRepository.create(name, key) }
+            runCatching { container.tallyRepository.create(name, key, pendingCreateCategories) }
                 .onSuccess {
-                    pendingCreateName = null
-                    pendingCreateKey = null
+                    clearPendingCreate()
                     binding.newButton.text = "Start new daily tally"
                     render(it)
                 }.onFailure {
@@ -179,15 +305,21 @@ class TallyActivity : AppCompatActivity() {
         if (isScanning) return
         isScanning = true
         applyScanningUi(true)
-        binding.status.text = "Scanning for NJ tags… tap Stop when done"
+        binding.status.text = "Scanning for NJ tags… keeps going until you tap Stop"
         lifecycleScope.launch {
             runCatching {
                 val reads = withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
                     container.scanner.scanContinuous(
+                        idleTimeoutMs = 300_000L,
                         onProgress = { count ->
                             runOnUiThread {
-                                binding.status.text = "Scanning… $count NJ tag(s) found · tap Stop when done"
+                                binding.status.text = "Scanning… $count NJ tag(s) · keeps going until you tap Stop"
+                            }
+                        },
+                        onTidProgress = { done, total ->
+                            runOnUiThread {
+                                binding.status.text = "Reading tag IDs… $done of $total"
                             }
                         },
                     )
@@ -296,6 +428,13 @@ class TallyActivity : AppCompatActivity() {
     private fun render(value: StockTallyDto?) {
         tally = value
         binding.tallyName.text = value?.name ?: "No active tally"
+        val categories = value?.categories?.takeIf { it.isNotEmpty() }
+        binding.screenTitle.text = if (categories == null) "Daily shop tally" else "Category tally"
+        binding.categoryLabel.text = when {
+            categories == null -> "Whole shop"
+            categories.size <= 2 -> "Categories: ${categories.joinToString(", ")}"
+            else -> "Categories: ${categories.take(2).joinToString(", ")} +${categories.size - 2} more"
+        }
         binding.expectedCount.text = (value?.expectedCount ?: 0).toString()
         binding.scannedCount.text = (value?.scannedCount ?: 0).toString()
         binding.missingCount.text = (value?.missingCount ?: 0).toString()
@@ -305,7 +444,11 @@ class TallyActivity : AppCompatActivity() {
             ((value!!.scannedCount * 100.0) / value.expectedCount).toInt().coerceIn(0, 100)
         } else 0
         binding.progressBar.progress = progress
-        binding.progressLabel.text = "$progress% counted · ${value?.scanBatchCount ?: 0} saved batches"
+        binding.progressLabel.text = if (value != null) {
+            "${value.scannedCount} of ${value.expectedCount} counted · ${value.scanBatchCount} batches"
+        } else {
+            "0 of 0 counted"
+        }
         val active = value?.status in setOf("active", "in_progress")
         val hasBlockingRfidException = value?.unexpectedReads
             ?.any { tallyReasonBlocksCompletion(it.reason) } == true
@@ -340,8 +483,13 @@ class TallyActivity : AppCompatActivity() {
         val categoryRows = value.breakdown.category.ifEmpty {
             derivedBreakdown(value, selector = { it.category })
         }
-        return (formatRows("GOLD / SILVER", metalRows) + listOf("") + formatRows("CATEGORY", categoryRows))
-            .joinToString("\n").trim()
+        val wholeShop = value.categories.isNullOrEmpty()
+        val sections = if (wholeShop) {
+            listOf(formatRows("CATEGORY", categoryRows), formatRows("GOLD / SILVER", metalRows))
+        } else {
+            listOf(formatRows("GOLD / SILVER", metalRows), formatRows("CATEGORY", categoryRows))
+        }
+        return sections.filter { it.isNotEmpty() }.joinToString("\n\n").trim()
     }
 
     private fun derivedBreakdown(
@@ -359,7 +507,13 @@ class TallyActivity : AppCompatActivity() {
 
     private fun formatVariance(value: StockTallyDto): String {
         val lines = mutableListOf<String>()
-        lines += "Whole shop · Duplicates ${value.counts.duplicate} · Invalid ${value.counts.invalid}"
+        val categories = value.categories?.takeIf { it.isNotEmpty() }
+        val scopeText = categories?.let { "Categories: ${it.joinToString(", ")}" } ?: "Whole shop"
+        lines += "$scopeText · Duplicates ${value.counts.duplicate} · Invalid ${value.counts.invalid}"
+        val wrongCategoryCount = value.unexpectedReads.count { it.reason == "wrong_category" }
+        if (wrongCategoryCount > 0) {
+            lines += "Note: $wrongCategoryCount scanned item(s) belong to other categories. That is expected in a category tally - count them in their own tally."
+        }
         if (value.missingItems.isNotEmpty()) {
             lines += "\nMISSING"
             value.missingItems.forEach { item ->
@@ -455,6 +609,7 @@ class TallyActivity : AppCompatActivity() {
         outState.putStringArrayList(STATE_BATCH_TIDS, ArrayList(pendingReads.map { it.tid }))
         outState.putString(STATE_CREATE_NAME, pendingCreateName)
         outState.putString(STATE_CREATE_KEY, pendingCreateKey)
+        outState.putStringArrayList(STATE_CREATE_CATEGORIES, pendingCreateCategories?.let { ArrayList(it) })
     }
 
     override fun onPause() {
@@ -498,5 +653,6 @@ class TallyActivity : AppCompatActivity() {
         private const val STATE_BATCH_READS = "pending_batch_reads"
         private const val STATE_CREATE_NAME = "pending_create_name"
         private const val STATE_CREATE_KEY = "pending_create_key"
+        private const val STATE_CREATE_CATEGORIES = "pending_create_categories"
     }
 }

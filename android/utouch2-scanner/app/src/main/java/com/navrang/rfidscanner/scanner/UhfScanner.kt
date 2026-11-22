@@ -12,11 +12,14 @@ interface UhfScanner {
     suspend fun scanBatch(durationMillis: Long = 3_000): List<RfidTagRead>
     /**
      * Scans continuously, accumulating unique NJ-prefixed (4E4A) tags until [requestStop] is called.
-     * [onProgress] is called on each poll cycle where the unique count increased.
+     * [idleTimeoutMs] is a no-new-tags safety timeout, not a scan window: the inventory keeps running
+     * at full power while new tags keep arriving. [onProgress] fires whenever the unique count grows;
+     * [onTidProgress] reports the post-stop tag-ID read phase as (done, total).
      */
     suspend fun scanContinuous(
-        idleTimeoutMs: Long = 2_500L,
+        idleTimeoutMs: Long = 300_000L,
         onProgress: (tagCount: Int) -> Unit = {},
+        onTidProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<RfidTagRead> = throw ScannerException.Unavailable("Continuous scan is not supported on this scanner")
 
     suspend fun locate(targetEpc: String, durationMillis: Long = 350): TagSignal?
