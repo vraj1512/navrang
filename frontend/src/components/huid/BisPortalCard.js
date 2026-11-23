@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Globe, RefreshCw, Download } from 'lucide-react';
+import { ChevronDown, ChevronRight, Globe, RefreshCw, Download, Archive } from 'lucide-react';
 import { get, getApiErrorMessage, post, put } from '../../utils/api';
 import { toast } from 'sonner';
 
@@ -22,6 +22,9 @@ export default function BisPortalCard() {
   const [saving, setSaving] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveFrom, setArchiveFrom] = useState('2024-01-01');
+  const [archiveProgress, setArchiveProgress] = useState('');
 
   async function loadStatus() {
     setLoadingStatus(true);
@@ -118,7 +121,40 @@ export default function BisPortalCard() {
     }
   }
 
-  const busy = recovering || syncing;
+  async function archiveHistory() {
+    setArchiving(true);
+    setArchiveProgress('');
+    let totalArchived = 0, totalErrors = 0;
+    try {
+      // Walk history in 15-day windows (portal cap). Each call archives up to
+      // 40 new vouchers; repeat the same window while remaining > 0. Already
+      // archived jobs are skipped server-side, so re-runs are cheap.
+      const start = new Date(`${archiveFrom}T00:00:00`);
+      if (Number.isNaN(start.getTime())) throw new Error('Pick a valid start date');
+      const today = new Date();
+      for (let cursor = new Date(start); cursor <= today; cursor.setDate(cursor.getDate() + 15)) {
+        const from = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+        for (let chunk = 0; chunk < 20; chunk += 1) {
+          setArchiveProgress(`Archiving window from ${from}… (${totalArchived} saved so far)`);
+          const res = await post('/huid-entries/bis-portal/archive-vouchers',
+            { from_date: from, days: 15, max_jobs: 40 }, { timeout: 290000 });
+          const d = res.data || res;
+          totalArchived += d.archived || 0;
+          totalErrors += (d.errors || []).length;
+          if (!d.remaining) break;
+        }
+      }
+      toast.success(`Archived ${totalArchived} voucher${totalArchived === 1 ? '' : 's'} permanently${totalErrors ? `, ${totalErrors} job error${totalErrors === 1 ? '' : 's'}` : ''}`);
+      loadStatus();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Archive stopped after ${totalArchived} vouchers`));
+    } finally {
+      setArchiving(false);
+      setArchiveProgress('');
+    }
+  }
+
+  const busy = recovering || syncing || archiving;
   const inp = 'border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] w-full bg-white';
   const lbl = 'text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block';
 
@@ -239,6 +275,30 @@ export default function BisPortalCard() {
               <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
               {syncing ? 'Syncing…' : 'Sync recent vouchers'}
             </button>
+          </div>
+
+          {/* One-time full-history archive: saves every voucher permanently so
+              weight lookups never re-spend portal logins / AI captcha credits. */}
+          <div className="space-y-2">
+            <label className={lbl}>Archive vouchers from date</label>
+            <div className="flex gap-2">
+              <input
+                type="date"
+                value={archiveFrom}
+                onChange={e => setArchiveFrom(e.target.value)}
+                className={inp}
+              />
+              <button
+                type="button"
+                onClick={archiveHistory}
+                disabled={busy}
+                className="flex-1 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 font-medium py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                <Archive size={14} className={archiving ? 'animate-pulse' : ''} />
+                {archiving ? 'Archiving…' : 'Archive all vouchers'}
+              </button>
+            </div>
+            {archiveProgress && <p className="text-xs text-stone-500 dark:text-stone-400">{archiveProgress}</p>}
           </div>
         </div>
       )}

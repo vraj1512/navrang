@@ -1023,6 +1023,10 @@ async def create_database_indexes():
         await safe_create_index(db.huid_entries, "created_at", name="idx_huid_entries_created_at")
         await safe_create_index(db.huid_entries, "deleted_at", name="idx_huid_entries_deleted_at")
 
+        # Permanent BIS delivery voucher archive (immutable history, keyed by
+        # job|request|material as _id). One lookup index for sweeps by job.
+        await safe_create_index(db.bis_vouchers, "job_no", name="idx_bis_vouchers_job")
+
         # Shared HUID category catalog. It is intentionally separate from HUID
         # entries because stock may save a category before its HUID moves here.
         await safe_create_index(db.huid_categories, "id", unique=True, name="idx_huid_categories_id")

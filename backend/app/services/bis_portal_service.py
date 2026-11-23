@@ -57,7 +57,7 @@ import html
 import logging
 import re
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 from urllib.parse import unquote
 
@@ -86,6 +86,7 @@ COMPLETED_JOBS_MAX_DAYS = 15
 
 SETTINGS_COLLECTION = "bis_portal_settings"
 SETTINGS_ID = "default"
+VOUCHERS_COLLECTION = "bis_vouchers"
 
 
 class BisPortalError(RuntimeError):
@@ -338,6 +339,61 @@ async def save_portal_settings(username: str, password: Optional[str], cml_no: s
         {"_id": SETTINGS_ID}, {"$set": update}, upsert=True
     )
     return {k: v for k, v in update.items() if k != "password_enc"}
+
+
+# ─────────────────────── permanent voucher archive ───────────────────────
+#
+# Every voucher fetched from Manak is saved once, forever, keyed by
+# (job_no, request_no, material). Later weight lookups (old-stock import,
+# nightly sweep, manual recovery) read Mongo first: no portal login, no
+# AI captcha credits, no rate-limit risk. Vouchers are immutable history.
+
+def _voucher_key(job_no: str, request_no: str, material: str) -> str:
+    return f"{str(job_no).strip()}|{str(request_no).strip()}|{str(material or 'Gold').strip()}"
+
+
+async def save_voucher_archive(job_no: str, request_no: str, material: str, voucher: dict) -> None:
+    """Persist a parsed voucher permanently. Best-effort: an archive write
+    failure must never break a live fetch. Never overwrites an existing doc
+    (delivery vouchers are immutable once issued)."""
+    from app import database
+
+    if database.db is None or not voucher:
+        return
+    try:
+        key = _voucher_key(job_no, request_no, material)
+        await database.db[VOUCHERS_COLLECTION].update_one(
+            {"_id": key},
+            {"$setOnInsert": {
+                "_id": key,
+                "job_no": str(job_no).strip(),
+                "request_no": str(request_no).strip(),
+                "material": str(material or "Gold").strip(),
+                "voucher_no": voucher.get("voucher_no"),
+                "voucher_date": voucher.get("voucher_date"),
+                "ahc_name": voucher.get("ahc_name"),
+                "rows": voucher.get("rows") or [],
+                "fetched_at": datetime.utcnow().isoformat(),
+            }},
+            upsert=True,
+        )
+    except Exception as exc:
+        logger.warning("voucher archive save failed for job %s: %s", job_no, exc)
+
+
+async def load_voucher_archive(job_no: str, request_no: str, material: str) -> Optional[dict]:
+    """Saved voucher doc or None. Read failures fall through to a live fetch."""
+    from app import database
+
+    if database.db is None:
+        return None
+    try:
+        return await database.db[VOUCHERS_COLLECTION].find_one(
+            {"_id": _voucher_key(job_no, request_no, material)}
+        )
+    except Exception as exc:
+        logger.warning("voucher archive read failed for job %s: %s", job_no, exc)
+        return None
 
 
 # ─────────────────────────── captcha solving ───────────────────────────
@@ -647,17 +703,29 @@ class BisPortalService:
                 continue
             if response.status_code != 200:
                 raise BisPortalError(f"BIS portal voucher HTTP {response.status_code}")
-            return parse_voucher_page(response.text)
+            voucher = parse_voucher_page(response.text)
+            await save_voucher_archive(job_no, request_no, material, voucher)
+            return voucher
         raise BisPortalSessionExpired("Portal session expired after forced re-login")
 
     async def fetch_voucher_weights(self, job_no: str, request_no: str,
                                     material: str = "Gold") -> dict:
-        """HUID -> weight map for one job (None weights skipped). Cached
-        per (job, request, material) for 24h so N pieces cost one fetch."""
+        """HUID -> weight map for one job (None weights skipped). Lookup order:
+        24h memory cache -> permanent Mongo voucher archive -> live portal.
+        An archived voucher never costs a portal login or AI captcha again."""
         key = (str(job_no), str(request_no), material)
         cached = self._voucher_cache.get(key)
         if cached and (time.monotonic() - cached[0]) < VOUCHER_CACHE_SECONDS:
             return dict(cached[1])
+        archived = await load_voucher_archive(job_no, request_no, material)
+        if archived is not None:
+            weights = {
+                row["huid"]: row["weight_grams"]
+                for row in archived.get("rows") or []
+                if row.get("weight_grams") is not None
+            }
+            self._voucher_cache[key] = (time.monotonic(), weights)
+            return dict(weights)
         voucher = await self.fetch_voucher(job_no, request_no, material)
         weights = {
             row["huid"]: row["weight_grams"]
