@@ -23,7 +23,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 from app import database
 from app.config import Config
-from app.services import turnstile_service
+from app.services import altcha_service, turnstile_service
 from app.utils.rate_limiter import limiter
 import hashlib
 import hmac
@@ -38,6 +38,9 @@ class TrackOrderRequest(BaseModel):
     customer_phone: str = Field(..., min_length=10, max_length=15)
     # Required only when Turnstile is configured (TURNSTILE_SECRET_KEY set).
     turnstile_token: Optional[str] = Field(None, max_length=2048)
+    # Required only when ALTCHA is configured (ALTCHA_HMAC_SECRET set).
+    # Base64 JSON {challenge, solution} produced by the ALTCHA widget.
+    altcha_payload: Optional[str] = Field(None, max_length=8192)
 
     class Config:
         extra = "ignore"
@@ -96,9 +99,31 @@ async def get_portal_config():
     turnstile_site_key is non-null only when Turnstile is fully configured
     (both site and secret keys set); the frontend renders the CAPTCHA widget
     only in that case. The secret key is never exposed.
+
+    altcha_enabled is true when the self-hosted ALTCHA proof-of-work CAPTCHA
+    is configured (ALTCHA_HMAC_SECRET set); the frontend then renders
+    <altcha-widget> pointed at /customer-portal/altcha/challenge. ALTCHA takes
+    precedence over Turnstile in the UI when both are ever configured.
     """
     site_key = Config.TURNSTILE_SITE_KEY if turnstile_service.is_enabled() else None
-    return {"turnstile_site_key": site_key}
+    return {
+        "turnstile_site_key": site_key,
+        "altcha_enabled": altcha_service.is_enabled(),
+    }
+
+
+@router.get("/customer-portal/altcha/challenge")
+@limiter.limit("30/minute")
+async def get_altcha_challenge(request: Request):
+    """
+    Issue a signed, expiring ALTCHA proof-of-work challenge (PUBLIC).
+
+    Cheap to create (RNG + HMAC); the client pays the PBKDF2 search cost.
+    404 when ALTCHA is not configured so the endpoint stays invisible.
+    """
+    if not altcha_service.is_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    return altcha_service.create_challenge()
 
 
 @router.post("/customer-portal/track")
@@ -114,9 +139,21 @@ async def track_order(
 
     Abuse protection (audit #3):
     - Strict per-IP limit of 10/minute always applies.
+    - When ALTCHA_HMAC_SECRET is configured, a valid single-use altcha_payload
+      is required (self-hosted proof-of-work, fail closed).
     - When TURNSTILE_SECRET_KEY is configured, a valid turnstile_token is
       additionally required (fail closed on missing/invalid tokens).
     """
+    # ALTCHA gate: fail closed when configured and the payload is missing,
+    # invalid, expired, or replayed.
+    if altcha_service.is_enabled():
+        payload_ok = await altcha_service.verify_payload(track_request.altcha_payload)
+        if not payload_ok:
+            raise HTTPException(
+                status_code=403,
+                detail="Verification failed. Please complete the security check and try again."
+            )
+
     # Turnstile gate: fail closed when configured and the token is
     # missing or fails Cloudflare siteverify.
     if turnstile_service.is_enabled():

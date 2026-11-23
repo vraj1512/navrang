@@ -152,6 +152,19 @@ class Config:
     TURNSTILE_SECRET_KEY: Optional[str] = os.getenv('TURNSTILE_SECRET_KEY') or None
     TURNSTILE_SITE_KEY: Optional[str] = os.getenv('TURNSTILE_SITE_KEY') or None
 
+    # ============ ALTCHA (self-hosted proof-of-work CAPTCHA) ============
+    # Preferred over Turnstile: no external service, MIT library, AI-resistant
+    # (bots pay a CPU cost per request instead of solving a visual puzzle).
+    # When ALTCHA_HMAC_SECRET is set, /api/customer-portal/track requires a
+    # valid altcha_payload (fail closed). When unset, the strict per-IP rate
+    # limit remains the only gate. Generate: openssl rand -hex 32
+    ALTCHA_HMAC_SECRET: Optional[str] = os.getenv('ALTCHA_HMAC_SECRET') or None
+    # PBKDF2 iterations the client must search through (~0.5-2s in a browser
+    # worker at 50000). Raise to make bulk abuse more expensive.
+    ALTCHA_COST: int = int(os.getenv('ALTCHA_COST', '50000'))
+    # Challenge lifetime; solved payloads are also single-use (replay store).
+    ALTCHA_TTL_SECONDS: int = int(os.getenv('ALTCHA_TTL_SECONDS', '300'))
+
     # ============ SECOND FIRM (IE1) ACCESS CONTROL ============
     # SHA-256 hash of the IE1 passcode. Backend compares X-Firm-Token header against this.
     # Set to empty string to disable IE1 access entirely.
