@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - Public Track Order: AI-resistant security check (ALTCHA)
+
+### Self-hosted proof-of-work captcha on the public order-tracking page
+
+**ELI5:** The public "Track Order" page now asks the visitor's browser to solve a small math puzzle before looking up an order. Real customers wait about a second and never see a picture puzzle. Bots and AI scripts have to burn real computing time on every single lookup, so mass-scraping order numbers stops being cheap. Nothing leaves our servers: no Google, no Cloudflare, no tracking.
+
+**Real example:** A customer opens `/track`, types order number and phone, ticks the security check (it solves itself in ~1 second), and sees the order. A script trying 10,000 order numbers must solve 10,000 puzzles, each single-use and expiring after 5 minutes, on top of the existing 10-per-minute IP limit. Turned on by setting `ALTCHA_HMAC_SECRET` in the backend `.env`; with it empty, the page behaves exactly as before. Staff pages are untouched.
+
 ## Unreleased - IE1 Admin: Clear AND Delete
 
 ### Admin gets both cleanup actions on finalized IE1 bills
