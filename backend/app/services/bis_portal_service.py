@@ -377,6 +377,12 @@ def _captcha_from_text(raw: str) -> Optional[str]:
         cand = re.sub(r"[^a-z0-9]", "", q.lower())
         if 4 <= len(cand) <= 8:
             return cand
+    # Markdown-emphasized token: vision models often reply
+    # "Reading left-to-right: **q38kf8**" or `nkm dt` (live 2026-11-23).
+    for q in re.findall(r'\*\*([A-Za-z0-9 <]{4,16})\*\*|`([A-Za-z0-9 <]{4,16})`', text):
+        cand = re.sub(r"[^a-z0-9]", "", (q[0] or q[1]).lower())
+        if 4 <= len(cand) <= 8:
+            return cand
     return None
 
 
