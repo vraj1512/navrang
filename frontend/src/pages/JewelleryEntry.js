@@ -2041,7 +2041,9 @@ const JewelleryEntry = () => {
                           <p className="font-medium text-stone-900 dark:text-white">{item.item_description || `Item ${index + 1}`}</p>
                           {item.item_kind === 'goods' ? (
                             <p className="text-stone-600 dark:text-stone-400 mt-1">
-                              Goods{parseFloat(item.goods_qty) > 0 && parseFloat(item.goods_rate) > 0 ? ` · ${item.goods_qty} × ₹${item.goods_rate}` : ''}
+                              {/* Show qty × rate only when it equals the saved amount;
+                                  an overridden amount is sent as a free-amount line. */}
+                              Goods{parseFloat(item.goods_qty) > 0 && parseFloat(item.goods_rate) > 0 && Math.abs(calcGoodsTotal({ ...item, extra_charges: '' }) - (parseFloat(item.extra_charges) || 0)) <= 1 ? ` · ${item.goods_qty} × ₹${item.goods_rate}` : ''}
                             </p>
                           ) : (
                             <p className="text-stone-600 dark:text-stone-400 mt-1">
@@ -2050,7 +2052,9 @@ const JewelleryEntry = () => {
                           )}
                           <p className="mt-1">
                             <span className="text-stone-600 dark:text-stone-400">Total:</span>
-                            <span className="font-bold text-[hsl(var(--success))] ml-2">₹{calcNangItemTotal(item)}</span>
+                            {/* extra_charges is kept live by handleNangChange and is what
+                                toNangPayload submits; qty×rate recompute would ignore overrides. */}
+                            <span className="font-bold text-[hsl(var(--success))] ml-2">₹{parseFloat(item.extra_charges) || calcNangItemTotal(item)}</span>
                           </p>
                         </div>
                       ) : (
