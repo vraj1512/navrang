@@ -276,6 +276,11 @@ def test_captcha_from_text_shapes():
     assert f('Reading the blue characters left-to-right: **q38kf8**') == "q38kf8"
     assert f('Reading left to right: **4x x 9h8**') == "4xx9h8"
     assert f('**nkm<d t**\n\nReading left to right: `nkm<dt`') == "nkmdt"
+    # Trailing standalone token after prose (live haiku reply 2026-11-23).
+    assert f('Reading left to right by horizontal position:\n\n4da9a9') == "4da9a9"
+    assert f('The captcha reads: ab12cd') == "ab12cd"
+    assert f('I cannot read this image.') is None  # last token 'image' has no digit
+    assert f('The characters are unclear') is None
     assert f('') is None
     assert f(None) is None
     assert f('I cannot read this image, sorry.') is None

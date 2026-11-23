@@ -439,6 +439,14 @@ def _captcha_from_text(raw: str) -> Optional[str]:
         cand = re.sub(r"[^a-z0-9]", "", (q[0] or q[1]).lower())
         if 4 <= len(cand) <= 8:
             return cand
+    # Trailing standalone token after prose, e.g.
+    # "Reading left to right by horizontal position:\n\n4da9a9" (live 2026-11-23).
+    # Only the LAST whitespace-separated token qualifies, so words in the
+    # prose itself ("position", "reading") are never mistaken for a captcha.
+    last = text.split()[-1] if text.split() else ""
+    cand = re.sub(r"[^a-z0-9]", "", last.lower())
+    if 4 <= len(cand) <= 8 and re.search(r"[0-9]", cand):
+        return cand
     return None
 
 
