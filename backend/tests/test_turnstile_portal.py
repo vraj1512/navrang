@@ -87,6 +87,8 @@ def _fake_siteverify(monkeypatch, *, json_body=None, status_code=200, exc=None):
 def turnstile_on(monkeypatch):
     monkeypatch.setattr(Config, "TURNSTILE_SECRET_KEY", "test-secret", raising=False)
     monkeypatch.setattr(Config, "TURNSTILE_SITE_KEY", "test-site-key", raising=False)
+    # Isolate from ALTCHA: this suite tests the Turnstile gate alone.
+    monkeypatch.setattr(Config, "ALTCHA_HMAC_SECRET", None, raising=False)
 
 
 @pytest.fixture
@@ -213,12 +215,13 @@ def test_track_unset_secret_falls_back_without_turnstile(monkeypatch, turnstile_
 
 def test_portal_config_exposes_site_key_when_fully_configured(turnstile_on):
     result = asyncio.run(customer_portal.get_portal_config())
-    assert result == {"turnstile_site_key": "test-site-key"}
+    assert result["turnstile_site_key"] == "test-site-key"
+    assert result["altcha_enabled"] is False
 
 
 def test_portal_config_null_when_unset(turnstile_off):
     result = asyncio.run(customer_portal.get_portal_config())
-    assert result == {"turnstile_site_key": None}
+    assert result == {"turnstile_site_key": None, "altcha_enabled": False}
 
 
 def test_portal_config_null_site_key_when_secret_missing(monkeypatch):
@@ -226,13 +229,13 @@ def test_portal_config_null_site_key_when_secret_missing(monkeypatch):
     monkeypatch.setattr(Config, "TURNSTILE_SECRET_KEY", None, raising=False)
     monkeypatch.setattr(Config, "TURNSTILE_SITE_KEY", "orphan-site-key", raising=False)
     result = asyncio.run(customer_portal.get_portal_config())
-    assert result == {"turnstile_site_key": None}
+    assert result["turnstile_site_key"] is None
 
 
 def test_portal_config_never_leaks_secret(turnstile_on):
     result = asyncio.run(customer_portal.get_portal_config())
     assert "test-secret" not in str(result)
-    assert set(result.keys()) == {"turnstile_site_key"}
+    assert set(result.keys()) == {"turnstile_site_key", "altcha_enabled"}
 
 
 # ---------- rate-limit decorator presence ----------
