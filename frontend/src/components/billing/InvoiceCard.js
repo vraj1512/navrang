@@ -470,9 +470,10 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   }
                 }} />
               )}
-              {/* IE1 finalized bills must NOT use regular Delete — it restores advances
-                  and re-opens stock. Admin gets the safe permanent Clear instead. */}
-              {canDeleteFinalized && (invoice.firm_id || 'NJ') !== 'IE1' && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
+              {/* IE1 finalized: admin gets BOTH actions.
+                  Delete = regular cancel (soft-delete, advances restored, stock
+                  choice). Clear = permanent wipe, nothing restored. */}
+              {canDeleteFinalized && ((invoice.firm_id || 'NJ') !== 'IE1' || user?.role === 'admin') && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
               {user?.role === 'admin' && (invoice.firm_id || 'NJ') === 'IE1' && invoice.status === 'Finalized' && (
                 <Btn icon={FileX} label="Clear" onClick={clearIe1} color="red" loading={busy}/>
               )}
