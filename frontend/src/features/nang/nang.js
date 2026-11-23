@@ -114,9 +114,27 @@ export const toNangPayload = (item, supplier) => {
     payload.s_pcs = Math.max(0, Math.round(num(item.s_pcs)));
     payload.rate_per_pc = num(item.rate_per_pc);
     payload.pota_amount = num(item.pota_amount);
+    // Recompute from the ROUNDED pcs so the wire total always matches the
+    // backend's (c_pcs+s_pcs)*rate+pota check (±₹1). Fractional typed pcs
+    // would otherwise round on the wire but not in the total.
+    payload.extra_charges = round2(
+      (payload.c_pcs + payload.s_pcs) * payload.rate_per_pc + payload.pota_amount
+    );
   } else {
-    payload.goods_qty = num(item.goods_qty);
-    payload.goods_rate = num(item.goods_rate);
+    const qty = num(item.goods_qty);
+    const rate = num(item.goods_rate);
+    const amount = round2(num(item.extra_charges));
+    // The user may override the amount. The backend rejects qty*rate that
+    // disagrees with extra_charges, so an overridden amount is sent as a
+    // free-amount goods line (qty/rate zeroed) instead of failing the PUT.
+    if (qty > 0 && rate > 0 && Math.abs(amount - round2(qty * rate)) <= 1) {
+      payload.goods_qty = qty;
+      payload.goods_rate = rate;
+    } else {
+      payload.goods_qty = 0;
+      payload.goods_rate = 0;
+    }
+    payload.extra_charges = amount;
   }
   return payload;
 };
