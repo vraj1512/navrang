@@ -90,7 +90,11 @@ const EntryRow = ({
     .map((item) => (item.purity >= 99.9 ? '999' : `${Number(item.purity) || 0}K`))
     .slice(0, 4)
     .join(' · ');
-  const itemNames = row.items.map((item) => item.item_type || item.item_description || 'Item');
+  // Nang rows: backend defaults item_type to the generic 'Item', so the
+  // voucher's Piece/Item description is the meaningful name there.
+  const itemNames = row.items.map((item) => (nangRow
+    ? (item.item_description || item.item_type || 'Item')
+    : (item.item_type || item.item_description || 'Item')));
 
   return (
     <article className={`led-row${expanded ? ' open' : ''}${highlighted ? ' led-flash' : ''}`}>
@@ -227,7 +231,7 @@ const EntryRow = ({
                       const cells = nangItemCells(item);
                       return (
                         <tr key={`${row.id}-${index}`}>
-                          <td className="nm">{item.item_type || item.item_description || `Item ${index + 1}`}</td>
+                          <td className="nm">{item.item_description || (item.item_type !== 'Item' ? item.item_type : null) || `Item ${index + 1}`}</td>
                           <td>{cells.c}</td>
                           <td>{cells.s}</td>
                           <td>{cells.qty}</td>
