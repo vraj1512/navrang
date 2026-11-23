@@ -1634,7 +1634,11 @@ def _build_stock_list_query(
 
     if tag_workflow == "pending":
         query["tag_workflow_required"] = True
-        query["tag_workflow_state"] = {"$ne": "attached_tallied"}
+        query["tag_workflow_state"] = {"$nin": ["attached_tallied", "allow_no_tag_sale"]}
+        # A sold piece needs no tag work — it already left the shop. Without an
+        # explicit status filter, keep sold items out of the tag-work queue.
+        if not status:
+            query["status"] = {"$nin": [StockStatus.MELTED.value, StockStatus.SOLD.value]}
     elif tag_workflow == "complete":
         query.setdefault("$and", []).append({"$or": [
             {"tag_workflow_state": "attached_tallied"},
@@ -4356,6 +4360,7 @@ async def get_stock_stats(
     })
     tag_pending_items = await database.db.stock_items.count_documents({
         "deleted_at": None,
+        "status": {"$nin": [StockStatus.MELTED.value, StockStatus.SOLD.value]},
         "tag_workflow_required": True,
         "tag_workflow_state": {"$nin": ["attached_tallied", "allow_no_tag_sale"]},
     })
