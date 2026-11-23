@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - IE1 Admin: Clear AND Delete
+
+### Admin gets both cleanup actions on finalized IE1 bills
+
+**ELI5:** On an IE1 bill, the owner now has two buttons: **Delete** cancels the bill and gives the advance money back (pieces can go back to stock), while **Clear** wipes the bill forever and keeps everything as sold. Before, IE1 only had Clear.
+
+**Real example:** A finalized IE1 bill used a ₹5,000 advance but the sale fell through. Admin taps **Delete**, chooses "put pieces back in stock", and the ₹5,000 advance balance returns. If instead the sale was real and only the paper bill should vanish, admin taps **Clear**: stock stays sold, advance stays deducted. Staff see neither button; NJ bills are unchanged.
+
 ## Unreleased - Diamond (Nang Setting) Supplier Mode
 
 ### Entry form and ledger for diamond setting work
