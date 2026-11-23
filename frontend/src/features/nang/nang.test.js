@@ -109,21 +109,42 @@ describe('toNangPayload', () => {
   });
 
   test('goods item: gold pinned to 0, amount overridable, no pcs fields', () => {
+    // qty × rate consistent with the amount: keep qty/rate on the wire
     const payload = toNangPayload(
-      { ...emptyGoodsItem(), item_description: 'Moti', goods_qty: '10', goods_rate: '35', extra_charges: '300' },
+      { ...emptyGoodsItem(), item_description: 'Moti', goods_qty: '10', goods_rate: '35', extra_charges: '350' },
       supplier
     );
     expect(payload.item_kind).toBe('goods');
     expect(payload.fine_payable).toBe(0);
     expect(payload.gross_weight).toBe(0);
-    expect(payload.extra_charges).toBe(350); // qty × rate wins when both given
+    expect(payload.extra_charges).toBe(350);
     expect(payload.goods_qty).toBe(10);
     expect(payload.goods_rate).toBe(35);
     expect(payload.c_pcs).toBeUndefined();
     expect(payload.s_pcs).toBeUndefined();
 
+    // User OVERRODE the amount (300 ≠ 10×35): amount wins, qty/rate zeroed
+    // so the backend qty*rate check cannot reject the PUT.
+    const override = toNangPayload(
+      { ...emptyGoodsItem(), item_description: 'Moti', goods_qty: '10', goods_rate: '35', extra_charges: '300' },
+      supplier
+    );
+    expect(override.extra_charges).toBe(300);
+    expect(override.goods_qty).toBe(0);
+    expect(override.goods_rate).toBe(0);
+
     const freeAmount = toNangPayload({ ...emptyGoodsItem(), extra_charges: '300' }, supplier);
     expect(freeAmount.extra_charges).toBe(300);
+  });
+
+  test('fractional pcs: wire total recomputed from ROUNDED pcs (backend ±₹1 safe)', () => {
+    const payload = toNangPayload(
+      { ...longsetVoucher, c_pcs: '10.4', s_pcs: '0', rate_per_pc: '6' },
+      supplier
+    );
+    expect(payload.c_pcs).toBe(10);
+    // 10.4×6=62.4 would fail backend check vs rounded 10×6=60; wire must be 60
+    expect(payload.extra_charges).toBe(60);
   });
 });
 
