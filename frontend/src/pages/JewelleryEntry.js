@@ -13,6 +13,17 @@ import BulkEntryHelper from "../components/BulkEntryHelper";
 import ImageBrowser from "../components/ImageBrowser";
 import { convertToApiUrl } from "../utils/imageUtils";
 import {
+  isNangSupplier,
+  emptyNangItem,
+  emptyGoodsItem,
+  calcNangTotal,
+  calcGoodsTotal,
+  calcNangItemTotal,
+  toNangPayload,
+  nangPcs,
+  NANG_RATE_DEFAULT
+} from "../features/nang/nang";
+import {
   Check,
   ChevronRight,
   ChevronLeft,
@@ -30,6 +41,24 @@ import {
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+
+// Normal blank gold item, shared by initial state / addItem / reset
+const blankGoldItem = () => ({
+  purity: "",
+  gross_weight: "",
+  net_weight: "",
+  net_weight_touched: false,
+  wastage_percent: "",
+  wastage_auto_filled: false,
+  ghat_weight: "",
+  fine_payable: 0,
+  extra_charges: "",
+  item_description: "",
+  jewellery_image: null,
+  jewellery_images: [], // Multi-image support
+  jewellery_previews: [], // Multi-image preview
+  jewellery_preview: "" // Legacy
+});
 
 const JewelleryEntry = () => {
   const navigate = useNavigate();
@@ -54,22 +83,63 @@ const JewelleryEntry = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [touchedFields, setTouchedFields] = useState({});
 
-  const [items, setItems] = useState([{
-    purity: "",
-    gross_weight: "",
-    net_weight: "",
-    net_weight_touched: false,
-    wastage_percent: "",
-    wastage_auto_filled: false,
-    ghat_weight: "",
-    fine_payable: 0,
-    extra_charges: "",
-    item_description: "",
-    jewellery_image: null,
-    jewellery_images: [], // Multi-image support
-    jewellery_previews: [], // Multi-image preview
-    jewellery_preview: "" // Legacy
-  }]);
+  const [items, setItems] = useState([blankGoldItem()]);
+
+  // Nang (diamond/stone setting) suppliers: per-piece ₹ labour, no gold weights
+  const isNangMode = isNangSupplier(selectedSupplier);
+
+  // Supplier switch: nang suppliers get a fresh nang item and never bulk mode;
+  // leaving a nang supplier restores the normal blank gold item.
+  const handleSupplierChange = (supplier) => {
+    const wasNang = isNangSupplier(selectedSupplier);
+    setSelectedSupplier(supplier);
+    if (isNangSupplier(supplier)) {
+      setIsBulkMode(false);
+      setItems([emptyNangItem()]);
+    } else if (wasNang) {
+      setItems([blankGoldItem()]);
+    }
+    validateField("supplier", supplier);
+    markFieldTouched("supplier");
+  };
+
+  // Nang field edits: keep extra_charges (the ₹ total) live on every change
+  const handleNangChange = (index, field, value) => {
+    const updatedItems = [...items];
+    const item = { ...updatedItems[index], [field]: value };
+    if (item.item_kind === 'goods') {
+      if (field === 'goods_qty' || field === 'goods_rate') {
+        const qty = parseFloat(item.goods_qty);
+        const rate = parseFloat(item.goods_rate);
+        if (qty > 0 && rate > 0) {
+          item.extra_charges = calcGoodsTotal(item);
+        }
+      }
+      // 'extra_charges' edited directly: user override, keep as typed
+    } else if (field === 'c_pcs' || field === 's_pcs' || field === 'rate_per_pc' || field === 'pota_amount') {
+      item.extra_charges = calcNangTotal(item);
+    }
+    updatedItems[index] = item;
+    setItems(updatedItems);
+  };
+
+  // Kind toggle: swap in the kind's blank fields but keep description + images
+  const handleNangKindChange = (index, kind) => {
+    const current = items[index];
+    const currentKind = current.item_kind === 'goods' ? 'goods' : 'nang';
+    if (currentKind === kind) return;
+    const base = kind === 'goods' ? emptyGoodsItem() : emptyNangItem();
+    const updatedItems = [...items];
+    updatedItems[index] = {
+      ...base,
+      item_description: current.item_description,
+      jewellery_image: current.jewellery_image,
+      jewellery_images: current.jewellery_images || [],
+      jewellery_previews: current.jewellery_previews || [],
+      jewellery_preview: current.jewellery_preview || ""
+    };
+    setItems(updatedItems);
+  };
 
   useEffect(() => {
     fetchSuppliers();
@@ -82,7 +152,13 @@ const JewelleryEntry = () => {
     const wanted = searchParams.get('supplier');
     if (!wanted || selectedSupplier || !suppliers.length) return;
     const match = suppliers.find((supplier) => supplier.id === wanted);
-    if (match) setSelectedSupplier(match);
+    if (match) {
+      setSelectedSupplier(match);
+      if (isNangSupplier(match)) {
+        setIsBulkMode(false);
+        setItems([emptyNangItem()]);
+      }
+    }
   }, [searchParams, suppliers, selectedSupplier]);
 
   // Track latest draft state in a ref so we can save on unmount without stale closures
@@ -470,22 +546,7 @@ const JewelleryEntry = () => {
   };
 
   const addItem = () => {
-    setItems([...items, {
-      purity: "",
-      gross_weight: "",
-      net_weight: "",
-      net_weight_touched: false,
-      wastage_percent: "",
-      wastage_auto_filled: false,
-      ghat_weight: "",
-      fine_payable: 0,
-      extra_charges: "",
-      item_description: "",
-      jewellery_image: null,
-      jewellery_images: [],
-      jewellery_previews: [],
-      jewellery_preview: ""
-    }]);
+    setItems([...items, isNangMode ? emptyNangItem() : blankGoldItem()]);
   };
 
   const removeItem = (index) => {
@@ -511,6 +572,33 @@ const JewelleryEntry = () => {
         // In Bulk Mode, items are generated by BulkEntryHelper, skip item validation
         if (isBulkMode) {
           return true; // Bulk items will be validated when "Generate Bulk Entry" is clicked
+        }
+
+        // Nang mode: per-piece ₹ labour, description + counts/amount only
+        if (isNangMode) {
+          for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (!item.item_description || !item.item_description.trim()) {
+              toast.error(`Item ${i + 1}: Piece / Item description is required`);
+              return false;
+            }
+            if (item.item_kind === 'goods') {
+              if (!(calcNangItemTotal(item) > 0)) {
+                toast.error(`Item ${i + 1}: Enter qty × rate or an amount greater than 0`);
+                return false;
+              }
+            } else {
+              if (!(nangPcs(item) > 0)) {
+                toast.error(`Item ${i + 1}: Enter C or S piece counts`);
+                return false;
+              }
+              if (!(parseFloat(item.rate_per_pc) > 0)) {
+                toast.error(`Item ${i + 1}: Rate per piece must be greater than 0`);
+                return false;
+              }
+            }
+          }
+          return true;
         }
 
         // Normal Mode: Validate each item
@@ -621,6 +709,10 @@ const JewelleryEntry = () => {
     try {
       const entryData = {
         items: items.map(item => {
+          // Nang suppliers: ₹-only payload, gold fields pinned to 0
+          if (isNangMode) {
+            return toNangPayload(item, selectedSupplier);
+          }
           // 🚨 FIX: Recalculate fine_payable before submission to prevent stale values
           const recalculatedFinePayable = calculateFinePayable(
             item.net_weight,
@@ -662,22 +754,7 @@ const JewelleryEntry = () => {
       // Reset form
       setCurrentStep(1);
       setSelectedSupplier(null);
-      setItems([{
-        purity: "",
-        gross_weight: "",
-        net_weight: "",
-        net_weight_touched: false,
-        wastage_percent: "",
-        wastage_auto_filled: false,
-        ghat_weight: "",
-        fine_payable: 0,
-        extra_charges: "",
-        item_description: "",
-        jewellery_image: null,
-        jewellery_images: [],
-        jewellery_previews: [],
-        jewellery_preview: ""
-      }]);
+      setItems([blankGoldItem()]);
       setVoucherImages([]);
       setVoucherPreviews([]);
       setNotes("");
@@ -723,7 +800,8 @@ const JewelleryEntry = () => {
       </div>
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
-        {/* Mode Toggle Switch */}
+        {/* Mode Toggle Switch (hidden for nang suppliers: bulk makes no sense) */}
+        {!isNangMode && (
         <Card className="mb-6 p-4 bg-muted border-2 border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -765,6 +843,7 @@ const JewelleryEntry = () => {
             </button>
           </div>
         </Card>
+        )}
 
         {/* Progress Indicator - Mobile Optimized (Only show in Normal Mode) */}
         {!isBulkMode && (
@@ -822,10 +901,7 @@ const JewelleryEntry = () => {
                       <select
                         value={selectedSupplier?.id || ""}
                         onChange={(e) => {
-                          const supplier = suppliers.find(s => s.id === e.target.value);
-                          setSelectedSupplier(supplier);
-                          validateField("supplier", supplier);
-                          markFieldTouched("supplier");
+                          handleSupplierChange(suppliers.find(s => s.id === e.target.value));
                         }}
                         onBlur={() => {
                           markFieldTouched("supplier");
@@ -1191,10 +1267,7 @@ const JewelleryEntry = () => {
                   <select
                     value={selectedSupplier?.id || ""}
                     onChange={(e) => {
-                      const supplier = suppliers.find(s => s.id === e.target.value);
-                      setSelectedSupplier(supplier);
-                      validateField("supplier", supplier);
-                      markFieldTouched("supplier");
+                      handleSupplierChange(suppliers.find(s => s.id === e.target.value));
                     }}
                     onBlur={() => {
                       markFieldTouched("supplier");
@@ -1230,6 +1303,15 @@ const JewelleryEntry = () => {
                     </div>
                   )}
                 </div>
+
+                {isNangMode && (
+                  <div className="p-3 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-lg border border-[hsl(var(--success)/0.3)] flex items-start">
+                    <AlertCircle className="w-4 h-4 text-[hsl(var(--success))] mr-2 mt-0.5" />
+                    <p className="text-sm text-stone-700 dark:text-stone-300">
+                      Diamond / nang setting supplier — per-piece labour entry, no gold weights.
+                    </p>
+                  </div>
+                )}
 
                 {selectedSupplier && (
                   <div className="mt-6 p-4 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-xl border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
@@ -1268,7 +1350,7 @@ const JewelleryEntry = () => {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
                   <ImageIcon className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
-                  <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Item Details</h2>
+                  <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">{isNangMode ? "Nang / Goods Details" : "Item Details"}</h2>
                 </div>
                 <span className="text-sm text-stone-600 dark:text-stone-400">
                   {items.length} {items.length === 1 ? 'item' : 'items'}
@@ -1291,6 +1373,191 @@ const JewelleryEntry = () => {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {isNangMode ? (
+                      <>
+                        {/* Kind toggle */}
+                        <div className="md:col-span-2">
+                          <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                            Item Type
+                          </Label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleNangKindChange(index, 'nang')}
+                              className={`px-4 py-2 rounded-lg border-2 font-medium text-sm transition-colors ${
+                                item.item_kind !== 'goods'
+                                  ? 'bg-[hsl(var(--success))] text-white border-[hsl(var(--success))]'
+                                  : 'bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-600'
+                              }`}
+                            >
+                              Nang setting
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNangKindChange(index, 'goods')}
+                              className={`px-4 py-2 rounded-lg border-2 font-medium text-sm transition-colors ${
+                                item.item_kind === 'goods'
+                                  ? 'bg-[hsl(var(--success))] text-white border-[hsl(var(--success))]'
+                                  : 'bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-600'
+                              }`}
+                            >
+                              Goods (moti etc)
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Piece / Item (required in nang mode) */}
+                        <div className="md:col-span-2">
+                          <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                            Piece / Item <span className="text-destructive">*</span>
+                          </Label>
+                          <Input
+                            type="text"
+                            value={item.item_description}
+                            onChange={(e) => handleNangChange(index, "item_description", e.target.value)}
+                            placeholder="e.g. Karan savaliya har, Longset, Butti"
+                          />
+                        </div>
+
+                        {item.item_kind === 'goods' ? (
+                          <>
+                            {/* Goods Qty */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Qty
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="numeric"
+                                step="1"
+                                value={item.goods_qty}
+                                onChange={(e) => handleNangChange(index, "goods_qty", e.target.value)}
+                                placeholder="0"
+                              />
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Optional</p>
+                            </div>
+
+                            {/* Goods Rate */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Rate (₹)
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.01"
+                                value={item.goods_rate}
+                                onChange={(e) => handleNangChange(index, "goods_rate", e.target.value)}
+                                placeholder="0.00"
+                              />
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Optional</p>
+                            </div>
+
+                            {/* Goods Amount (editable, auto-filled from qty × rate) */}
+                            <div className="md:col-span-2">
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Amount (₹) <span className="text-destructive">*</span>
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.01"
+                                value={item.extra_charges}
+                                onChange={(e) => handleNangChange(index, "extra_charges", e.target.value)}
+                                placeholder="0.00"
+                              />
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                                Auto-fills from qty × rate; edit to override
+                              </p>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            {/* C pcs */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                C pcs
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="numeric"
+                                step="1"
+                                value={item.c_pcs}
+                                onChange={(e) => handleNangChange(index, "c_pcs", e.target.value)}
+                                placeholder="0"
+                              />
+                            </div>
+
+                            {/* S pcs */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                S pcs
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="numeric"
+                                step="1"
+                                value={item.s_pcs}
+                                onChange={(e) => handleNangChange(index, "s_pcs", e.target.value)}
+                                placeholder="0"
+                              />
+                            </div>
+
+                            {/* Rate per piece */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Rate (₹/pc)
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.01"
+                                value={item.rate_per_pc}
+                                onChange={(e) => handleNangChange(index, "rate_per_pc", e.target.value)}
+                                placeholder={String(NANG_RATE_DEFAULT)}
+                              />
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                                Usually ₹{NANG_RATE_DEFAULT} per stone
+                              </p>
+                            </div>
+
+                            {/* Pota extra */}
+                            <div>
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Pota (₹)
+                              </Label>
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.01"
+                                value={item.pota_amount}
+                                onChange={(e) => handleNangChange(index, "pota_amount", e.target.value)}
+                                placeholder="0.00"
+                              />
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                                Extra cash line on voucher
+                              </p>
+                            </div>
+
+                            {/* Live ₹ total (styled like Fine Payable) */}
+                            <div className="md:col-span-2">
+                              <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                                Total (₹)
+                              </Label>
+                              <div className="flex items-center px-4 py-3 rounded-lg border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]">
+                                <span className="text-[hsl(var(--success))] font-bold text-lg">
+                                  {nangPcs(item)} pcs × ₹{parseFloat(item.rate_per_pc) || 0} + ₹{parseFloat(item.pota_amount) || 0} pota = ₹{calcNangTotal(item)}
+                                </span>
+                              </div>
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                                Auto-calculated (saved as extra charges)
+                              </p>
+                            </div>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <>
                     {/* Purity */}
                     <div>
                       <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
@@ -1487,6 +1754,8 @@ const JewelleryEntry = () => {
                         placeholder="e.g. Gold necklace, Diamond ring..."
                       />
                     </div>
+                      </>
+                    )}
 
                     {/* Jewellery Image */}
                     <div className="md:col-span-2">
@@ -1736,7 +2005,7 @@ const JewelleryEntry = () => {
             <div className="space-y-6 animate-fade-in">
               <div className="flex items-center mb-4">
                 <Eye className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
-                <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Review Entry</h2>
+                <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">{isNangMode ? "Review Nang Entry" : "Review Entry"}</h2>
               </div>
 
               {/* Supplier Summary */}
@@ -1767,6 +2036,25 @@ const JewelleryEntry = () => {
                           <img src={item.jewellery_preview} alt="Item" className="w-12 h-12 rounded object-cover" />
                         )}
                       </div>
+                      {isNangMode ? (
+                        <div className="text-sm">
+                          <p className="font-medium text-stone-900 dark:text-white">{item.item_description || `Item ${index + 1}`}</p>
+                          {item.item_kind === 'goods' ? (
+                            <p className="text-stone-600 dark:text-stone-400 mt-1">
+                              Goods{parseFloat(item.goods_qty) > 0 && parseFloat(item.goods_rate) > 0 ? ` · ${item.goods_qty} × ₹${item.goods_rate}` : ''}
+                            </p>
+                          ) : (
+                            <p className="text-stone-600 dark:text-stone-400 mt-1">
+                              C {parseFloat(item.c_pcs) || 0} · S {parseFloat(item.s_pcs) || 0} × ₹{parseFloat(item.rate_per_pc) || 0} + pota ₹{parseFloat(item.pota_amount) || 0}
+                            </p>
+                          )}
+                          <p className="mt-1">
+                            <span className="text-stone-600 dark:text-stone-400">Total:</span>
+                            <span className="font-bold text-[hsl(var(--success))] ml-2">₹{calcNangItemTotal(item)}</span>
+                          </p>
+                        </div>
+                      ) : (
+                        <>
                       <div className="grid grid-cols-2 gap-2 text-sm">
                         <div>
                           <span className="text-stone-600 dark:text-stone-400">Purity:</span>
@@ -1787,6 +2075,8 @@ const JewelleryEntry = () => {
                       </div>
                       {item.item_description && (
                         <p className="text-sm text-stone-600 dark:text-stone-400 mt-2">{item.item_description}</p>
+                      )}
+                        </>
                       )}
                     </div>
                   ))}
