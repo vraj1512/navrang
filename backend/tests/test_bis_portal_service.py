@@ -371,6 +371,10 @@ def test_captcha_solver_unavailable_fails_auth(portal_env, monkeypatch):
     with pytest.raises(BisPortalAuthError):
         run(service.ensure_login())
     assert state["login_posts"] == 0, "no POST without a solved captcha"
+    # A broken solver fails identically every attempt: one captcha fetch,
+    # not LOGIN_MAX_ATTEMPTS. Retrying burned ~30s inside user-facing HUID
+    # verifies until the frontend timeout fired (live incident 2026-11-23).
+    assert state["captchas"] == 1, "solver outage must fail fast, not retry"
 
 
 # ─────────────────────────── voucher fetch ───────────────────────────
