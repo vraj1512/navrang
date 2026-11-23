@@ -309,7 +309,16 @@ async def get_supplier_ledger(
                         "box_number": item.get('box_number'),  # ✅ ADD box_number
                         "melting_percent": item.get('melting_percent', 0),  # ✅ ADD melting_percent
                         "notes": item.get('notes'),  # ✅ ADD item notes
-                        "jewellery_image": item.get('jewellery_image')
+                        "jewellery_image": item.get('jewellery_image'),
+                        # Nang/goods passthrough (contract: frontend/src/features/nang/nang.js).
+                        # Pure display fields; totals math above is unchanged.
+                        "item_kind": item.get('item_kind'),
+                        "c_pcs": item.get('c_pcs', 0),
+                        "s_pcs": item.get('s_pcs', 0),
+                        "rate_per_pc": item.get('rate_per_pc', 0),
+                        "pota_amount": item.get('pota_amount', 0),
+                        "goods_qty": item.get('goods_qty', 0),
+                        "goods_rate": item.get('goods_rate', 0)
                     })
 
             if supplier_items:

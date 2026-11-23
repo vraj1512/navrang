@@ -22,6 +22,17 @@ class JewelleryItem(BaseModel):
     jewellery_images: Optional[List[str]] = None  # 🚨 SENTINEL: Multi-image support
     item_description: Optional[str] = Field(None, max_length=2000)  # Increased for bulk entries
 
+    # Nang (diamond/stone setting) suppliers — optional, absent on gold items.
+    # Contract: frontend/src/features/nang/nang.js. No gold ever moves for these
+    # kinds; the ₹ total lives in extra_charges (ledger math already uses it).
+    item_kind: Optional[str] = None  # only 'nang' or 'goods'
+    c_pcs: int = Field(default=0, ge=0, le=1_000_000)
+    s_pcs: int = Field(default=0, ge=0, le=1_000_000)
+    rate_per_pc: float = Field(default=0, ge=0, le=100_000)
+    pota_amount: float = Field(default=0, ge=0, le=100_000_000)
+    goods_qty: float = Field(default=0, ge=0, le=1_000_000)
+    goods_rate: float = Field(default=0, ge=0, le=100_000_000)
+
     class Config:
         extra = "ignore"
 
@@ -33,7 +44,9 @@ class JewelleryItem(BaseModel):
         return self
 
     @field_validator('purity', 'gross_weight', 'net_weight', 'wastage_percent',
-                     'ghat_weight', 'fine_payable', 'extra_charges', mode='before')
+                     'ghat_weight', 'fine_payable', 'extra_charges',
+                     'c_pcs', 's_pcs', 'rate_per_pc', 'pota_amount',
+                     'goods_qty', 'goods_rate', mode='before')
     @classmethod
     def coerce_to_float(cls, v):
         if v is None or v == '':
@@ -44,11 +57,22 @@ class JewelleryItem(BaseModel):
             raise ValueError(f"Invalid numeric value: {v}")
 
     @field_validator('gross_weight', 'net_weight', 'wastage_percent', 'ghat_weight',
-                     'fine_payable', 'extra_charges')
+                     'fine_payable', 'extra_charges',
+                     'c_pcs', 's_pcs', 'rate_per_pc', 'pota_amount',
+                     'goods_qty', 'goods_rate')
     @classmethod
     def validate_non_negative(cls, v):
         if v < 0:
             raise ValueError('Value cannot be negative')
+        return v
+
+    @field_validator('item_kind')
+    @classmethod
+    def validate_item_kind(cls, v):
+        if v is None or v == '':
+            return None
+        if v not in ('nang', 'goods'):
+            raise ValueError("item_kind must be 'nang' or 'goods'")
         return v
 
     @field_validator('purity')
@@ -117,6 +141,44 @@ class JewelleryItem(BaseModel):
                     f"Based on Net {net_weight}g, Purity {purity}%, Wastage {wastage}%, Ghat {ghat_weight}g: "
                     f"Expected ~{rounded_expected}g, got {fine_payable}g"
                 )
+
+        return self
+
+    @model_validator(mode='after')
+    def validate_nang_item(self):
+        """Nang/goods items carry no gold; extra_charges must match the voucher math.
+
+        nang:  extra_charges == (c_pcs + s_pcs) * rate_per_pc + pota_amount (±₹1)
+        goods: if qty and rate given, extra_charges == goods_qty * goods_rate (±₹1);
+               otherwise the entered amount stands (free-amount goods, e.g. moti).
+        Gold items (item_kind None) are unaffected.
+        """
+        if self.item_kind is None:
+            return self
+
+        if self.fine_payable != 0 or self.net_weight != 0 or self.gross_weight != 0:
+            raise ValueError('Nang items cannot carry gold weight')
+
+        tolerance = 1.0  # ₹1, mirrors validate_fine_payable's rounding tolerance
+
+        if self.item_kind == 'nang':
+            expected = (self.c_pcs + self.s_pcs) * self.rate_per_pc + self.pota_amount
+            if abs(self.extra_charges - expected) > tolerance:
+                raise ValueError(
+                    f"Nang extra_charges mismatch. "
+                    f"Based on C {self.c_pcs} + S {self.s_pcs} pcs @ ₹{self.rate_per_pc}/pc "
+                    f"+ pota ₹{self.pota_amount}: "
+                    f"Expected ~₹{round(expected, 2)}, got ₹{self.extra_charges}"
+                )
+        elif self.item_kind == 'goods':
+            if self.goods_qty > 0 and self.goods_rate > 0:
+                expected = self.goods_qty * self.goods_rate
+                if abs(self.extra_charges - expected) > tolerance:
+                    raise ValueError(
+                        f"Goods extra_charges mismatch. "
+                        f"Based on qty {self.goods_qty} @ ₹{self.goods_rate}: "
+                        f"Expected ~₹{round(expected, 2)}, got ₹{self.extra_charges}"
+                    )
 
         return self
 
