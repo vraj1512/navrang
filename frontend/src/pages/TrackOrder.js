@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { getApiErrorMessage, post, get } from '../utils/api';
+import { getApiErrorMessage, post, get, getApiBase } from '../utils/api';
+import 'altcha';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -40,6 +41,11 @@ const TrackOrder = () => {
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileContainerRef = useRef(null);
   const turnstileWidgetIdRef = useRef(null);
+  // ALTCHA self-hosted proof-of-work captcha (preferred over Turnstile).
+  // Enabled when the backend has ALTCHA_HMAC_SECRET set; payload is single-use.
+  const [altchaEnabled, setAltchaEnabled] = useState(false);
+  const [altchaPayload, setAltchaPayload] = useState('');
+  const altchaWidgetRef = useRef(null);
 
   // Public endpoint: customer-friendly status labels/descriptions from backend.
   useEffect(() => {
@@ -53,15 +59,38 @@ const TrackOrder = () => {
       .catch(() => { /* fall back to built-in labels */ });
   }, []);
 
-  // Fetch public portal config; only a non-null site key enables the widget.
+  // Fetch public portal config; ALTCHA takes precedence over Turnstile.
   useEffect(() => {
     get('/customer-portal/config')
       .then((res) => {
         const data = res.data || res;
-        setTurnstileSiteKey(data?.turnstile_site_key || null);
+        if (data?.altcha_enabled) {
+          setAltchaEnabled(true);
+          setTurnstileSiteKey(null);
+        } else {
+          setTurnstileSiteKey(data?.turnstile_site_key || null);
+        }
       })
-      .catch(() => { /* config unavailable: keep widget off */ });
+      .catch(() => { /* config unavailable: keep widgets off */ });
   }, []);
+
+  // Capture the solved ALTCHA payload from the widget's `verified` event.
+  useEffect(() => {
+    if (!altchaEnabled) return undefined;
+    const widget = altchaWidgetRef.current;
+    if (!widget) return undefined;
+    const onVerified = (ev) => setAltchaPayload(ev.detail?.payload || '');
+    const onStateChange = (ev) => {
+      // Any non-verified state (reset, error, expired) invalidates the payload.
+      if (ev.detail?.state !== 'verified') setAltchaPayload('');
+    };
+    widget.addEventListener('verified', onVerified);
+    widget.addEventListener('statechange', onStateChange);
+    return () => {
+      widget.removeEventListener('verified', onVerified);
+      widget.removeEventListener('statechange', onStateChange);
+    };
+  }, [altchaEnabled]);
 
   // Lazily load the Turnstile script and render the widget only when enabled.
   useEffect(() => {
@@ -118,6 +147,11 @@ const TrackOrder = () => {
       return;
     }
 
+    if (altchaEnabled && !altchaPayload) {
+      toast.error('Please complete the security check first');
+      return;
+    }
+
     if (turnstileSiteKey && !turnstileToken) {
       toast.error('Please complete the security check first');
       return;
@@ -130,7 +164,9 @@ const TrackOrder = () => {
         order_number: orderNumber,
         customer_phone: customerPhone
       };
-      if (turnstileSiteKey) {
+      if (altchaEnabled) {
+        payload.altcha_payload = altchaPayload;
+      } else if (turnstileSiteKey) {
         payload.turnstile_token = turnstileToken;
       }
       const response = await post('/customer-portal/track', payload);
@@ -147,6 +183,11 @@ const TrackOrder = () => {
       toast.error(getApiErrorMessage(error, 'Failed to track order'));
     } finally {
       setSearching(false);
+      if (altchaEnabled) {
+        // ALTCHA challenges are single-use: reset so the next lookup solves a fresh one.
+        setAltchaPayload('');
+        try { altchaWidgetRef.current?.reset?.(); } catch (e) { /* widget gone */ }
+      }
       resetTurnstile();
     }
   };
@@ -253,6 +294,16 @@ const TrackOrder = () => {
                 />
               </div>
             </div>
+
+            {altchaEnabled && (
+              <altcha-widget
+                ref={altchaWidgetRef}
+                challenge={`${getApiBase()}/customer-portal/altcha/challenge`}
+                hidefooter
+                hidelogo
+                data-testid="altcha-widget"
+              />
+            )}
 
             {turnstileSiteKey && (
               <div

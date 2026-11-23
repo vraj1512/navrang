@@ -2,7 +2,11 @@ jest.mock('../utils/api', () => ({
   get: jest.fn(),
   post: jest.fn(),
   getApiErrorMessage: (_error, fallback) => fallback,
+  getApiBase: () => 'http://test.invalid/api',
 }));
+// Side-effect import registers the <altcha-widget> custom element. jsdom does
+// not need the real PoW widget: tests fire its DOM events on the plain element.
+jest.mock('altcha', () => ({}));
 jest.mock('sonner', () => ({
   toast: { error: jest.fn(), success: jest.fn() },
 }));
@@ -65,7 +69,7 @@ beforeEach(() => {
       return Promise.resolve({ data: { statuses: [] } });
     }
     if (url === '/customer-portal/config') {
-      return Promise.resolve({ data: { turnstile_site_key: null } });
+      return Promise.resolve({ data: { turnstile_site_key: null, altcha_enabled: false } });
     }
     return Promise.reject(new Error(`unexpected GET ${url}`));
   });
@@ -207,4 +211,118 @@ test('config fetch failure keeps widget off and tracking working', async () => {
     order_number: 'NJ-2026-0001',
     customer_phone: '9876543210',
   });
+});
+
+// ---------- ALTCHA (self-hosted proof-of-work, preferred over Turnstile) ----------
+
+function mockAltchaConfig(overrides = {}) {
+  get.mockImplementation((url) => {
+    if (url === '/customer-portal/config') {
+      return Promise.resolve({
+        data: { turnstile_site_key: null, altcha_enabled: true, ...overrides },
+      });
+    }
+    return Promise.resolve({ data: { statuses: [] } });
+  });
+}
+
+function altchaWidget() {
+  return container.querySelector('[data-testid="altcha-widget"]');
+}
+
+test('altcha enabled: renders widget pointed at the challenge endpoint', async () => {
+  mockAltchaConfig();
+  await act(async () => root.render(<TrackOrder />));
+
+  const widget = altchaWidget();
+  expect(widget).not.toBeNull();
+  expect(widget.getAttribute('challenge')).toBe(
+    'http://test.invalid/api/customer-portal/altcha/challenge'
+  );
+  // No Turnstile script or widget when ALTCHA is on.
+  expect(container.querySelector('[data-testid="turnstile-widget"]')).toBeNull();
+  expect(document.querySelector(`script[src="${TURNSTILE_SRC}"]`)).toBeNull();
+});
+
+test('altcha enabled: blocks tracking until verified, sends payload, resets after', async () => {
+  mockAltchaConfig();
+  await act(async () => root.render(<TrackOrder />));
+  await fillForm();
+
+  const widget = altchaWidget();
+  widget.reset = jest.fn();
+
+  // Not solved yet: no request goes out.
+  await act(async () => {
+    trackButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(post).not.toHaveBeenCalledWith('/customer-portal/track', expect.anything());
+  expect(toast.error).toHaveBeenCalledWith('Please complete the security check first');
+
+  // Widget solved: payload flows into the track request.
+  await act(async () => {
+    widget.dispatchEvent(new CustomEvent('verified', {
+      detail: { payload: 'altcha-payload-abc' },
+    }));
+  });
+  await act(async () => {
+    trackButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(post).toHaveBeenCalledWith('/customer-portal/track', {
+    order_number: 'NJ-2026-0001',
+    customer_phone: '9876543210',
+    altcha_payload: 'altcha-payload-abc',
+  });
+  // Single-use challenge: widget reset after the attempt.
+  expect(widget.reset).toHaveBeenCalledTimes(1);
+
+  // After reset the stale payload must not be reusable.
+  post.mockClear();
+  await act(async () => {
+    trackButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(post).not.toHaveBeenCalledWith('/customer-portal/track', expect.anything());
+});
+
+test('altcha takes precedence over a configured turnstile site key', async () => {
+  mockAltchaConfig({ turnstile_site_key: 'site-key-123' });
+  await act(async () => root.render(<TrackOrder />));
+  await fillForm();
+
+  expect(altchaWidget()).not.toBeNull();
+  expect(container.querySelector('[data-testid="turnstile-widget"]')).toBeNull();
+
+  const widget = altchaWidget();
+  await act(async () => {
+    widget.dispatchEvent(new CustomEvent('verified', {
+      detail: { payload: 'altcha-payload-abc' },
+    }));
+  });
+  await act(async () => {
+    trackButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  const body = post.mock.calls.find(([url]) => url === '/customer-portal/track')[1];
+  expect(body.altcha_payload).toBe('altcha-payload-abc');
+  expect(body.turnstile_token).toBeUndefined();
+});
+
+test('altcha statechange to non-verified clears the captured payload', async () => {
+  mockAltchaConfig();
+  await act(async () => root.render(<TrackOrder />));
+  await fillForm();
+
+  const widget = altchaWidget();
+  await act(async () => {
+    widget.dispatchEvent(new CustomEvent('verified', {
+      detail: { payload: 'altcha-payload-abc' },
+    }));
+    widget.dispatchEvent(new CustomEvent('statechange', {
+      detail: { state: 'error' },
+    }));
+  });
+  await act(async () => {
+    trackButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(post).not.toHaveBeenCalledWith('/customer-portal/track', expect.anything());
 });
