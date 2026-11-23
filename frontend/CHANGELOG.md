@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - Diamond (Nang Setting) Supplier Mode
+
+### Entry form and ledger for diamond setting work
+
+**ELI5:** For Haydarbhai and Sefudinbhai, the entry page counts stones instead of weighing gold. Each stone costs a small labour rate (₹6 per piece) plus pota, and the ledger shows only cash owed.
+
+**Real example:** Open New Entry and pick Haydarbhai Nang Sitting. The gold fields and bulk grid disappear. Type 398 Swarovski pieces at ₹6 with ₹0 pota and the live total reads ₹2,388. A goods/moti sale line (qty × rate, or a typed amount) rides on the same voucher. Save: gold is pinned to 0 and the money lands in charges. The supplier ledger shows piece counts and "Cash payable" with no fine-gold card. Editing an old voucher from these suppliers upgrades it to the new format automatically. Gold suppliers are untouched.
+
 ## Unreleased - 2026-08-17
 
 ### Stock Batch Draft Choice and Item Removal
