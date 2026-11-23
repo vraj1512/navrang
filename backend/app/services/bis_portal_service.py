@@ -541,7 +541,12 @@ class BisPortalService:
                 if not captcha_text:
                     last_reason = "captcha solver unavailable"
                     logger.warning("Portal login attempt %s: %s", attempt, last_reason)
-                    continue
+                    # A solver outage (bad vision model, gateway dropping the
+                    # image) fails identically on every attempt. Retrying just
+                    # burns ~6s per attempt inside a user-facing HUID verify
+                    # until the frontend's 30s timeout fires. Fail fast; the
+                    # hourly weight-recovery backoff retries later.
+                    break
 
                 try:
                     enc_user = await self._jcrypt(client, settings["username"])
