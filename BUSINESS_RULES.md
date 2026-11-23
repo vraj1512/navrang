@@ -467,6 +467,19 @@ firm verification and audit IP when `Request` is None.
 The ledger is cached for 30 minutes.
 *Where:* `ledger.py:223`, `approvals.py:153,182,221,234,238,595`, `delivery.py:618`, `jewellery.py:163`.
 
+**10.4 Nang (diamond/stone setting) suppliers never move gold.**
+Suppliers whose name matches `/nang\s*sitting/i` (Haydarbhai, Sefudinbhai) or carry
+`supplier_type:"nang"` bill per-piece labour: C and S are both swarovski piece counts,
+`rate_per_pc` is usually ₹6, `pota_amount` is an extra ₹ line. They also sell small goods
+(moti etc, `item_kind:"goods"`). Their items MUST have `fine_payable`, `net_weight`,
+`gross_weight` all zero; the ₹ total lives in `extra_charges`, so the existing cash ledger
+math applies unchanged. `item_kind` is `'nang'|'goods'|None`; the model rejects non-zero
+gold on nang/goods items and checks `extra_charges` against `(c_pcs+s_pcs)*rate_per_pc+pota_amount`
+(±₹1). Legacy nang entries in prod have NO `item_kind` — detect them by supplier, not by field.
+*Where:* `models/jewellery.py` (`validate_nang_item`), `routers/ledger.py` item passthrough,
+`frontend/src/features/nang/nang.js` (shared contract), `test_nang_items.py`.
+*Verified against real vouchers 2026-11-23:* C-376=2256 S-22=132 TO=2388; 871×6=5226 +209 Pota =5435.
+
 ---
 
 ## 11. Debits and installments
