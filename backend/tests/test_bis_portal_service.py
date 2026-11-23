@@ -244,6 +244,10 @@ def test_captcha_from_text_shapes():
     assert f('AB3X9Z') == "ab3x9z"
     assert f('a b 3 x 9 z') == "ab3x9z"
     assert f('The characters are "sj d4 9 h" in blue.') == "sjd49h"
+    # Markdown-wrapped answers from live vision replies (2026-11-23).
+    assert f('Reading the blue characters left-to-right: **q38kf8**') == "q38kf8"
+    assert f('Reading left to right: **4x x 9h8**') == "4xx9h8"
+    assert f('**nkm<d t**\n\nReading left to right: `nkm<dt`') == "nkmdt"
     assert f('') is None
     assert f(None) is None
     assert f('I cannot read this image, sorry.') is None
