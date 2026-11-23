@@ -59,19 +59,6 @@ class Config:
     MONGO_URL: str = os.getenv('MONGO_URL', 'mongodb://localhost:27017')
     DB_NAME: str = os.getenv('DB_NAME', 'navrang_db')
 
-    # ============ ZAVERI BAZAAR MIRROR (isolated) ============
-    # Zaveri Bazaar data lives only in this separate database. It never shares
-    # storage with production collections (owner decision, 2026-11-21).
-    ZB_MIRROR_ENABLED: bool = os.getenv('ZB_MIRROR_ENABLED', 'false').lower() in ('true', '1', 'yes')
-    ZB_MIRROR_DB_NAME: str = os.getenv('ZB_MIRROR_DB_NAME', 'navrang_zb_mirror')
-    # Optional separate MongoDB URL/credentials for the mirror DB. When empty,
-    # the mirror reuses MONGO_URL on the same host with ZB_MIRROR_DB_NAME.
-    ZB_MIRROR_MONGO_URL: Optional[str] = os.getenv('ZB_MIRROR_MONGO_URL') or None
-    ZB_API_BASE_URL: str = os.getenv('ZB_API_BASE_URL', 'https://api.zaveribazaar.co.in/api')
-    # Navrang's own Zaveri Bazaar account (retailer firm login).
-    ZB_PHONE: str = os.getenv('ZB_PHONE', '')
-    ZB_SYNC_INTERVAL_MINUTES: int = int(os.getenv('ZB_SYNC_INTERVAL_MINUTES', '15'))
-
     # ============ REDIS CACHING ============
     REDIS_URL: Optional[str] = os.getenv('REDIS_URL') or None  # Optional - caching disabled if not set
     REDIS_PASSWORD: Optional[str] = os.getenv('REDIS_PASSWORD') or None
