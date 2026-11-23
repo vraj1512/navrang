@@ -6,7 +6,7 @@ import asyncio
 import json
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -802,6 +802,12 @@ class PortalSyncRecentRequest(BaseModel):
     days: int = Field(15, ge=1, le=15)
 
 
+class PortalArchiveVouchersRequest(BaseModel):
+    from_date: str = Field(..., description="YYYY-MM-DD, first day of the window")
+    days: int = Field(15, ge=1, le=15, description="Window length; portal caps at 15 days")
+    max_jobs: int = Field(40, ge=1, le=100, description="New vouchers to fetch this call")
+
+
 @router.get("/bis-portal/status")
 async def portal_status(
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
@@ -1021,6 +1027,86 @@ async def portal_sync_recent(
         "created": created,
         "errors": errors,
     }
+
+
+@router.post("/bis-portal/archive-vouchers")
+async def portal_archive_vouchers(
+    payload: PortalArchiveVouchersRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Archive one date window of completed-job vouchers into MongoDB,
+    permanently. Skips jobs already archived (zero portal cost for those).
+    Chunked by design: the caller walks history window by window, and re-calls
+    with the same from_date while remaining > 0. Every archived voucher makes
+    all future weight lookups for its pieces free (Mongo-first, no captcha)."""
+    from app.services.bis_portal_service import (
+        BisPortalError,
+        bis_portal_service,
+        get_portal_settings,
+        load_voucher_archive,
+    )
+
+    status = await bis_portal_service.status()
+    if not status.get("configured") or not status.get("enabled", True):
+        raise HTTPException(status_code=409, detail="BIS portal not configured/enabled")
+    await get_portal_settings()  # raises early when credentials are missing
+
+    try:
+        start = date.fromisoformat(payload.from_date)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="from_date must be YYYY-MM-DD")
+    today = get_ist_now().date()
+    if start > today:
+        raise HTTPException(status_code=422, detail="from_date is in the future")
+    end = min(start + timedelta(days=payload.days - 1), today)
+
+    try:
+        jobs = await bis_portal_service.list_completed_jobs(
+            start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
+        )
+    except BisPortalError as exc:
+        raise HTTPException(status_code=502, detail=f"BIS portal jobs listing failed: {exc}")
+
+    # Dedupe jobs and split archived (free) from new (portal fetch).
+    seen: set = set()
+    new_jobs: list = []
+    already = 0
+    for job in jobs or []:
+        job_no = str(job.get("jobNo") or job.get("job_no") or "").strip()
+        request_no = str(job.get("requestNo") or job.get("request_no") or "").strip()
+        material = job.get("materialCategory") or job.get("material") or "Gold"
+        key = (job_no, request_no, material)
+        if not job_no or key in seen:
+            continue
+        seen.add(key)
+        if await load_voucher_archive(job_no, request_no, material) is not None:
+            already += 1
+            continue
+        new_jobs.append({"job_no": job_no, "request_no": request_no, "material": material})
+
+    batch = new_jobs[:payload.max_jobs]
+    fetched = await bis_portal_service.fetch_jobs_weights(batch)
+    # fetch_voucher inside saves each parsed voucher to the archive.
+    archived = len(fetched.get("weights") or {})
+    errors = fetched.get("errors") or []
+
+    result = {
+        "from_date": start.strftime("%Y-%m-%d"),
+        "to_date": end.strftime("%Y-%m-%d"),
+        "jobs_in_window": len(seen),
+        "already_archived": already,
+        "archived": archived,
+        "remaining": max(0, len(new_jobs) - len(batch)),
+        "errors": errors,
+    }
+    await create_audit_log(
+        action="archive_vouchers",
+        resource_type="bis_portal_settings",
+        resource_id=None,
+        user=current_user,
+        details=result,
+    )
+    return result
 
 
 @router.get("/alerts")

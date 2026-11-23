@@ -23,6 +23,7 @@ from app.scheduler.jobs import (
     refresh_rag_index,
     radhika_market_snapshot_job,
     huid_nightly_recheck_job,
+    bis_voucher_archive_job,
 )
 from app.scheduler.heartbeat import (
     WATCHDOG_ID,
@@ -166,6 +167,15 @@ async def setup_scheduler() -> AsyncIOScheduler:
         huid_nightly_recheck_job,
         CronTrigger(hour=4, minute=0, timezone='Asia/Kolkata'),
         id="huid_nightly_recheck",
+        replace_existing=True
+    )
+
+    # Nightly BIS voucher archive: save the last 15 days of delivery vouchers
+    # permanently so weight lookups never re-spend portal/captcha credits.
+    scheduler.add_job(
+        bis_voucher_archive_job,
+        CronTrigger(hour=3, minute=45, timezone='Asia/Kolkata'),
+        id="bis_voucher_archive",
         replace_existing=True
     )
 

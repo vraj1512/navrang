@@ -779,3 +779,50 @@ async def huid_nightly_recheck_job():
     except Exception as exc:
         logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
         return {}
+
+
+@with_job_lock("bis_voucher_archive", ttl=600)
+async def bis_voucher_archive_job():
+    """Nightly: archive the last 15 days of completed-job vouchers into Mongo
+    permanently (bis_vouchers). Jobs already archived cost nothing; only new
+    deliveries hit the portal. After this, weight lookups for those pieces are
+    Mongo-first forever: no portal login, no captcha AI credits. Never raises."""
+    job_name = "bis_voucher_archive"
+    try:
+        from app.services.bis_portal_service import bis_portal_service, load_voucher_archive
+
+        status = await bis_portal_service.status()
+        if not status.get("configured") or not status.get("enabled", True):
+            return {"skipped": True}
+
+        today = get_ist_now().date()
+        start = today - timedelta(days=14)
+        jobs = await bis_portal_service.list_completed_jobs(
+            start.strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
+        )
+        seen: set = set()
+        new_jobs: list = []
+        for job in jobs or []:
+            job_no = str(job.get("jobNo") or job.get("job_no") or "").strip()
+            request_no = str(job.get("requestNo") or job.get("request_no") or "").strip()
+            material = job.get("materialCategory") or job.get("material") or "Gold"
+            key = (job_no, request_no, material)
+            if not job_no or key in seen:
+                continue
+            seen.add(key)
+            if await load_voucher_archive(job_no, request_no, material) is None:
+                new_jobs.append({"job_no": job_no, "request_no": request_no, "material": material})
+
+        batch = new_jobs[:50]  # nightly budget; leftovers picked up tomorrow
+        fetched = await bis_portal_service.fetch_jobs_weights(batch)
+        archived = len(fetched.get("weights") or {})
+        errors = len(fetched.get("errors") or [])
+        logging.info(
+            "[AUDIT:END] Job=%s window_jobs=%s new=%s archived=%s errors=%s",
+            job_name, len(seen), len(new_jobs), archived, errors,
+        )
+        return {"window_jobs": len(seen), "new": len(new_jobs),
+                "archived": archived, "errors": errors}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}

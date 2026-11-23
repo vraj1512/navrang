@@ -201,12 +201,40 @@ class FakeSettingsCollection:
         return None
 
 
+class FakeVouchersCollection:
+    """Minimal async stand-in for db.bis_vouchers ($setOnInsert upserts)."""
+
+    def __init__(self):
+        self.docs = {}
+
+    async def find_one(self, query, projection=None):
+        doc = self.docs.get(query.get("_id"))
+        return dict(doc) if doc else None
+
+    async def update_one(self, query, update, upsert=False):
+        key = query.get("_id")
+        if key not in self.docs:
+            if not upsert:
+                return None
+            self.docs[key] = dict(update.get("$setOnInsert") or {})
+        # $setOnInsert never touches an existing doc.
+        return None
+
+
 @pytest.fixture
 def portal_env(monkeypatch):
     """DB-backed settings + patched captcha solver + env fallback cleared."""
     settings_col = FakeSettingsCollection()
-    monkeypatch.setattr(database, "db",
-                        type("Db", (), {"bis_portal_settings": settings_col})())
+    vouchers_col = FakeVouchersCollection()
+
+    class Db:
+        bis_portal_settings = settings_col
+        bis_vouchers = vouchers_col
+
+        def __getitem__(self, name):
+            return getattr(self, name)
+
+    monkeypatch.setattr(database, "db", Db())
     monkeypatch.setattr(Config, "BIS_PORTAL_USERNAME", "")
     monkeypatch.setattr(Config, "BIS_PORTAL_PASSWORD", "")
 
@@ -216,7 +244,7 @@ def portal_env(monkeypatch):
 
     monkeypatch.setattr(mod, "_solve_captcha", fake_solver)
     run(save_portal_settings("navrang@test", "s3cret!", "7817084", "9703", True, "tester"))
-    return {"settings": settings_col}
+    return {"settings": settings_col, "vouchers": vouchers_col}
 
 
 # ─────────────────────────── pure helpers ───────────────────────────
@@ -615,3 +643,74 @@ def test_status_never_returns_password(portal_env):
     assert after["logged_in"] is True
     assert after["last_login_at"]
     assert "password" not in json.dumps(after)
+
+
+# ───────────────────── permanent voucher archive ─────────────────────
+
+def test_fetch_voucher_saves_permanent_archive(portal_env):
+    transport, state = make_transport()
+    service = BisPortalService(transport=transport)
+
+    async def scenario():
+        voucher = await service.fetch_voucher("129381705", "119828148")
+        await service.logout()
+        return voucher
+
+    voucher = run(scenario())
+    docs = portal_env["vouchers"].docs
+    assert len(docs) == 1
+    saved = next(iter(docs.values()))
+    assert saved["job_no"] == "129381705"
+    assert saved["request_no"] == "119828148"
+    assert saved["rows"] == voucher["rows"]
+    assert saved["fetched_at"]
+
+
+def test_archived_voucher_never_hits_portal_again(portal_env):
+    # First service fetches live (1 login + 1 voucher) and archives it.
+    transport, state = make_transport()
+    first = BisPortalService(transport=transport)
+
+    async def seed():
+        weights = await first.fetch_voucher_weights("129381705", "119828148")
+        await first.logout()
+        return weights
+
+    assert run(seed()) == {"FYLYX9": 5.01}
+    assert state["login_posts"] == 1 and state["vouchers"] == 1
+
+    # A brand-new service (fresh memory cache, e.g. after restart) must be
+    # served entirely from Mongo: zero logins, zero voucher fetches.
+    transport2, state2 = make_transport()
+    second = BisPortalService(transport=transport2)
+
+    async def from_archive():
+        return await second.fetch_voucher_weights("129381705", "119828148")
+
+    assert run(from_archive()) == {"FYLYX9": 5.01}
+    assert state2["login_posts"] == 0, "archive hit must not log in"
+    assert state2["vouchers"] == 0, "archive hit must not fetch the voucher"
+
+
+def test_archive_is_immutable_and_best_effort(portal_env, monkeypatch):
+    async def scenario():
+        v1 = {"voucher_no": "V1", "rows": [{"huid": "AAA111", "weight_grams": 2.0}]}
+        v2 = {"voucher_no": "V2", "rows": [{"huid": "AAA111", "weight_grams": 9.0}]}
+        await mod.save_voucher_archive("J1", "R1", "Gold", v1)
+        await mod.save_voucher_archive("J1", "R1", "Gold", v2)  # must not overwrite
+        doc = await mod.load_voucher_archive("J1", "R1", "Gold")
+        assert doc["voucher_no"] == "V1"
+        assert await mod.load_voucher_archive("J1", "R1", "Silver") is None
+        await mod.save_voucher_archive("J1", "R2", "Gold", {})  # empty: no-op
+        assert await mod.load_voucher_archive("J1", "R2", "Gold") is None
+
+    run(scenario())
+
+    # DB down: save/load fail soft, live fetch path unaffected.
+    monkeypatch.setattr(database, "db", None)
+
+    async def no_db():
+        await mod.save_voucher_archive("J9", "R9", "Gold", {"rows": []})
+        assert await mod.load_voucher_archive("J9", "R9", "Gold") is None
+
+    run(no_db())
