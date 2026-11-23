@@ -37,6 +37,7 @@ const LedgerColumn = ({
   notice,
   children,
   active,
+  hideFine,
 }) => {
   const [sortOpen, setSortOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,8 +71,12 @@ const LedgerColumn = ({
             <div className="led-colsub">{subtitle}</div>
             <div className="led-colmeta">
               <span>{count} {count === 1 ? 'row' : 'rows'}</span>
-              <span className="sep" />
-              <span className="mono">{grams(fineTotal)} g</span>
+              {!hideFine && (
+                <>
+                  <span className="sep" />
+                  <span className="mono">{grams(fineTotal)} g</span>
+                </>
+              )}
               <span className="sep" />
               <span className="mono">₹{rupees(cashTotal)}</span>
             </div>

@@ -381,6 +381,10 @@
   border-top: 1px solid rgba(235, 220, 182, 0.18);
   padding-top: 16px;
 }
+/* Nang suppliers: no gold moves, so the fine card is gone and cash leads. */
+.ledger-v2 .led-bstats.nang {
+  grid-template-columns: 1fr 1.35fr;
+}
 .ledger-v2 .led-bs {
   padding: 8px 20px 0 0;
 }
@@ -1670,6 +1674,9 @@
   }
   .ledger-v2 .led-bstats {
     grid-template-columns: 1fr 1fr;
+  }
+  .ledger-v2 .led-bstats.nang {
+    grid-template-columns: 1fr;
   }
   .ledger-v2 .led-eq {
     display: none;

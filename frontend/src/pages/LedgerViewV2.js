@@ -31,6 +31,7 @@ import EntryRow from '../features/ledger/EntryRow';
 import SettlementRow from '../features/ledger/SettlementRow';
 import { EntryEditDialog, SettlementEditDialog } from '../features/ledger/EditDialogs';
 import { grams, rupees } from '../features/ledger/format';
+import { isNangSupplier } from '../features/nang/nang';
 import ApprovalBand from '../features/approvals/ApprovalBand';
 
 /**
@@ -51,6 +52,9 @@ const SORTED_KINDS = [
   { id: 'cash', label: 'Cash' },
   { id: 'ret', label: 'Returns' },
 ];
+
+// Nang suppliers never move gold: only money settlements and returns exist.
+const NANG_KIND_IDS = ['all', 'cash', 'ret'];
 
 const matches = (row, query) => {
   if (!query) return true;
@@ -117,6 +121,14 @@ const LedgerViewV2 = () => {
   const [moreOpen, setMoreOpen] = useState(false);
   const [highlight, setHighlight] = useState(null);
   const attachInputRef = useRef(null);
+
+  // Nang-setting supplier: labour & goods only, no gold anywhere on the page.
+  const nangMode = isNangSupplier(supplier);
+
+  // Switching to a nang supplier must not leave a now-hidden kind chip active.
+  useEffect(() => {
+    if (nangMode && !NANG_KIND_IDS.includes(kindChip)) setKindChip('all');
+  }, [nangMode, kindChip]);
 
   /* ── URL: supplier + deep link ─────────────────────────────────────── */
   useEffect(() => {
@@ -726,6 +738,7 @@ const LedgerViewV2 = () => {
               totals={totals}
               loading={loadingSupplier}
               canEdit={canCreate}
+              nangMode={nangMode}
               onAddEntry={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
               onRecordSettlement={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
               onOpenCalculation={() => setCalcOpen(true)}
@@ -741,7 +754,7 @@ const LedgerViewV2 = () => {
                 className={mobileColumn === 'entries' ? 'on' : ''}
                 onClick={() => setMobileColumn('entries')}
               >
-                Goods in <span className="cnt">{entries.length}</span>
+                {nangMode ? 'Work in' : 'Goods in'} <span className="cnt">{entries.length}</span>
               </button>
               <button
                 type="button"
@@ -773,12 +786,17 @@ const LedgerViewV2 = () => {
             <div className="led-columns">
               <LedgerColumn
                 id="entries"
-                title="Goods in"
-                subtitle="Jewellery entries from this supplier"
+                title={nangMode ? 'Work in' : 'Goods in'}
+                subtitle={
+                  nangMode
+                    ? 'Nang setting & goods from this supplier'
+                    : 'Jewellery entries from this supplier'
+                }
                 count={visibleEntries.length}
                 fineTotal={entryColumnFine}
                 cashTotal={entryColumnCash}
-                addLabel="Add jewellery entry"
+                hideFine={nangMode}
+                addLabel={nangMode ? 'Add nang entry' : 'Add jewellery entry'}
                 onAdd={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
                 searchValue={entrySearch}
                 onSearchChange={setEntrySearch}
@@ -793,7 +811,9 @@ const LedgerViewV2 = () => {
                 emptyTitle={entries.length === 0 ? 'No entries yet' : 'No entries match'}
                 emptyText={
                   entries.length === 0
-                    ? 'Add the first jewellery entry for this supplier.'
+                    ? nangMode
+                      ? 'Add the first nang entry for this supplier.'
+                      : 'Add the first jewellery entry for this supplier.'
                     : 'Clear the search to see every entry.'
                 }
                 notice="Two independent streams, newest first. Payments are not matched to individual entries."
@@ -803,6 +823,7 @@ const LedgerViewV2 = () => {
                   <div key={row.key} data-led-entry={row.id}>
                     <EntryRow
                       row={row}
+                      nangMode={nangMode}
                       expanded={expanded.has(row.key)}
                       onToggle={() => toggleRow(row.key)}
                       onMove={(direction) => moveEntry(row, direction)}
@@ -838,6 +859,7 @@ const LedgerViewV2 = () => {
                 count={visibleSettled.length}
                 fineTotal={settledColumnFine}
                 cashTotal={settledColumnCash}
+                hideFine={nangMode}
                 addLabel="Add settlement or return"
                 menuItems={[
                   {
@@ -854,7 +876,10 @@ const LedgerViewV2 = () => {
                 searchValue={settledSearch}
                 onSearchChange={setSettledSearch}
                 searchPlaceholder="Search reference, courier, note…"
-                chips={SORTED_KINDS.map((chip) => ({
+                chips={(nangMode
+                  ? SORTED_KINDS.filter((chip) => NANG_KIND_IDS.includes(chip.id))
+                  : SORTED_KINDS
+                ).map((chip) => ({
                   ...chip,
                   count:
                     chip.id === 'all'
@@ -954,6 +979,7 @@ const LedgerViewV2 = () => {
         entryId={editEntry?.id}
         supplierId={selectedSupplierId}
         supplierName={supplier?.name}
+        nangMode={nangMode}
         onClose={() => setEditEntry(null)}
         onSaved={reload}
       />

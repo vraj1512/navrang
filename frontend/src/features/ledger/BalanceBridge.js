@@ -18,6 +18,7 @@ const BalanceBridge = ({
   onRecordSettlement,
   onOpenCalculation,
   canEdit,
+  nangMode,
 }) => {
   const fineStatus = balanceStatus(totals.finePending);
   const cashStatus = balanceStatus(totals.cashPending);
@@ -50,6 +51,7 @@ const BalanceBridge = ({
           </h2>
           <div className="led-bsub">
             {[
+              nangMode ? 'Nang setting · labour & goods' : null,
               supplier?.contact,
               supplier?.gstin ? `GSTIN ${supplier.gstin}` : null,
               `${totals.counts.entries} entries`,
@@ -76,7 +78,8 @@ const BalanceBridge = ({
         </div>
       </div>
 
-      <div className="led-bstats">
+      <div className={`led-bstats${nangMode ? ' nang' : ''}`}>
+        {!nangMode && (
         <div className="led-bs">
           <div className="led-bs-lbl">Fine metal · 999</div>
           <div className="led-bs-val">
@@ -93,9 +96,10 @@ const BalanceBridge = ({
             </div>
           )}
         </div>
+        )}
 
         <div className="led-bs">
-          <div className="led-bs-lbl">Cash</div>
+          <div className="led-bs-lbl">{nangMode ? 'Cash payable' : 'Cash'}</div>
           <div className="led-bs-val">
             <span className="u">₹</span>
             {loading ? '…' : rupees(Math.abs(totals.cashPending))}
@@ -113,11 +117,13 @@ const BalanceBridge = ({
 
         <div className="led-bs led-eq">
           <div className="led-bs-lbl">How this is calculated</div>
+          {!nangMode && (
           <div className="led-eqrow">
             <span className="k">Fine</span>
             <span className="f">{loading ? '…' : fineEquation}</span>
             <b>= {grams(totals.finePending)} g</b>
           </div>
+          )}
           <div className="led-eqrow">
             <span className="k">Cash</span>
             <span className="f">{loading ? '…' : `₹${cashEquation}`}</span>

@@ -1,4 +1,5 @@
-import { dateSortKey, sum } from './format';
+import { isNangItem, isNangRow, nangPcs } from '../nang/nang';
+import { dateSortKey, rupees, sum } from './format';
 
 /**
  * Pure derivation for the supplier ledger.
@@ -43,6 +44,37 @@ export const toEntry = (entry, supplierId, supplierName) => {
     firmId: entry.firm_id || 'NJ',
     raw: entry,
   };
+};
+
+/**
+ * Per-row nang detection for the ledger.
+ *
+ * Explicit item_kind wins; `nangMode` (the supplier is a nang-setting supplier)
+ * is the fallback for legacy prod rows that predate item_kind: gold-zero items
+ * whose money lives entirely in extra_charges. A gold item inside a nang
+ * supplier's ledger still renders as gold.
+ */
+export const isNangLedgerRow = (row, nangMode = false) => {
+  if (isNangRow(row)) return true;
+  if (!nangMode || !(row?.items || []).length) return false;
+  return row.items.every((item) => !Number(item?.fine_payable) && !Number(item?.net_weight));
+};
+
+/**
+ * Collapsed-line summary for a nang row: "2,388 pcs · ₹6/pc", "Goods",
+ * or plain "Nang setting" for legacy rows with no piece counts.
+ */
+export const nangRowSummary = (row) => {
+  const items = row?.items || [];
+  const nangItems = items.filter((item) => item?.item_kind === 'nang');
+  if (nangItems.length) {
+    const pcs = nangItems.reduce((total, item) => total + nangPcs(item), 0);
+    const rates = [...new Set(nangItems.map((item) => Number(item.rate_per_pc) || 0))];
+    const ratePart = rates.length === 1 && rates[0] > 0 ? ` · ₹${rupees(rates[0])}/pc` : '';
+    return `${rupees(pcs)} pcs${ratePart}`;
+  }
+  if (items.length && items.every(isNangItem)) return 'Goods';
+  return 'Nang setting';
 };
 
 export const SETTLEMENT_KIND = {

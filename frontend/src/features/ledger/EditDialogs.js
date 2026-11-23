@@ -9,6 +9,7 @@ import {
 } from '../../components/ui/dialog';
 import { grams, rupees } from './format';
 import { entryUpdateUrl } from './derive';
+import { calcNangItemTotal, isNangItem, NANG_RATE_DEFAULT } from '../nang/nang';
 
 /**
  * Edit dialogs, ported from the v1 ledger so this page can manage a supplier
@@ -67,7 +68,14 @@ const inputStyle = {
   boxSizing: 'border-box',
 };
 
-export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName, onClose, onSaved }) => {
+const NANG_EDIT_FIELDS = ['c_pcs', 's_pcs', 'rate_per_pc', 'pota_amount'];
+const GOODS_EDIT_FIELDS = ['goods_qty', 'goods_rate'];
+
+/** Legacy prod rows have no item_kind: gold-zero items on a nang supplier. */
+const isLegacyNangItem = (item, nangMode) =>
+  Boolean(nangMode) && !item?.item_kind && !Number(item?.fine_payable);
+
+export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName, onClose, onSaved, nangMode }) => {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -80,13 +88,29 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
     () => items.reduce((total, item) => total + (Number(item.fine_payable) || 0), 0),
     [items]
   );
+  const totalCash = useMemo(
+    () => items.reduce((total, item) => total + (Number(item.extra_charges) || 0), 0),
+    [items]
+  );
 
   const patchItem = (index, field, value) => {
     setDraft((prev) => {
       const next = { ...prev, items: prev.items.map((item) => ({ ...item })) };
-      next.items[index][field] = value;
-      if (['purity', 'net_weight', 'wastage_percent', 'ghat_weight'].includes(field)) {
-        next.items[index].fine_payable = calcFine(next.items[index]);
+      const target = next.items[index];
+      target[field] = value;
+      if (NANG_EDIT_FIELDS.includes(field) || GOODS_EDIT_FIELDS.includes(field)) {
+        // Editing piece data on a legacy row upgrades it to an explicit kind.
+        if (!target.item_kind) {
+          target.item_kind = GOODS_EDIT_FIELDS.includes(field) ? 'goods' : 'nang';
+        }
+        // Seed the standard setting rate so entering pcs on a legacy row does
+        // not silently zero the money that lived in extra_charges.
+        if (target.item_kind === 'nang' && !Number(target.rate_per_pc)) {
+          target.rate_per_pc = NANG_RATE_DEFAULT;
+        }
+        target.extra_charges = calcNangItemTotal(target);
+      } else if (['purity', 'net_weight', 'wastage_percent', 'ghat_weight'].includes(field)) {
+        target.fine_payable = calcFine(target);
       }
       return next;
     });
@@ -155,7 +179,10 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
               </Field>
             </div>
 
-            {items.map((item, index) => (
+            {items.map((item, index) => {
+              const kind = item.item_kind || (isLegacyNangItem(item, nangMode) ? 'nang' : null);
+              const showNangFields = isNangItem(item) || Boolean(kind);
+              return (
               <div
                 key={`item-${index}`}
                 style={{
@@ -168,6 +195,86 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
                 <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 13 }}>
                   Item {index + 1} · {item.item_type || 'Item'}
                 </div>
+                {showNangFields ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <Field label="Description">
+                        <input
+                          type="text"
+                          style={{ ...inputStyle, fontFamily: 'inherit' }}
+                          value={item.item_description ?? ''}
+                          onChange={(event) => patchItem(index, 'item_description', event.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    {kind === 'goods' ? (
+                      <>
+                        <Field label="Qty">
+                          <input
+                            type="number"
+                            style={inputStyle}
+                            value={item.goods_qty ?? ''}
+                            onChange={(event) => patchItem(index, 'goods_qty', event.target.value)}
+                          />
+                        </Field>
+                        <Field label="Rate (₹)">
+                          <input
+                            type="number"
+                            step="0.01"
+                            style={inputStyle}
+                            value={item.goods_rate ?? ''}
+                            onChange={(event) => patchItem(index, 'goods_rate', event.target.value)}
+                          />
+                        </Field>
+                      </>
+                    ) : (
+                      <>
+                        <Field label="C pcs">
+                          <input
+                            type="number"
+                            style={inputStyle}
+                            value={item.c_pcs ?? ''}
+                            onChange={(event) => patchItem(index, 'c_pcs', event.target.value)}
+                          />
+                        </Field>
+                        <Field label="S pcs">
+                          <input
+                            type="number"
+                            style={inputStyle}
+                            value={item.s_pcs ?? ''}
+                            onChange={(event) => patchItem(index, 's_pcs', event.target.value)}
+                          />
+                        </Field>
+                        <Field label="Rate ₹/pc">
+                          <input
+                            type="number"
+                            step="0.01"
+                            style={inputStyle}
+                            value={item.rate_per_pc ?? ''}
+                            onChange={(event) => patchItem(index, 'rate_per_pc', event.target.value)}
+                          />
+                        </Field>
+                        <Field label="Pota (₹)">
+                          <input
+                            type="number"
+                            step="0.01"
+                            style={inputStyle}
+                            value={item.pota_amount ?? ''}
+                            onChange={(event) => patchItem(index, 'pota_amount', event.target.value)}
+                          />
+                        </Field>
+                      </>
+                    )}
+                    <Field label="Amount (₹)" hint="Auto-calculated. Read only.">
+                      <input
+                        type="number"
+                        readOnly
+                        style={{ ...inputStyle, background: 'var(--led-gold-soft, #ebdcb6)' }}
+                        value={item.extra_charges ?? ''}
+                      />
+                    </Field>
+                  </div>
+                ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
                   <Field label="Purity %">
                     <input
@@ -242,8 +349,10 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
                     />
                   </Field>
                 </div>
+                )}
               </div>
-            ))}
+              );
+            })}
 
             <Field label="Notes">
               <textarea
@@ -262,9 +371,15 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
                 paddingTop: 14,
               }}
             >
-              <span style={{ fontSize: 13, fontWeight: 700 }}>
-                Fine total: <span className="led-mono">{grams(totalFine)} g</span>
-              </span>
+              {nangMode ? (
+                <span style={{ fontSize: 13, fontWeight: 700 }}>
+                  Total: <span className="led-mono">₹{rupees(totalCash)}</span>
+                </span>
+              ) : (
+                <span style={{ fontSize: 13, fontWeight: 700 }}>
+                  Fine total: <span className="led-mono">{grams(totalFine)} g</span>
+                </span>
+              )}
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
                 <button type="button" className="led-btn led-btn-outline" onClick={onClose}>
                   Cancel

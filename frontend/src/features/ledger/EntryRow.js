@@ -12,6 +12,7 @@ import {
 import { DateControl, ReorderControls, VoucherStrip } from './atoms';
 import FirmBadge from '../../components/FirmBadge';
 import { grams, rupees } from './format';
+import { isNangLedgerRow, nangRowSummary } from './derive';
 
 /**
  * One goods-in row.
@@ -20,6 +21,44 @@ import { grams, rupees } from './format';
  * 39. Every callback is stable on the page (useCallback), so the memo holds.
  */
 const LOCKED_HINT = 'This row belongs to another firm. Switch firm to change it.';
+
+const num = (value) => Number(value) || 0;
+
+/**
+ * Cell values for one item in the nang table
+ * (Item | C pcs | S pcs | Qty | Rate ₹ | Pota ₹ | Amount ₹).
+ * Nang shows piece counts, goods shows qty × rate, legacy gold-zero rows show
+ * dashes and their extra_charges as the amount. Gold items keep their fine.
+ */
+const nangItemCells = (item) => {
+  if (item.item_kind === 'nang') {
+    return {
+      c: rupees(num(item.c_pcs)),
+      s: rupees(num(item.s_pcs)),
+      qty: '—',
+      rate: rupees(num(item.rate_per_pc), 2),
+      pota: rupees(num(item.pota_amount), 2),
+      amount: `₹${rupees(num(item.extra_charges), 2)}`,
+    };
+  }
+  if (item.item_kind === 'goods') {
+    const qty = num(item.goods_qty);
+    const rate = num(item.goods_rate);
+    return {
+      c: '—',
+      s: '—',
+      qty: qty ? rupees(qty) : '—',
+      rate: rate ? rupees(rate, 2) : '—',
+      pota: '—',
+      amount: `₹${rupees(num(item.extra_charges), 2)}`,
+    };
+  }
+  if (!item.item_kind && !num(item.fine_payable)) {
+    return { c: '—', s: '—', qty: '—', rate: '—', pota: '—', amount: `₹${rupees(num(item.extra_charges), 2)}` };
+  }
+  // A gold item inside a nang row: no piece data, fine stays visible.
+  return { c: '—', s: '—', qty: '—', rate: '—', pota: '—', amount: `${grams(item.fine_payable)} g` };
+};
 
 const EntryRow = ({
   row,
@@ -42,8 +81,11 @@ const EntryRow = ({
   actionDisabled,
   highlighted,
   locked,
+  nangMode,
 }) => {
   const isPending = row.status === 'pending';
+  // Per-row detection: explicit item_kind wins, nangMode catches legacy rows.
+  const nangRow = isNangLedgerRow(row, nangMode);
   const purities = row.items
     .map((item) => (item.purity >= 99.9 ? '999' : `${Number(item.purity) || 0}K`))
     .slice(0, 4)
@@ -85,7 +127,7 @@ const EntryRow = ({
             </span>
           </div>
           <div className="led-rowline">
-            {purities || '—'}
+            {nangRow ? nangRowSummary(row) : purities || '—'}
             {row.createdBy ? ` · ${row.createdBy}` : ''}
           </div>
           <div className="led-rowtitle">
@@ -94,10 +136,12 @@ const EntryRow = ({
         </div>
 
         <div className="led-rowtot">
-          <div className="g">
-            {grams(row.fine)}
-            <span className="u">g</span>
-          </div>
+          {!nangRow && (
+            <div className="g">
+              {grams(row.fine)}
+              <span className="u">g</span>
+            </div>
+          )}
           <div className="c">₹{rupees(row.cash)}</div>
         </div>
 
@@ -165,6 +209,48 @@ const EntryRow = ({
         <div>
           <div className="led-exp-inner">
             <div className="led-tablewrap">
+              {nangRow ? (
+                <table className="led-items led-items-nang">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>C pcs</th>
+                      <th>S pcs</th>
+                      <th>Qty</th>
+                      <th>Rate ₹</th>
+                      <th>Pota ₹</th>
+                      <th>Amount ₹</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {row.items.map((item, index) => {
+                      const cells = nangItemCells(item);
+                      return (
+                        <tr key={`${row.id}-${index}`}>
+                          <td className="nm">{item.item_type || item.item_description || `Item ${index + 1}`}</td>
+                          <td>{cells.c}</td>
+                          <td>{cells.s}</td>
+                          <td>{cells.qty}</td>
+                          <td>{cells.rate}</td>
+                          <td>{cells.pota}</td>
+                          <td className="fine">{cells.amount}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td className="nm">Total</td>
+                      <td />
+                      <td />
+                      <td />
+                      <td />
+                      <td />
+                      <td>₹{rupees(row.cash)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              ) : (
               <table className="led-items">
                 <thead>
                   <tr>
@@ -206,11 +292,12 @@ const EntryRow = ({
                   </tr>
                 </tfoot>
               </table>
+              )}
             </div>
 
             <div className="led-metagrid">
               <div>
-                <div className="k">Extra charges</div>
+                <div className="k">{nangRow ? 'Labour / goods total' : 'Extra charges'}</div>
                 <div className="v led-mono">₹{rupees(row.cash)}</div>
               </div>
               <div>
