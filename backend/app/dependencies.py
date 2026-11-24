@@ -396,6 +396,50 @@ def and_query(*clauses: dict) -> dict:
     return {"$and": kept}
 
 
+async def ie1_invoice_refs() -> set:
+    """Invoice ids AND numbers of IE1 bills (stock links use both dialects).
+
+    Empty when IE1 has no invoices. Used to recognise IE1 sale references in
+    NJ-visible artifacts (stock sale linkage, HUID auto-notes).
+    """
+    from app.database import get_database
+
+    db = get_database()
+    if db is None or getattr(db, "invoices", None) is None:
+        return set()
+    refs: set = set()
+    async for doc in db.invoices.find({"firm_id": "IE1"}, {"id": 1, "invoice_number": 1}):
+        if doc.get("id"):
+            refs.add(str(doc["id"]))
+        if doc.get("invoice_number"):
+            refs.add(str(doc["invoice_number"]))
+    return refs
+
+
+HUID_AUTO_NOTE_PREFIX = "Auto-added from"
+
+
+def redact_huid_notes_for_nj(entries: list, ie1_refs: set) -> list:
+    """Blank auto-provenance notes that name an IE1 sale/melt, for NJ reads.
+
+    IE1 finalize/melt moves HUIDs into the shared HUID Manager with notes like
+    "Auto-added from sale IE1/0205" or "Auto-added from IE1 melt · tag …".
+    The HUID codes are shared-pool artifacts (owner ruling) and stay visible;
+    the IE1 invoice number must not be. Notes with a UUID ref are matched
+    against ie1_invoice_refs(). Mutates and returns the same dicts.
+    """
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        note = str(entry.get("notes") or "")
+        if not note.startswith(HUID_AUTO_NOTE_PREFIX):
+            continue
+        rest = note[len(HUID_AUTO_NOTE_PREFIX):].strip()
+        if "IE1" in rest or any(ref and ref in rest for ref in ie1_refs):
+            entry["notes"] = None
+    return entries
+
+
 async def ie1_only_customer_ids() -> list:
     """Customer ids with IE1 invoices and no NJ/legacy invoice.
 
