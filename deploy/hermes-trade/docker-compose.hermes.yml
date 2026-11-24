@@ -1,0 +1,78 @@
+# =============================================================================
+# Hermes Trade Monitor — OPTIONAL, DISABLED BY DEFAULT
+# =============================================================================
+# Standalone compose file. NOT referenced by the root docker-compose.yml.
+# Nothing here starts unless the owner explicitly runs:
+#
+#   cd deploy/hermes-trade
+#   cp .env.example .env         # fill NAVRANG_ADMIN_TOKEN + provider key
+#   cp config/config.yaml ./data/config.yaml
+#   cp config/SOUL.md   ./data/SOUL.md
+#   HERMES_UID=$(id -u) HERMES_GID=$(id -g) \
+#     docker compose -f docker-compose.hermes.yml up -d
+#
+# Read-only by construction: Hermes only ever receives a navrang admin JWT.
+# It NEVER receives Angel One credentials (client code / TOTP / MPIN).
+# The navrang backend itself is the only process that talks to the broker,
+# and GET /api/angel-trade/agent-feed is a sanitized read-only contract.
+#
+# Image verified from https://github.com/NousResearch/hermes-agent docs
+# (docs/user-guide/docker): published image nousresearch/hermes-agent,
+# all state lives in /opt/data, gateway is supervised by s6 inside the image.
+# =============================================================================
+
+services:
+  hermes-trade:
+    image: nousresearch/hermes-agent:latest   # pin a digest for production
+    container_name: hermes-trade
+    restart: unless-stopped
+    command: ["gateway", "run"]
+
+    # Non-root: the image's s6 init remaps its internal `hermes` user to
+    # these ids, then drops privileges via s6-setuidgid. Keep /init as PID 1
+    # (do not override entrypoint).
+    environment:
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+      # Navrang read-only feed access (used by SOUL.md instructions,
+      # healthcheck.sh and cron prompts inside the agent).
+      NAVRANG_API_BASE: ${NAVRANG_API_BASE:-https://api.nj.zexus.co}
+      NAVRANG_ADMIN_TOKEN: ${NAVRANG_ADMIN_TOKEN:?set in .env — mint with mint_token.py}
+      # Custom OpenAI-compatible provider (see config/config.yaml).
+      # PAYG key recommended for unattended cron; see SETUP.md ToS caveat.
+      NAVRANG_LLM_API_KEY: ${NAVRANG_LLM_API_KEY:-}
+      # Messaging gateway (fill at least Telegram; see SETUP.md).
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
+      TELEGRAM_HOME_CHANNEL: ${TELEGRAM_HOME_CHANNEL:-}
+
+    volumes:
+      # ./data is the full Hermes home (config.yaml, SOUL.md, .env, sessions,
+      # cron/, memories/). ./config holds the committed templates; copy them
+      # into ./data once (SETUP.md step 2). Hermes writes state, so the home
+      # must be writable — templates in ./config stay untouched.
+      - ./data:/opt/data
+      - ./healthcheck.sh:/opt/hermes-trade/healthcheck.sh:ro
+
+    # 512 MB as requested. If the gateway OOMs during model turns, raise to
+    # 1g — the image bundles Chromium/Node which are memory-hungry on demand.
+    mem_limit: 512m
+    memswap_limit: 512m
+
+    healthcheck:
+      test: ["CMD", "bash", "/opt/hermes-trade/healthcheck.sh"]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 2m
+
+    # No published ports: chat happens through Telegram/WhatsApp (outbound),
+    # and the OpenAI-compatible API server / dashboard stay OFF by default.
+    # If you want the dashboard, see SETUP.md — it must never be exposed
+    # unauthenticated on a public interface.
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
