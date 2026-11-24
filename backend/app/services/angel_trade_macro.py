@@ -25,7 +25,10 @@ angel_trade_ai.save_macro_context with its 6h freshness TTL.
 
 import logging
 import os
+import ipaddress
+import re
 from typing import Optional
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -78,10 +81,28 @@ def _in_bbox(lon: float, lat: float, bbox: list) -> bool:
 
 async def _gev_call(client: httpx.AsyncClient, tool: str, args: dict) -> Optional[dict]:
     """One stateless MCP tools/call. Returns structuredContent or None."""
+    token = os.getenv("GEV_BRIDGE_TOKEN", "").strip()
+    headers = {"Accept": "application/json, text/event-stream"}
+    if token:
+        # Never send the bridge secret to a DNS name, public host, redirect,
+        # or arbitrary path. The host bridge listens on an RFC1918 IPv4.
+        try:
+            url = urlsplit(GEV_MCP_URL)
+            ip = ipaddress.IPv4Address(url.hostname or "")
+            private = any(ip in ipaddress.IPv4Network(network) for network in (
+                "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+            if (url.scheme != "http" or not private or url.username is not None
+                    or url.password is not None or url.path != "/mcp"
+                    or url.query or url.fragment or url.port is None
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", token)):
+                raise ValueError
+        except ValueError:
+            raise ValueError("Invalid private GEV bridge configuration") from None
+        headers["Authorization"] = f"Bearer {token}"
     resp = await client.post(GEV_MCP_URL, json={
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": tool, "arguments": args},
-    }, headers={"Accept": "application/json, text/event-stream"})
+    }, headers=headers, follow_redirects=False)
     resp.raise_for_status()
     body = resp.json()
     result = body.get("result") or {}
@@ -128,7 +149,7 @@ def signals_from_gev(vessels: Optional[dict], quakes: Optional[dict]) -> list:
 async def fetch_gev_signals(transport: Optional[httpx.AsyncBaseTransport] = None) -> dict:
     """Return signals and per-feed availability, including valid empty feeds."""
     try:
-        async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS,
+        async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS, trust_env=False,
                                      transport=transport) as client:
             results = []
             for tool, args in (
