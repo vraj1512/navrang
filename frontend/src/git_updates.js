@@ -2899,7 +2899,7 @@ const GIT_UPDATES = [
   ]},
   {date:"2026-11-24",updates:[
     {type:"feat",title:"feat(angel-one): multi-account SmartAPI monitor — all Angel One accounts on one admin dashboard (funds, holdings, positions, orders, combined P&L), encrypted PIN/TOTP/API-key vault, automatic TOTP login + hourly market-hours refresh, strictly read-only (v2.12.0)",commit:"66c474b8"},
-    {type:"feat",title:"feat(trade): Navrang Trade — standalone full-screen family trading portal at /trade (dark terminal, live IST clock + market chips, family totals, MCX/equity tabs, alert feed, AI manager chat + morning/closing briefs, rule settings, account management), admin-only and read-only (v2.13.0)",commit:"pending"}
+    {type:"feat",title:"feat(trade): Navrang Trade — standalone full-screen family trading portal at /trade (dark terminal, live IST clock + market chips, family totals, MCX/equity tabs, alert feed, AI manager chat + morning/closing briefs, rule settings, account management), admin-only and read-only (v2.13.0)",commit:"6b030b98"}
   ]},
 ];
 export default GIT_UPDATES;
