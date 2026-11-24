@@ -10,7 +10,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { post, get } from '../utils/api';
+import { post, get, getApiFirmToken } from '../utils/api';
 import { Sparkles, X, Search, Loader2, AlertCircle, ChevronRight, Database, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
@@ -125,8 +125,10 @@ const _STATIC_SUGGESTIONS = [
   'Missing HUID wale invoices?',
 ];
 
-const _CHEAT = 'shrinathjikijay';
-const _BOTH_KEY = 'aisearch_both_firms';
+// Both-firm mode is token-gated server-side (audit L12): /rag/ask with
+// firm_id BOTH requires the same IE1 firm token as any IE1 read. No client
+// cheat string and no sticky sessionStorage flag: BOTH is simply the view
+// you get while the second-firm session is active.
 
 export default function AISearch({ firmId = 'NJ' }) {
   const [open, setOpen] = useState(false);
@@ -135,7 +137,9 @@ export default function AISearch({ firmId = 'NJ' }) {
   const [result, setResult] = useState(null); // {answer, sources, chunk_count, model}
   const [error, setError] = useState('');
   const [indexStatus, setIndexStatus] = useState(null);
-  const [bothFirms, setBothFirms] = useState(() => sessionStorage.getItem(_BOTH_KEY) === '1');
+  // BOTH = second-firm session active AND a live firm token. NJ sessions
+  // (even passcode-aware ones that stayed in NJ) search NJ only.
+  const bothFirms = firmId === 'IE1' && !!getApiFirmToken();
   const [suggestions, setSuggestions] = useState(_STATIC_SUGGESTIONS);
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [reindexing, setReindexing] = useState(false);
@@ -198,22 +202,13 @@ export default function AISearch({ firmId = 'NJ' }) {
   };
 
   const handleAsk = useCallback(async (q = query) => {
-    let trimmed = q.trim();
+    const trimmed = q.trim();
     if (!trimmed || loading) return;
 
-    // Cheat code: "shrinathjikijay" anywhere in the query unlocks both-firm mode
-    let activeFirmId = bothFirms ? 'BOTH' : firmId;
-    const normalized = trimmed.toLowerCase().replace(/\s+/g, '');
-    if (normalized.includes(_CHEAT)) {
-      setBothFirms(true);
-      sessionStorage.setItem(_BOTH_KEY, '1');
-      activeFirmId = 'BOTH';
-      trimmed = trimmed.replace(new RegExp(_CHEAT, 'gi'), '').trim();
-      if (!trimmed) {
-        setResult({ answer: 'NJ + IE1 mode unlock ho gaya! Ab dono firms ke data ek saath search kar sakte ho.', sources: [], chunk_count: 0, model: '' });
-        return;
-      }
-    }
+    // BOTH reads IE1 data too, so it needs the live firm token. Without one
+    // the search silently stays in the session firm's scope.
+    const wantsBoth = bothFirms && !!getApiFirmToken();
+    const activeFirmId = wantsBoth ? 'BOTH' : firmId;
 
     setLoading(true);
     setResult(null);
@@ -297,7 +292,7 @@ export default function AISearch({ firmId = 'NJ' }) {
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
             <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">AI Search</h2>
-            {firmId === 'IE1' && !bothFirms && (
+            {firmId === 'IE1' && (
               <span className="px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] text-xs font-medium">IE1</span>
             )}
             {indexStatus && (

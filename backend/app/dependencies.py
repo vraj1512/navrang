@@ -304,13 +304,16 @@ require_admin_or_staff = require_role([UserRole.ADMIN, UserRole.STAFF])
 def verify_firm_access(firm_id: str, request: Request) -> str:
     """
     Validates IE1 firm access by verifying the signed JWT in X-Firm-Token.
-    NJ requests (firm_id != 'IE1') pass through without any validation.
+    NJ requests (firm_id == 'NJ') pass through without any validation.
+
+    BOTH (NJ + IE1 combined view, used by AI Search) requires the SAME IE1
+    token: it reads IE1 data, so it must clear the same gate (audit L12).
 
     The token is a short-lived JWT issued by POST /auth/verify-firm with
     type='firm_access' and firm_id='IE1'. The server never accepts the IE1
     passcode hash itself as a bearer credential.
     """
-    if firm_id != "IE1":
+    if firm_id not in ("IE1", "BOTH"):
         return firm_id
     # Accept token from header (API calls) or query param (browser window.open — can't set headers)
     token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
