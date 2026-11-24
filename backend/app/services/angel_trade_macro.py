@@ -95,19 +95,15 @@ def signals_from_gev(vessels: Optional[dict], quakes: Optional[dict]) -> list:
     signals = []
     if vessels:
         data = vessels.get("data") or vessels
-        tankers = data.get("tankers")
-        if tankers is None:
-            # vessels_in_area returns rows/total; count tanker-type rows.
-            rows = data.get("vessels") or data.get("rows") or []
-            tankers = sum(1 for r in rows
-                          if "tanker" in str(r.get("type") or r.get("ship_type") or "").lower())
-        tankers = int(_num(tankers))
-        total = int(_num(data.get("total"), tankers))
-        severity = "high" if tankers < 5 else ("medium" if tankers < 12 else "info")
-        signals.append(_signal(
-            "CRUDEOIL", "hormuz_tanker_traffic",
-            f"{tankers} tankers among {total} AIS vessels in the Strait of Hormuz area",
-            metric=f"tankers={tankers} total={total}", severity=severity))
+        # The MCP call filters type=tanker, so total counts every match even
+        # when the returned rows are truncated. Unknown/stale AIS is not zero.
+        if data.get("freshness") == "current" and isinstance(data.get("total"), int):
+            tankers = data["total"]
+            severity = "high" if tankers < 5 else ("medium" if tankers < 12 else "info")
+            signals.append(_signal(
+                "CRUDEOIL", "hormuz_tanker_traffic",
+                f"{tankers} AIS-reported tankers in the Strait of Hormuz area",
+                metric=f"tankers={tankers}", severity=severity))
     if quakes:
         data = quakes.get("data") or quakes
         rows = data.get("earthquakes") or data.get("rows") or []
@@ -133,9 +129,18 @@ async def fetch_gev_signals(transport: Optional[httpx.AsyncBaseTransport] = None
     try:
         async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS,
                                      transport=transport) as client:
-            vessels = await _gev_call(client, "vessels_in_area",
-                                      {"area": {"bbox": HORMUZ_BBOX}, "stats": True})
-            quakes = await _gev_call(client, "get_earthquakes", {"limit": 200})
+            results = []
+            for tool, args in (
+                ("vessels_in_area", {"area": {"bbox": HORMUZ_BBOX}, "type": "tanker"}),
+                ("get_earthquakes", {"area": {"bbox": COPPER_BBOX},
+                                     "min_magnitude": COPPER_MIN_MAG, "limit": 200}),
+            ):
+                try:
+                    results.append(await _gev_call(client, tool, args))
+                except Exception as exc:
+                    logging.info("[AngelMacro] GEV %s unavailable: %s", tool, exc)
+                    results.append(None)
+            vessels, quakes = results
         if vessels is None and quakes is None:
             return None
         return signals_from_gev(vessels, quakes)
