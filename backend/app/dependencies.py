@@ -340,6 +340,68 @@ def firm_scope_filter(firm_id: str) -> dict:
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
+# ---------------------------------------------------------------------------
+# IE1 READ GUARDS (isolation audit 2026-11-23)
+# NJ sessions must not see OR infer anything about IE1 — including rows that
+# were mis-tagged firm_id=NJ by old write paths but carry IE1/… references.
+# ---------------------------------------------------------------------------
+
+IE1_REFERENCE_GUARD: dict = {
+    "$nor": [
+        {"details.invoice_number": {"$regex": "^IE1/"}},
+        {"details.invoice": {"$regex": "^IE1/"}},
+        {"details.old_invoice_number": {"$regex": "^IE1/"}},
+        {"details.new_invoice_number": {"$regex": "^IE1/"}},
+    ]
+}
+
+
+def audit_read_filter(firm_id: str) -> dict:
+    """Firm predicate for audit_logs reads.
+
+    firm_scope_filter alone is not enough: hundreds of historical IE1 invoice
+    events were stored with the default firm_id="NJ" (create_audit_log's
+    default). For NJ reads, also drop any row whose details carry an IE1/
+    invoice number, so the mis-tagged history cannot surface either.
+    """
+    scope = firm_scope_filter(firm_id)
+    if firm_id == "IE1":
+        return scope
+    return {"$and": [scope, IE1_REFERENCE_GUARD]}
+
+
+def ie1_only_customer_guard(ids: list) -> dict:
+    """Exclude customers who transacted ONLY with IE1 from an NJ read.
+
+    The customers collection is shared and mostly untagged, so firm_id on the
+    customer row cannot answer this — invoices can. Pass the ids from
+    ie1_only_customer_ids(). An empty list is a no-op.
+    """
+    if not ids:
+        return {}
+    return {"id": {"$nin": list(ids)}}
+
+
+async def ie1_only_customer_ids() -> list:
+    """Customer ids with IE1 invoices and no NJ/legacy invoice.
+
+    Derived from invoices exactly like services.whatsapp_campaigns.audience_filter:
+    NJ owns NJ-tagged and legacy untagged invoices; a customer with only IE1
+    invoices is IE1's, and their identity must not appear in NJ directory,
+    search, mailing or segment reads. Two indexed distinct scans, no schema
+    change. Customers with no invoices at all stay visible (shared directory
+    by owner design — only IE1 *transaction* membership is private).
+    """
+    from app.database import get_database
+
+    db = get_database()
+    if db is None:
+        return []
+    nj_ids = set(await db.invoices.distinct("customer_id", firm_scope_filter("NJ")))
+    ie1_ids = set(await db.invoices.distinct("customer_id", {"firm_id": "IE1"}))
+    return sorted(str(cid) for cid in (ie1_ids - nj_ids) if cid)
+
+
 def request_firm(request: Request) -> str:
     """Firm a request writes as: IE1 only with a valid firm token, else NJ.
 
