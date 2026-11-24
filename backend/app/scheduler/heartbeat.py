@@ -57,6 +57,9 @@ JOB_MAX_AGE_SECONDS: Dict[str, int] = {
     # deploys; 10h still catches a job that genuinely stopped running.
     "refresh_rag_index": 10 * 3600,          # every 4h (interval + restart grace)
     "radhika_market_snapshot": 11 * 3600,    # 15min in market hours (9-23 IST) + grace
+    # Hourly :45 from 08:45 to 16:45 IST; overnight gap 16:45->08:45 is 16h.
+    # 18h catches a genuinely dead job without flagging the normal night gap.
+    "angel_one_refresh": 18 * 3600,
 }
 WATCHDOG_ID = "_watchdog"
 WATCHDOG_MAX_AGE_SECONDS = 45 * 60  # watchdog itself runs every 15 min

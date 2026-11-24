@@ -104,6 +104,8 @@ from app.routers import (
     huid_router,
     # 💳 API CREDITS
     api_credits_router,
+    # 📈 ANGEL ONE MULTI-ACCOUNT MONITOR
+    angel_one_router,
 )
 from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
@@ -530,6 +532,9 @@ app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
 
 # 💳 API credits — admin-only, read-only, no background polling
 app.include_router(api_credits_router, prefix="/api")
+
+# 📈 Angel One — multi-account SmartAPI monitor (admin-only, read-only)
+app.include_router(angel_one_router, prefix="/api", tags=["Angel One Monitor"])
 
 # 🖥️ System Ops Portal — real server/backup telemetry for admins (Issue 1+6 fix)
 app.include_router(system_ops_router, prefix="/api/system-ops", tags=["System Ops"])

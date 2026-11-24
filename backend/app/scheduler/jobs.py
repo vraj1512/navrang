@@ -779,3 +779,32 @@ async def huid_nightly_recheck_job():
     except Exception as exc:
         logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
         return {}
+
+
+@with_job_lock("angel_one_refresh", ttl=600)
+async def angel_one_refresh_job():
+    """Refresh every enabled Angel One account (login via PIN+TOTP when the
+    stored session is stale) and store funds/holdings/positions/orders
+    snapshots for the admin dashboard.
+
+    Runs at 08:45 IST (pre-open), hourly 10:00-15:00 during market hours and
+    once at 16:00 for closing figures. Never raises: a broker outage must
+    not disturb the scheduler, and per-account failures stay per-account.
+    """
+    job_name = "angel_one_refresh"
+    try:
+        from app.services.angel_one_service import angel_one_monitor
+
+        if database.db is None:
+            return {}
+        count = await database.db.angel_one_accounts.count_documents({"enabled": True})
+        if not count:
+            return {"accounts": 0}
+        result = await angel_one_monitor.refresh_all()
+        ok = sum(1 for r in result.get("accounts", []) if r.get("ok"))
+        failed = len(result.get("accounts", [])) - ok
+        logging.info("[AngelOne] refresh ok=%s failed=%s", ok, failed)
+        return {"ok": ok, "failed": failed}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}

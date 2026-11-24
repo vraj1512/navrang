@@ -1089,6 +1089,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.12.0',
+    date: '2026-11-24',
+    title: 'Angel One: All Family Broking Accounts on One Screen',
+    changes: [
+      {
+        emoji: '📈',
+        what: 'A new Angel One Accounts page (admin only)',
+        eli5: 'All the family\u2019s share-market accounts (Angel One / Angel Broking) now appear on one screen inside the ERP, like seeing every family member\u2019s piggy bank on one shelf. Each account shows its cash, shares held, today\u2019s profit or loss, open positions and orders, plus a combined total at the top. Find it under Finance \u2192 Angel One Accounts.',
+      },
+      {
+        emoji: '🔑',
+        what: 'Automatic login to every account, no daily OTP typing',
+        eli5: 'You add each account once: client code, 4-digit PIN, and the secret code from Angel One\u2019s SmartAPI TOTP setup (plus one free API key from smartapi.angelbroking.com that works for all accounts). After that the ERP makes the 6-digit code itself and logs in on its own \u2014 before the market opens, every hour while it is open, and once at closing. Press Refresh all any time for live figures.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Secrets locked away, and the ERP can never trade',
+        eli5: 'Your PIN, TOTP secret and API key are locked in the ERP\u2019s safe (encrypted) the moment you save them and are never shown again, not even to you. And this screen is strictly a window, not a steering wheel: the code physically cannot place, change or cancel any order \u2014 it only looks. Only the admin can open this page.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
