@@ -425,19 +425,25 @@ def test_watch_cycle_fires_alerts_and_ai(ai_env, monkeypatch):
     async def losing_snapshot(account_id):
         return make_snapshot(day_pnl=-6000.0)
 
-    async def fake_watch_comment(**kw):
-        return "Cut the loss."
+    from app.services import angel_trade_ai_watch as watch
+
+    async def fake_review():
+        return [{"category": "exposure", "account": "V12345", "subject": "PORTFOLIO"}]
+
+    async def fake_deliver(decisions):
+        assert decisions[0]["account"] == "V12345"
+        return {"sent": 1, "suppressed": 0, "failed": 0}
 
     from app.services.angel_one_service import angel_one_monitor
     monkeypatch.setattr(angel_one_monitor, "refresh_all", fake_refresh_all)
     monkeypatch.setattr(angel_one_monitor, "get_cached_snapshot", losing_snapshot)
-    monkeypatch.setattr(ai, "watch_comment", fake_watch_comment)
+    monkeypatch.setattr(watch, "review_portfolio", fake_review)
+    monkeypatch.setattr(watch, "deliver_decisions", fake_deliver)
     result = run(jobs.angel_trade_watch_cycle())
     assert result["refreshed"] == 1
     assert result["alerts"]["fired"] == 1
-    assert result["ai_comment"] == "Cut the loss."
-    # rule alert + AI comment both delivered
-    assert len(ai_env.sent) == 2
+    assert result["ai_watch"] == {"sent": 1, "suppressed": 0, "failed": 0}
+    assert len(ai_env.sent) == 1
 
 
 def test_watch_cycle_ai_failure_keeps_rule_alerts(ai_env, monkeypatch):
@@ -452,16 +458,18 @@ def test_watch_cycle_ai_failure_keeps_rule_alerts(ai_env, monkeypatch):
     async def losing_snapshot(account_id):
         return make_snapshot(day_pnl=-6000.0)
 
-    async def broken_comment(**kw):
+    from app.services import angel_trade_ai_watch as watch
+
+    async def broken_review():
         raise RuntimeError("provider down")
 
     from app.services.angel_one_service import angel_one_monitor
     monkeypatch.setattr(angel_one_monitor, "refresh_all", fake_refresh_all)
     monkeypatch.setattr(angel_one_monitor, "get_cached_snapshot", losing_snapshot)
-    monkeypatch.setattr(ai, "watch_comment", broken_comment)
+    monkeypatch.setattr(watch, "review_portfolio", broken_review)
     result = run(jobs.angel_trade_watch_cycle())
     assert result["alerts"]["fired"] == 1
-    assert result["ai_comment"] is None
+    assert result["ai_watch"] == {"error": "review failed"}
     assert len(ai_env.sent) == 1
 
 
