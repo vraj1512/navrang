@@ -56,6 +56,12 @@ def _num(value) -> float:
         return 0.0
 
 
+def _position_avgs(p: dict) -> tuple:
+    # Lazy import: angel_one_service imports this module inside functions.
+    from app.services.angel_one_service import position_avgs
+    return position_avgs(p)
+
+
 def _epoch(iso: Optional[str]) -> float:
     """Best-effort ISO→epoch for broker timestamps; 0 when unparseable."""
     if not iso:
@@ -85,7 +91,8 @@ async def record_snapshot(account_id: str, client_code: str, label: str,
             "fetched_at_epoch": float(snapshot.get("fetched_at_epoch") or time.time()),
             "summary": snapshot.get("summary") or {},
             "funds": {k: _num(funds.get(k)) for k in (
-                "availablecash", "net", "utiliseddebits",
+                "availablecash", "net", "utiliseddebits", "utilisedpayout",
+                "collateral", "availablelimitmargin",
                 "m2munrealized", "m2mrealized")},
             "holdings": [
                 {k: h.get(k) for k in ("tradingsymbol", "exchange", "quantity",
@@ -93,9 +100,11 @@ async def record_snapshot(account_id: str, client_code: str, label: str,
                 for h in holdings if isinstance(h, dict)
             ],
             "positions": [
-                {k: p.get(k) for k in ("tradingsymbol", "exchange", "netqty",
-                                       "buyavgprice", "sellavgprice",
-                                       "unrealised", "realised")}
+                dict({k: p.get(k) for k in ("tradingsymbol", "exchange", "netqty",
+                                            "ltp", "expirydate", "producttype",
+                                            "lotsize", "unrealised", "realised")},
+                     buyavgprice=_position_avgs(p)[0],
+                     sellavgprice=_position_avgs(p)[1])
                 for p in positions if isinstance(p, dict)
                 and _num(p.get("netqty")) != 0
             ],

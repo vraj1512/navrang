@@ -406,6 +406,15 @@ def _num(value) -> float:
         return 0.0
 
 
+def position_avgs(p: dict) -> tuple:
+    """Effective (buy, sell) average prices. MCX CARRYFORWARD positions report
+    buyavgprice/sellavgprice as 0 and keep the real basis in cfbuyavgprice/
+    cfsellavgprice; fall back to those so carryforward lots are not shown at 0."""
+    buy = _num(p.get("buyavgprice")) or _num(p.get("cfbuyavgprice"))
+    sell = _num(p.get("sellavgprice")) or _num(p.get("cfsellavgprice"))
+    return buy, sell
+
+
 def summarize_snapshot(funds: Optional[dict], holdings: list, positions: list,
                        orders: list) -> dict:
     """Pure aggregation used by the dashboard's per-account card."""

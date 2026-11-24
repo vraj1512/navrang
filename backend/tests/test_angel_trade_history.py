@@ -128,6 +128,31 @@ def test_record_snapshot_stores_compact_point(env):
     assert len(env.orders.docs) == 1
 
 
+def test_record_snapshot_carryforward_basis_and_full_funds(env):
+    """MCX CARRYFORWARD lots report buyavgprice 0; history must keep the real
+    cfbuyavgprice basis, LTP/expiry and the wider funds detail."""
+    snap = make_snapshot()
+    snap["funds"].update({"utilisedpayout": "25267.355", "collateral": "0",
+                          "availablelimitmargin": "-20912.54"})
+    snap["positions"] = [{
+        "tradingsymbol": "SILVERMIC26FEB27FUT", "exchange": "MCX", "netqty": "14",
+        "buyavgprice": "0.0", "sellavgprice": "0.0",
+        "cfbuyavgprice": "180287.54", "cfsellavgprice": "0.0",
+        "ltp": "157003.0", "expirydate": "26FEB2027",
+        "producttype": "CARRYFORWARD", "lotsize": "1",
+        "unrealised": "-325983.56", "realised": "-0.00"}]
+    run(hist.record_snapshot("acc1", "V12345", "Vraj", snap))
+    doc = next(iter(env.history.docs.values()))
+    pos = doc["positions"][0]
+    assert pos["buyavgprice"] == 180287.54
+    assert pos["ltp"] == "157003.0"
+    assert pos["expirydate"] == "26FEB2027"
+    assert pos["producttype"] == "CARRYFORWARD"
+    assert doc["funds"]["utilisedpayout"] == 25267.355
+    assert doc["funds"]["availablelimitmargin"] == -20912.54
+    assert doc["funds"]["collateral"] == 0.0
+
+
 def test_record_snapshot_idempotent_per_fetch(env):
     snap = make_snapshot(epoch=1000.0)
     run(hist.record_snapshot("acc1", "V12345", "Vraj", snap))

@@ -26,6 +26,7 @@ from typing import Optional
 import httpx
 
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.services import angel_one_service as broker
 
 logger = logging.getLogger(__name__)
 
@@ -83,12 +84,15 @@ def build_context(summary: dict, snapshots: dict, alerts: list,
             "summary": summary_block,
             "holdings": [
                 {k: h.get(k) for k in ("tradingsymbol", "quantity", "averageprice",
-                                       "ltp", "profitandloss", "exchange")}
+                                       "ltp", "profitandloss", "pnlpercentage", "exchange")}
                 for h in _truncate(snapshot.get("holdings"), MAX_CONTEXT_HOLDINGS)
             ],
             "positions": [
-                {k: p.get(k) for k in ("tradingsymbol", "netqty", "buyavgprice",
-                                       "sellavgprice", "unrealised", "realised", "exchange")}
+                dict({k: p.get(k) for k in ("tradingsymbol", "netqty", "ltp",
+                                            "expirydate", "producttype", "lotsize",
+                                            "unrealised", "realised", "exchange")},
+                     buyavgprice=broker.position_avgs(p)[0],
+                     sellavgprice=broker.position_avgs(p)[1])
                 for p in snapshot.get("positions") or []
                 if str(p.get("netqty") or "0") not in ("0", "0.0", "")
             ],
