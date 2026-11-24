@@ -202,9 +202,10 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
         # can respond with the correct headers before the browser retries.
         if request.method == "OPTIONS":
             return await call_next(request)
-        # Only inspect requests that explicitly ask for IE1 data
+        # Only inspect requests that explicitly ask for IE1 data. BOTH (the
+        # combined NJ+IE1 view) reads IE1 data too, so it needs the same token.
         firm_id = request.query_params.get("firm_id", "NJ")
-        if firm_id == "IE1":
+        if firm_id in ("IE1", "BOTH"):
             path = request.url.path
             if not any(path.startswith(p) for p in self.EXEMPT_PREFIXES):
                 # The header is used by API calls; query parameters preserve the
