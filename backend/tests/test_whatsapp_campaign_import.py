@@ -22,6 +22,13 @@ os.environ.setdefault("DB_NAME", "test_db")
 from app.services.whatsapp_campaigns import extract_phone_numbers
 
 
+def _nj_request():
+    """Minimal NJ request for create_campaign's L2 firm verification (audit
+    L2): NJ passes through verify_firm_access without touching headers."""
+    from types import SimpleNamespace
+    return SimpleNamespace(headers={}, cookies={}, query_params={})
+
+
 # ── pasted-list import ───────────────────────────────────────────────────────
 
 def test_import_accepts_a_csv_with_a_header_row():
@@ -186,7 +193,7 @@ def test_create_campaign_reduces_the_audience_to_remaining_quota(monkeypatch):
         mappings=[wc.VariableMapping(index=1, source="first_name")],
         max_recipients=1000,
     )
-    result = asyncio.run(wc.create_campaign(spec, {"username": "t"}))
+    result = asyncio.run(wc.create_campaign(_nj_request(), spec, {"username": "t"}))
 
     assert result["remaining_quota"] == 200
     assert result["will_send"] == 200
@@ -248,7 +255,7 @@ def test_create_campaign_without_a_readable_remaining_sends_the_full_request(mon
         language="gu",
         mappings=[wc.VariableMapping(index=1, source="first_name")],
     )
-    result = asyncio.run(wc.create_campaign(spec, {"username": "t"}))
+    result = asyncio.run(wc.create_campaign(_nj_request(), spec, {"username": "t"}))
 
     assert result["remaining_quota"] is None
     assert result["quota_note"] is None
@@ -288,7 +295,7 @@ def test_create_campaign_refuses_when_todays_quota_is_spent(monkeypatch):
         mappings=[wc.VariableMapping(index=1, source="first_name")],
     )
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(wc.create_campaign(spec, {"username": "t"}))
+        asyncio.run(wc.create_campaign(_nj_request(), spec, {"username": "t"}))
     assert exc.value.status_code == 400
 
 

@@ -683,6 +683,7 @@ def _inv_payment_split(inv: dict) -> dict:
     }
 @router.get("/exports/invoices/csv")
 async def export_invoices_csv(
+    request:       Request,
     start_date:    Optional[str] = Query(None, description="YYYY-MM-DD"),
     end_date:      Optional[str] = Query(None, description="YYYY-MM-DD"),
     start_invoice: Optional[int] = Query(None, description="Invoice number from (numeric part)"),
@@ -696,6 +697,7 @@ async def export_invoices_csv(
              TOTAL RECEIVABLE | BANK REC | CASH REC | ADVANCE CASH | ADVANCE BANK |
              CGST | SGST | TOTAL GST | DEBIT
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     # Build query
     if firm_id == "IE1":
         firm_filter = {"firm_id": "IE1"}

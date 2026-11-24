@@ -278,6 +278,7 @@ async def update_overdue_debits(
 
 @router.get("/customer-debits")
 async def get_customer_debits(
+    request: Request,
     page: int = 1,
     page_size: int = 50,
     customer_id: Optional[str] = None,
@@ -291,6 +292,7 @@ async def get_customer_debits(
     By default, hides debits whose owning customer has been soft-deleted (admin can override
     with include_deleted_customers=true to reconcile orphaned balances).
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
 
     query: dict = {}
     if customer_id:

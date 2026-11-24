@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from typing import Optional
 from app import database
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_role, verify_firm_access
 from app.services.r2_service import get_r2_client
 from app.services.cache_service import invalidate_cache
 from app.utils.image_utils import extract_r2_key_from_url
@@ -715,12 +715,14 @@ _TRASH_COLLECTION_META = {
 }
 @router.get("/trash")
 async def get_trash(
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
     Returns ALL soft-deleted records across all collections, grouped by type.
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     # Build firm filter for firm-scoped collections (orders, cash_flow_entries)
     if firm_id == "NJ":
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}

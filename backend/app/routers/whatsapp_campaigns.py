@@ -26,12 +26,12 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import require_admin, require_billing_view
+from app.dependencies import require_admin, require_billing_view, verify_firm_access
 from app.services.meta_templates_service import list_templates, shape_template
 from app.services.customer_directory_filters import build_directory_query
 from app.services.meta_whatsapp_service import (
@@ -426,10 +426,12 @@ async def campaign_limits(current_user: dict = Depends(require_billing_view)):
 
 @router.post("/audience")
 async def preview_audience(
+    request: Request,
     spec: CampaignSpec,
     current_user: dict = Depends(require_billing_view),
 ):
     """Count the real reach and say why people were left out. Sends nothing."""
+    spec.firm_id = verify_firm_access(spec.firm_id or "NJ", request)
     _require_lane()
     templates = await list_templates()
     shaped = None
@@ -643,10 +645,12 @@ async def test_send(
 
 @router.post("")
 async def create_campaign(
+    request: Request,
     spec: CampaignSpec,
     current_user: dict = Depends(require_admin),
 ):
     """Materialise the audience as rows. Nothing is sent here."""
+    spec.firm_id = verify_firm_access(spec.firm_id or "NJ", request)
     _require_lane()
     shaped = await _approved_template(spec.template_name, spec.language)
     mappings = _check_mappings(spec.mappings, _variable_count(shaped))
