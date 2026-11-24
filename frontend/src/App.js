@@ -42,6 +42,7 @@ const Updates = lazy(() => import("./pages/Updates"));
 const WhatsAppMeta = lazy(() => import("./pages/WhatsAppMeta"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const TradePortal = lazy(() => import("./pages/TradePortal"));
 const TheCounter = lazy(() => import("./pages/TheCounter"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -226,6 +227,16 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <HomeRedirect />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, no ERP chrome) */}
+                      <Route
+                        path="/trade"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <TradePortal />
                           </ProtectedRoute>
                         }
                       />

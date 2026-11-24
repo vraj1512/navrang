@@ -60,6 +60,11 @@ JOB_MAX_AGE_SECONDS: Dict[str, int] = {
     # Hourly :45 from 08:45 to 16:45 IST; overnight gap 16:45->08:45 is 16h.
     # 18h catches a genuinely dead job without flagging the normal night gap.
     "angel_one_refresh": 18 * 3600,
+    # Family trade portal: watch runs every 30 min around the clock; briefs
+    # twice daily (08:50 / 16:50 IST, overnight gap ~16h).
+    "angel_trade_watch": 2 * 3600,
+    "angel_trade_brief_morning": 26 * 3600,
+    "angel_trade_brief_closing": 26 * 3600,
 }
 WATCHDOG_ID = "_watchdog"
 WATCHDOG_MAX_AGE_SECONDS = 45 * 60  # watchdog itself runs every 15 min

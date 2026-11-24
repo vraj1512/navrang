@@ -1111,6 +1111,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.13.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: A Family Trading Desk with an AI Manager',
+    changes: [
+      {
+        emoji: '🖥️',
+        what: 'A brand-new trading portal at /trade (admin only)',
+        eli5: 'A separate full-screen room just for the family\u2019s markets \u2014 not inside the shop ERP. Dark screen like a pilot\u2019s cockpit: every Angel One account\u2019s cash and profit at the top, a Commodities tab for MCX (gold, silver, crude oil) and a Shares tab for equity, a live clock showing which market is open right now, and it refreshes itself every minute.',
+      },
+      {
+        emoji: '🤖',
+        what: 'An AI manager who watches the whole family portfolio',
+        eli5: 'Like a calm family accountant who has read every account statement: ask it "where are we losing money?" or "is any account low on margin?" and it answers from the live numbers \u2014 never guesses. Every morning before the market opens and every evening after closing it writes a short briefing and sends it to your phone. It advises only \u2014 it cannot buy or sell anything, ever.',
+      },
+      {
+        emoji: '🔔',
+        what: 'Automatic alerts, day and night',
+        eli5: 'A watchman checks every account every 30 minutes, 24 hours a day \u2014 including the MCX night session. If an account loses more than your loss limit, runs low on cash, uses too much margin, has a share fall too far, an order gets rejected, or a login stops working, your phone buzzes and the alert appears in the portal. You set every limit yourself in Settings, and the same alert won\u2019t nag you twice within 6 hours.',
+      },
+      {
+        emoji: '🛰️',
+        what: 'Ready for a 24x7 outside AI agent (Hermes) and world-signal feeds',
+        eli5: 'The portal publishes one secure, secret-free "feed" that an outside AI helper can read \u2014 so later a tireless agent (Hermes) can watch the markets around the clock and message you on Telegram, and world signals like oil-tanker traffic near Hormuz or earthquakes near copper mines can add colour to the AI\u2019s briefings. The helper gets zero broker passwords and can never trade.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
