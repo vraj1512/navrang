@@ -1138,6 +1138,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.14.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: World Signals for the AI Manager (God\u2019s Eye View bridge)',
+    changes: [
+      {
+        emoji: '\ud83c\udf0d',
+        what: 'The AI manager now sees the world, not just the accounts',
+        eli5: 'Every 30 minutes the watchman also checks the world outside: big earthquakes near the Chile and Peru copper mines (copper supply), fighting around the oil Gulf (crude oil), and \u2014 when the God\u2019s Eye View globe app is running \u2014 how many oil tankers are actually sailing through the Strait of Hormuz. When tensions rise, gold and silver get a "people buy safe things" note. All of it is colour for the AI\u2019s briefings, never a buy or sell instruction.',
+      },
+      {
+        emoji: '\ud83d\udd0c',
+        what: 'Works out of the box \u2014 the globe app is optional',
+        eli5: 'The bridge first tries the God\u2019s Eye View app on the same machine; if it\u2019s not running, it quietly reads the same free public earthquake and conflict feeds directly, so the world view never goes dark. Nothing to configure, no keys needed for the basic feeds.',
+      },
+      {
+        emoji: '\ud83d\udee1\ufe0f',
+        what: 'Same safety rules as everything else in Trade',
+        eli5: 'The world signals expire after 6 hours so stale news can\u2019t mislead the AI, the feeds are read-only public data, and if any feed is down the watchman simply skips it \u2014 your account alerts keep working exactly as before.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
