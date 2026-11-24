@@ -862,7 +862,7 @@ def test_deepseek_reasoning_headroom(ai_env, monkeypatch):
     result = run(ai.chat([{"role": "user", "content": "how are we"}],
                          transport=httpx.MockTransport(handler)))
     assert result["reply"] == "advice"
-    assert caps[0] == 2400 + 1500  # default answer cap + reasoning headroom
+    assert caps[0] == 2400 + 4000  # default answer cap + reasoning headroom
 
     # Non-reasoning models keep the exact caller cap.
     monkeypatch.setenv("TRADE_AI_MODEL", "qwen3.7-plus")
