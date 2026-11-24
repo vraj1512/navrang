@@ -64,16 +64,18 @@ ROUTE_HOLDING = "/rest/secure/angelbroking/portfolio/v1/getHolding"
 ROUTE_ALL_HOLDING = "/rest/secure/angelbroking/portfolio/v1/getAllHolding"
 ROUTE_POSITION = "/rest/secure/angelbroking/order/v1/getPosition"
 ROUTE_ORDER_BOOK = "/rest/secure/angelbroking/order/v1/getOrderBook"
+ROUTE_TRADE_BOOK = "/rest/secure/angelbroking/order/v1/getTradeBook"
 
 # The ONLY upstream routes this service may ever call. Order placement,
 # modification, cancellation and GTT routes are deliberately absent.
 ALLOWED_ROUTES = frozenset({
     ROUTE_LOGIN, ROUTE_TOKENS, ROUTE_LOGOUT, ROUTE_PROFILE, ROUTE_RMS,
     ROUTE_HOLDING, ROUTE_ALL_HOLDING, ROUTE_POSITION, ROUTE_ORDER_BOOK,
+    ROUTE_TRADE_BOOK,
 })
 READ_ROUTES = frozenset({
     ROUTE_PROFILE, ROUTE_RMS, ROUTE_HOLDING, ROUTE_ALL_HOLDING,
-    ROUTE_POSITION, ROUTE_ORDER_BOOK,
+    ROUTE_POSITION, ROUTE_ORDER_BOOK, ROUTE_TRADE_BOOK,
 })
 
 ACCOUNTS_COLLECTION = "angel_one_accounts"
@@ -266,6 +268,8 @@ async def update_account(account_id: str, *, label: Optional[str] = None,
 async def delete_account(account_id: str) -> bool:
     result = await _accounts_col().delete_one({"_id": account_id})
     await _snapshots_col().delete_one({"_id": account_id})
+    from app.services import angel_trade_history
+    await angel_trade_history.purge_account(account_id)
     return bool(result.deleted_count)
 
 
@@ -507,10 +511,11 @@ class AngelOneMonitor:
 
     async def _fetch_and_store(self, doc: dict, session: AngelOneSession) -> dict:
         account_id = doc["_id"]
-        funds = holdings = positions = orders = None
+        funds = holdings = positions = orders = trades = None
         errors = {}
         for key, route in (("funds", ROUTE_RMS), ("holdings", ROUTE_ALL_HOLDING),
-                           ("positions", ROUTE_POSITION), ("orders", ROUTE_ORDER_BOOK)):
+                           ("positions", ROUTE_POSITION), ("orders", ROUTE_ORDER_BOOK),
+                           ("trades", ROUTE_TRADE_BOOK)):
             try:
                 data = (await session.read(route)).get("data")
             except _SessionExpired:
@@ -525,11 +530,14 @@ class AngelOneMonitor:
             else:
                 if key == "positions":
                     positions = data
-                else:
+                elif key == "orders":
                     orders = data
+                else:
+                    trades = data
         holdings = [h for h in (holdings or []) if isinstance(h, dict)]
         positions = [p for p in (positions or []) if isinstance(p, dict)]
         orders = [o for o in (orders or []) if isinstance(o, dict)]
+        trades = [t for t in (trades or []) if isinstance(t, dict)]
         from app.utils.datetime_utils import get_ist_now_isoformat
         snapshot = {
             "_id": account_id,
@@ -541,11 +549,18 @@ class AngelOneMonitor:
             "holdings": holdings,
             "positions": positions,
             "orders": orders,
+            "trades": trades,
             "summary": summarize_snapshot(funds, holdings, positions, orders),
             "errors": errors,
         }
         await _snapshots_col().update_one(
             {"_id": account_id}, {"$set": snapshot}, upsert=True)
+        # Persist history (best-effort, never breaks the live snapshot).
+        from app.services import angel_trade_history
+        await angel_trade_history.record_snapshot(
+            account_id, doc["client_code"], snapshot["label"], snapshot)
+        await angel_trade_history.record_trades(
+            account_id, doc["client_code"], snapshot["label"], trades)
         return snapshot
 
     async def get_cached_snapshot(self, account_id: str) -> Optional[dict]:

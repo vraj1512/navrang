@@ -26,6 +26,7 @@ from app.services.angel_one_service import (
     ROUTE_POSITION,
     ROUTE_RMS,
     ROUTE_TOKENS,
+    ROUTE_TRADE_BOOK,
     AngelOneAuthError,
     AngelOneError,
     AngelOneMonitor,
@@ -92,6 +93,12 @@ class FakeCollection:
     async def count_documents(self, query):
         return sum(1 for d in self.docs.values() if self._match(d, query))
 
+    async def delete_many(self, query):
+        keys = [k for k, d in self.docs.items() if self._match(d, query)]
+        for k in keys:
+            del self.docs[k]
+        return SimpleNamespace(deleted_count=len(keys))
+
 
 FUNDS = {"availablecash": "10000.50", "net": "25000.00", "utiliseddebits": "1500.25",
          "m2munrealized": "-120.00", "m2mrealized": "80.00"}
@@ -110,6 +117,14 @@ ORDERS = [
     {"orderid": "2", "status": "open", "tradingsymbol": "TCS-EQ"},
     {"orderid": "3", "status": "trigger pending", "tradingsymbol": "INFY-EQ"},
     {"orderid": "4", "status": "rejected", "tradingsymbol": "SBIN-EQ"},
+]
+TRADES = [
+    {"orderid": "1", "tradingsymbol": "RELIANCE-EQ", "transactiontype": "BUY",
+     "fillsize": "10", "fillprice": "2485.00", "exchange": "NSE",
+     "filltime": "2026-11-24T10:15:00+05:30"},
+    {"orderid": "5", "tradingsymbol": "GOLDM26NOVFUT", "transactiontype": "SELL",
+     "fillsize": "1", "fillprice": "72000.00", "exchange": "MCX",
+     "filltime": "2026-11-24T18:40:00+05:30"},
 ]
 
 
@@ -166,6 +181,8 @@ def make_transport(*, login_fail=False, expire_first_read=False,
                 return ok(POSITIONS)
             if path == ROUTE_ORDER_BOOK:
                 return ok(ORDERS)
+            if path == ROUTE_TRADE_BOOK:
+                return ok(TRADES)
         raise AssertionError(f"unexpected URL {request.url}")
 
     return httpx.MockTransport(handler), state
@@ -176,7 +193,9 @@ def env(monkeypatch):
     accounts = FakeCollection()
     snapshots = FakeCollection()
     monkeypatch.setattr(database, "db", SimpleNamespace(
-        angel_one_accounts=accounts, angel_one_snapshots=snapshots))
+        angel_one_accounts=accounts, angel_one_snapshots=snapshots,
+        angel_trade_history=FakeCollection(), angel_trade_orders=FakeCollection(),
+        angel_trade_trades=FakeCollection()))
     monkeypatch.setattr(Config, "ANGEL_ONE_SECRET", "unit-test-angel-secret", raising=False)
     return SimpleNamespace(accounts=accounts, snapshots=snapshots)
 
