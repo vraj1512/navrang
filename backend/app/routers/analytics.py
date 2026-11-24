@@ -173,14 +173,15 @@ async def get_dashboard_metrics(
         # 7. Total customers count
         total_customers = await database.db.customers.count_documents({"deleted_at": None}) if hasattr(database.db, 'customers') else 0
 
-        # 8. Overdue installments count
+        # 8. Overdue installments count (firm-scoped, L6 — the other two
+        # overdue counts in this file already carry firm_filter)
         today = get_ist_now_isoformat()
         overdue_installments = 0
         if hasattr(database.db, 'installment_plans'):
-            plans_cursor = database.db.installment_plans.find({
-                "status": {"$ne": "completed"},
-                "deleted_at": None,
-            })
+            plans_cursor = database.db.installment_plans.find({"$and": [
+                {"status": {"$ne": "completed"}, "deleted_at": None},
+                firm_filter,
+            ]})
             plans = await plans_cursor.to_list(length=None)
 
             for plan in plans:

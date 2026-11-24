@@ -205,15 +205,25 @@ async def get_customers(
         query = {"$and": [query, search_query]} if query else search_query
 
     if has_pending:
-        # Collect customer IDs with active installment plans OR outstanding debits
+        # Collect customer IDs with active installment plans OR outstanding debits.
+        # L6: firm-scope both collections — an IE1 plan/debit must not make a
+        # shared customer appear under NJ's "has pending" filter.
         pending_ids = set()
         async for doc in database.db.installment_plans.find(
-            {"is_active": True, "remaining_amount": {"$gt": 0}}, {"customer_id": 1}
+            and_query(
+                {"is_active": True, "remaining_amount": {"$gt": 0}},
+                firm_scope_filter(firm_id),
+            ),
+            {"customer_id": 1}
         ):
             if doc.get("customer_id"):
                 pending_ids.add(doc["customer_id"])
         async for doc in database.db.customer_debits.find(
-            {"status": {"$in": ["active", "Active"]}, "remaining_amount": {"$gt": 0}}, {"customer_id": 1}
+            and_query(
+                {"status": {"$in": ["active", "Active"]}, "remaining_amount": {"$gt": 0}},
+                firm_scope_filter(firm_id),
+            ),
+            {"customer_id": 1}
         ):
             if doc.get("customer_id"):
                 pending_ids.add(doc["customer_id"])

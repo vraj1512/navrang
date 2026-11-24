@@ -489,10 +489,13 @@ Payment rows are described in code as "immutable financial evidence". Staff need
 cannot delete a debit that has payments; only an admin can archive one.
 *Where:* `debits.py:29-55`, `:501-589`; `test_debit_installment_transactions.py`.
 
-**11.2 Installment plans are NOT firm-scoped.**
-Every plan of a customer is returned regardless of `firm_id`; `firm_id` is create-source
-metadata only.
-*Where:* `installments.py:489-496`. *Breaks:* plans vanish when the owner toggles firms.
+**11.2 Installment reads ARE firm-scoped (changed 2026-11-24, isolation fix L6).**
+NJ sees NJ+legacy plans; IE1 is owner-wide and still sees every plan of a shared
+customer. Mutations (update/delete/pay) pre-check the plan is visible to the
+session firm. The old "NOT firm-scoped" rule conflated cross-firm usability with
+NJ visibility of IE1 money and leaked the moment IE1 created a plan.
+*Where:* `installments.py` (`_plan_or_404_in_firm`, read handlers);
+`tests/test_installments_firm_isolation.py`.
 
 **11.3 An installment plan with any payment cannot be deleted** (400). Reminders are
 auto-cancelled instead of blocking; schedules are soft-deleted.

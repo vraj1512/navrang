@@ -22,11 +22,33 @@ from app.models.installment import (
 )
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
-from app.dependencies import require_installment_access
+from app.dependencies import (
+    require_installment_access, session_firm, firm_scope_filter, and_query,
+    verify_firm_access, ie1_only_customer_ids,
+)
 
 
 
 router = APIRouter()
+
+
+async def _plan_or_404_in_firm(plan_id: str, firm: str):
+    """Fetch a live plan visible to the caller's firm (audit L6).
+
+    NJ = NJ+legacy plans; IE1 = owner-wide. Used by single reads and as the
+    pre-guard on mutations so an NJ session cannot edit or delete an IE1 plan
+    by id. Cross-firm payment usability rules (gotcha #6) are untouched.
+    """
+    plan = await database.db.installment_plans.find_one(and_query(
+        {
+            "id": plan_id,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        },
+        firm_scope_filter(firm),
+    ))
+    if not plan:
+        raise HTTPException(status_code=404, detail="Installment plan not found")
+    return plan
 
 
 PAYMENT_TOLERANCE = 0.005
@@ -258,9 +280,18 @@ async def _record_installment_payment_atomic(
 @router.post("/installment-plans", response_model=InstallmentPlan)
 async def create_installment_plan(
     plan: InstallmentPlanCreate,
+    request: Request,
+    firm_id: Optional[str] = Query(None),
     current_user: dict = Depends(require_installment_access)
 ):
     """Create installment plan for customer with auto-generated schedule"""
+    # L6: creating an IE1 plan needs the IE1 firm token; NJ sessions cannot
+    # attach plans to IE1-only customers either. The axios interceptor sends
+    # firm_id as a query param; body firm_id is the fallback (same order as
+    # advances._resolve_advance_firm).
+    create_firm = verify_firm_access(firm_id or plan.firm_id or "NJ", request)
+    if create_firm != "IE1" and plan.customer_id in set(await ie1_only_customer_ids()):
+        raise HTTPException(status_code=404, detail="Customer not found")
     # Get customer name — soft-delete aware (cannot create plan for deleted customer)
     customer = await database.db.customers.find_one({"id": plan.customer_id, "deleted_at": None})
     if not customer:
@@ -277,7 +308,7 @@ async def create_installment_plan(
         start_date=plan.start_date,
         end_date=plan.end_date,
         remaining_amount=plan.total_amount,
-        firm_id=plan.firm_id or "NJ",
+        firm_id=create_firm,
         created_by=current_user["username"]
     )
 
@@ -326,6 +357,7 @@ async def create_installment_plan(
             resource_type="installment_plan",
             resource_id=plan_obj.id,
             user=current_user,
+            firm_id=create_firm,
             details={
                 "customer_id": plan.customer_id,
                 "customer_name": customer["name"],
@@ -345,29 +377,32 @@ async def create_installment_plan(
 @router.get("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def get_installment_plan(
     plan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_installment_access)
 ):
     """Get a single installment plan by ID.
 
-    Installments are customer-scoped (NOT firm-scoped) per CLAUDE.md gotcha #6.
-    A plan created under NJ for a shared customer must be visible from IE1 too.
-    firm_id query param (appended by axios) is silently ignored by FastAPI.
+    Visibility is firm-scoped (audit L6, same ruling as advances L1): NJ sees
+    NJ+legacy plans, IE1 is owner-wide and still sees every plan of a shared
+    customer. Cross-firm payment usability is unchanged (gotcha #6 covers
+    usage, not NJ visibility of IE1 money).
     """
-    plan = await database.db.installment_plans.find_one({
-        "id": plan_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    })
-    if not plan:
-        raise HTTPException(status_code=404, detail="Installment plan not found")
+    firm = session_firm(firm_id, request)
+    plan = await _plan_or_404_in_firm(plan_id, firm)
     return InstallmentPlan(**plan)
 
 @router.put("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def update_installment_plan(
     plan_id: str,
     plan_update: InstallmentPlanUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_installment_access)
 ):
     """Update installment plan"""
+    # L6: NJ sessions cannot mutate an IE1 plan by id.
+    await _plan_or_404_in_firm(plan_id, session_firm(firm_id, request))
     # Get existing plan
     existing_plan = await database.db.installment_plans.find_one({"id": plan_id})
     if not existing_plan:
@@ -435,19 +470,18 @@ async def update_installment_plan(
 @router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
     plan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_installment_access)
 ):
     """Get installment schedule with payment status.
 
-    Installments are customer-scoped (NOT firm-scoped) per CLAUDE.md gotcha #6.
-    No firm filter applied — plan is verified by ID only, covering both NJ and IE1.
-    firm_id query param (appended by axios) is silently ignored by FastAPI.
+    Firm-scoped like the plan read (audit L6): NJ cannot enumerate an IE1
+    plan's schedule; IE1 owner view sees all plans.
     """
-    # Verify plan exists — no firm filter; installments are shared across firms
-    plan_check = await database.db.installment_plans.find_one({
-        "id": plan_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    })
+    firm = session_firm(firm_id, request)
+    # Verify plan exists in the caller's firm view before touching schedules.
+    plan_check = await _plan_or_404_in_firm(plan_id, firm)
     if not plan_check:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
@@ -489,19 +523,23 @@ async def get_installment_schedule(
 @router.get("/customers/{customer_id}/installment-plans")
 async def get_customer_installment_plans(
     customer_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_installment_access)
 ):
-    """Get installment plans for a customer. Installments belong to customers, not firms,
-    so all plans are returned regardless of the firm_id query parameter."""
+    """Get installment plans for a customer, firm-scoped (audit L6).
 
-    # Installments are customer-scoped, not firm-scoped. The firm_id param is accepted
-    # to avoid 422 errors (the axios interceptor always appends it) but is ignored here.
-    # Exclude soft-deleted plans.
-    firm_match: dict = {
-        "customer_id": customer_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    }
+    NJ sees NJ+legacy plans (matching the firm-scoped balance aggregation in
+    customers.py); IE1 owner view keeps every plan of the shared customer.
+    """
+    firm = session_firm(firm_id, request)
+    firm_match: dict = and_query(
+        {
+            "customer_id": customer_id,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+        },
+        firm_scope_filter(firm),
+    )
 
     # CRITICAL FIX #53: Use aggregation to eliminate N+1 query
     # Previous: For each plan, fetched ALL payments separately (N+1 query!)
@@ -529,13 +567,13 @@ async def get_customer_installment_plans(
 @router.delete("/installment-plans/{plan_id}")
 async def delete_installment_plan(
     plan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment plan and related data"""
-    # Get plan info first
-    plan = await database.db.installment_plans.find_one({"id": plan_id})
-    if not plan:
-        raise HTTPException(status_code=404, detail="Installment plan not found")
+    # L6: NJ sessions cannot delete an IE1 plan by id.
+    plan = await _plan_or_404_in_firm(plan_id, session_firm(firm_id, request))
 
     # CRITICAL FIX #29: Check if plan has any payments (prevent data loss)
     payments_count = await database.db.installment_payments.count_documents({"plan_id": plan_id})
@@ -585,6 +623,7 @@ async def delete_installment_plan(
         resource_type="installment_plan",
         resource_id=plan_id,
         user=current_user,
+        firm_id=plan.get("firm_id") or "NJ",
         details={
             "customer_id": plan.get("customer_id"),
             "customer_name": plan.get("customer_name"),
@@ -602,6 +641,8 @@ async def record_installment_payment(
 ):
     """Record a payment without separating its ledger and balance state."""
     _validate_payment_method(payment.payment_method)
+    # L6: NJ sessions cannot pay into an IE1 plan by id.
+    _guard_plan = await _plan_or_404_in_firm(payment.plan_id, session_firm(None, request))
     payment_record, _plan, replayed = await _record_installment_payment_atomic(payment, current_user)
 
     if not replayed:
@@ -611,6 +652,7 @@ async def record_installment_payment(
                 resource_type="installment_payment",
                 resource_id=payment_record.id,
                 user=current_user,
+                firm_id=_guard_plan.get("firm_id") or "NJ",
                 details={
                     "customer_id": payment_record.customer_id,
                     "plan_id": payment_record.plan_id,
@@ -627,10 +669,15 @@ async def record_installment_payment(
 @router.get("/installment-plans/{plan_id}/payments")
 async def get_installment_payments(
     plan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_installment_access)
 ):
-    """Get all payments for installment plan"""
+    """Get all payments for installment plan (firm-scoped via the plan, L6)."""
     logging.info(f"🔍 Fetching payments for plan_id: {plan_id}")
+
+    firm = session_firm(firm_id, request)
+    plan = await _plan_or_404_in_firm(plan_id, firm)
 
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments)
     payments = await database.db.installment_payments.find({"plan_id": plan_id}).sort("payment_date", -1).to_list(length=1000)
@@ -775,6 +822,8 @@ async def _delete_installment_payment_atomic(payment_id: str) -> InstallmentPaym
 async def update_installment_payment(
     payment_id: str,
     payment_update: InstallmentPaymentCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_installment_access)
 ):
     """Update a payment while keeping the plan and schedule in sync."""
@@ -782,6 +831,8 @@ async def update_installment_payment(
     existing_payment = await database.db.installment_payments.find_one({"id": payment_id})
     if not existing_payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+    # L6: NJ sessions cannot edit a payment on an IE1 plan.
+    _plan = await _plan_or_404_in_firm(existing_payment["plan_id"], session_firm(firm_id, request))
 
     old_amount = float(existing_payment["amount"])
     updated_payment = await _update_installment_payment_atomic(
@@ -796,6 +847,7 @@ async def update_installment_payment(
             resource_type="installment_payment",
             resource_id=payment_id,
             user=current_user,
+            firm_id=_plan.get("firm_id") or "NJ",
             details={
                 "old_amount": old_amount,
                 "new_amount": payment_update.amount,
@@ -812,9 +864,18 @@ async def update_installment_payment(
 @router.delete("/installment-payments/{payment_id}")
 async def delete_installment_payment(
     payment_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment payment (Admin/Staff only, with approval for non-admin)"""
+    # L6: NJ sessions cannot delete a payment on an IE1 plan (or queue its
+    # deletion for approval, which would surface the payment to NJ admins).
+    _payment = await database.db.installment_payments.find_one({"id": payment_id})
+    if not _payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    await _plan_or_404_in_firm(_payment["plan_id"], session_firm(firm_id, request))
+    _plan_for_audit = await database.db.installment_plans.find_one({"id": _payment["plan_id"]}) or {}
 
     # Check if user needs approval for this operation
     if current_user["role"] != UserRole.ADMIN.value:
@@ -860,6 +921,7 @@ async def delete_installment_payment(
             resource_type="installment_payment",
             resource_id=payment_id,
             user=current_user,
+            firm_id=_plan_for_audit.get("firm_id") or "NJ",
             details={
                 "deleted_amount": payment.amount,
                 "plan_id": payment.plan_id,
@@ -875,12 +937,18 @@ async def delete_installment_payment(
 @router.delete("/installment-schedules/{schedule_id}")
 async def delete_installment_schedule(
     schedule_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment schedule item"""
     schedule = await database.db.installment_schedules.find_one({"id": schedule_id})
     if not schedule:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    # L6: NJ sessions cannot delete a schedule row of an IE1 plan.
+    _plan_for_audit = {}
+    if schedule.get("plan_id"):
+        _plan_for_audit = await _plan_or_404_in_firm(schedule["plan_id"], session_firm(firm_id, request))
 
     # Check if paid
     if schedule.get("paid_amount", 0) > 0 or schedule.get("status") == "paid":
@@ -896,6 +964,7 @@ async def delete_installment_schedule(
         resource_type="installment_schedule",
         resource_id=schedule_id,
         user=current_user,
+        firm_id=_plan_for_audit.get("firm_id") or "NJ",
         details={
             "plan_id": schedule.get("plan_id"),
             "due_date": schedule.get("due_date"),
