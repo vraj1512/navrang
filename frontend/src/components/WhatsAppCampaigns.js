@@ -13,6 +13,7 @@ import {
   AlertTriangle, Download, Loader2, Megaphone, Play, Send, Square, Upload, Users, X,
 } from 'lucide-react';
 import { get, post, del, getApiErrorMessage } from '../utils/api';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 
 const T = {
@@ -82,6 +83,10 @@ export default function WhatsAppCampaigns() {
   const [templateName, setTemplateName] = useState('');
   const [language, setLanguage] = useState('gu');
   const [firmId, setFirmId] = useState('NJ');
+  // L9 (isolation audit): the IE1 option only exists for sessions that have
+  // unlocked the second firm. Data was already token-gated; the name wasn't.
+  const { isSecondFirmMode, ie1Aware } = useSecondFirm();
+  const canUseIE1 = isSecondFirmMode || ie1Aware;
   const [mappings, setMappings] = useState([]);
   const [audience, setAudience] = useState(null);
   const [busy, setBusy] = useState('');
@@ -404,7 +409,7 @@ export default function WhatsAppCampaigns() {
               <select style={{ ...inputStyle, width: '100%' }} value={firmId}
                       onChange={(e) => { setFirmId(e.target.value); setAudience(null); }}>
                 <option value="NJ">NJ</option>
-                <option value="IE1">IE1</option>
+                {canUseIE1 && <option value="IE1">IE1</option>}
               </select>
             </label>
             <label className="block">

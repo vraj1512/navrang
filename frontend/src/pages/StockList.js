@@ -144,7 +144,11 @@ function StockImagePreview({ item, onOpen }) {
 export default function StockList() {
   const navigate = useNavigate();
   const { user, hasModuleAccess } = useAuth();
-  const { currentFirmId } = useSecondFirm();
+  const { currentFirmId, isSecondFirmMode, ie1Aware } = useSecondFirm();
+  // L10 (isolation audit): IE1 naming only for sessions that unlocked it.
+  // The link/search APIs already verify the firm token; the UI must not
+  // advertise the second firm to a plain NJ session.
+  const canUseIE1 = isSecondFirmMode || ie1Aware;
   const isAdmin = user?.role === 'admin';
   const canEditStock = isAdmin || hasModuleAccess('stock.edit');
   const canChangeStatus = isAdmin || hasModuleAccess('stock.status');
@@ -389,7 +393,7 @@ export default function StockList() {
   }
 
   async function allowNoTagSale(tagNumber) {
-    if (!window.confirm(`Allow tag ${tagNumber} to be sold in POS without its RFID tag? Staff can bill it in NJ or IE1 until the tag is attached.`)) return;
+    if (!window.confirm(`Allow tag ${tagNumber} to be sold in POS without its RFID tag? Staff can bill it in ${canUseIE1 ? 'NJ or IE1' : 'NJ'} until the tag is attached.`)) return;
     setNoTagBusy((current) => new Set(current).add(tagNumber));
     try {
       await post(`/stock/${tagNumber}/no-tag-sale`);
@@ -476,7 +480,7 @@ export default function StockList() {
     if (!linkModal) return;
     const tagNumber = linkModal.item.tag_number;
     if (!linkInvoiceNumber.trim()) {
-      toast.error('Enter the invoice number (e.g. IE1/0251)');
+      toast.error(`Enter the invoice number (e.g. ${canUseIE1 ? 'IE1/0251' : 'NJ/1/INV/0251'})`);
       return;
     }
     setLinkSaving(true);
@@ -1002,7 +1006,7 @@ export default function StockList() {
                 <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Firm</label>
                 <select value={linkFirmId} onChange={(e) => setLinkFirmId(e.target.value)} className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm">
                   <option value="NJ">NJ — Navrang Jewellers</option>
-                  <option value="IE1">IE1</option>
+                  {canUseIE1 && <option value="IE1">IE1</option>}
                 </select>
               </div>
               <div>
@@ -1019,7 +1023,7 @@ export default function StockList() {
                 <input
                   value={linkInvoiceNumber}
                   onChange={(e) => setLinkInvoiceNumber(e.target.value)}
-                  placeholder="e.g. IE1/0251 — or tap Find bills"
+                  placeholder={canUseIE1 ? 'e.g. IE1/0251 — or tap Find bills' : 'e.g. NJ/1/INV/0251 — or tap Find bills'}
                   className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm font-mono"
                   autoFocus
                 />
