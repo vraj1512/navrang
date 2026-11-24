@@ -1258,6 +1258,23 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.19.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: night-desk redesign and no more hidden numbers',
+    changes: [
+      {
+        emoji: '🔎',
+        what: 'The portal now shows the real numbers your broker keeps',
+        eli5: 'Gold and silver positions carried overnight were showing a buying price of ₹0, because Angel One stores that price in a different field. Now the portal reads the right field, and also shows the live price, expiry date, lot size and product type for every position, plus a full per-account money breakdown (cash, margin used, collateral, MTM). Negative cash is now clearly red, not hidden.',
+      },
+      {
+        emoji: '🌙',
+        what: 'A night-desk redesign, built around one glowing lime chart',
+        eli5: 'The whole portal was redrawn like a night trading terminal: near-black green-tinted panels, a tidy left-hand menu, and ONE bright lime accent used only where it matters — the refresh button, the menu highlight, and a big glowing family-balance chart up top. Everything else is quiet, so the one number that matters stands out. All 8 tabs and every feature stayed exactly in place.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
