@@ -606,21 +606,20 @@ def test_gdelt_escalation_tiers():
 
 
 def test_gev_signal_mapping():
-    vessels = {"data": {"total": 30, "rows": [
-        {"type": "Crude oil tanker"}, {"type": "LNG Tanker"}, {"type": "Cargo"},
-    ]}}
-    quakes = {"data": {"earthquakes": [
+    vessels = {"total": 30, "returned": 2, "truncated": True,
+               "freshness": "current", "rows": [{"type": "Tanker"}] * 2}
+    quakes = {"rows": [
         {"mag": 5.9, "lat": -23.0, "lon": -69.5, "url": "https://q"},
         {"mag": 6.0, "lat": 35.0, "lon": 140.0},   # Japan: ignored
-    ]}}
+    ]}
     signals = macro.signals_from_gev(vessels, quakes)
     kinds = {s["kind"]: s for s in signals}
-    assert kinds["hormuz_tanker_traffic"]["severity"] == "high"  # 2 tankers
+    assert kinds["hormuz_tanker_traffic"]["severity"] == "info"
+    assert kinds["hormuz_tanker_traffic"]["metric"] == "tankers=30"
     assert kinds["mining_belt_earthquake"]["symbol"] == "COPPER"
     assert macro.signals_from_gev(None, None) == []
-    # explicit tanker count wins over row scanning
-    counted = macro.signals_from_gev({"data": {"tankers": 20, "total": 40}}, None)
-    assert counted[0]["severity"] == "info"
+    assert macro.signals_from_gev({"total": 0, "freshness": "unknown"}, None) == []
+    assert macro.signals_from_gev({"total": 0, "freshness": "stale"}, None) == []
 
 
 def gev_transport(vessels_ok=True, quakes_ok=True):
@@ -628,13 +627,16 @@ def gev_transport(vessels_ok=True, quakes_ok=True):
         body = json.loads(request.content)
         tool = body["params"]["name"]
         if tool == "vessels_in_area" and vessels_ok:
-            data = {"total": 18, "rows": [{"type": "tanker"}] * 14 + [{"type": "cargo"}] * 4}
+            assert body["params"]["arguments"]["type"] == "tanker"
+            data = {"total": 14, "returned": 2, "truncated": True,
+                    "freshness": "current", "rows": [{"type": "Tanker"}] * 2}
         elif tool == "get_earthquakes" and quakes_ok:
-            data = {"earthquakes": [{"mag": 6.1, "lat": -22.0, "lon": -70.0}]}
+            assert body["params"]["arguments"]["area"] == {"bbox": macro.COPPER_BBOX}
+            data = {"rows": [{"magnitude": 6.1, "lat": -22.0, "lon": -70.0}]}
         else:
             return httpx.Response(500)
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1,
-                                         "result": {"structuredContent": {"data": data}}})
+                                         "result": {"structuredContent": data}})
     return httpx.MockTransport(handler)
 
 
@@ -663,6 +665,18 @@ def combined_transport(gev_up=True, **direct_kw):
             return gev.handle_request(request)
         return direct.handle_request(request)
     return httpx.MockTransport(handler)
+
+
+def test_gev_independent_failures_and_unavailable():
+    only_quakes = run(macro.fetch_gev_signals(transport=gev_transport(vessels_ok=False)))
+    assert [s["symbol"] for s in only_quakes] == ["COPPER"]
+    only_vessels = run(macro.fetch_gev_signals(transport=gev_transport(quakes_ok=False)))
+    assert [s["symbol"] for s in only_vessels] == ["CRUDEOIL"]
+
+    def unavailable(request):
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1,
+            "result": {"isError": True, "structuredContent": {"error": "unavailable"}}})
+    assert run(macro.fetch_gev_signals(transport=httpx.MockTransport(unavailable))) is None
 
 
 def test_bridge_prefers_gev(env):
