@@ -7,7 +7,8 @@ Password hashing, JWT token generation and verification, input sanitization.
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Any, Dict
 from passlib.context import CryptContext
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError  # migrated from python-jose (unfixed advisories) to PyJWT 2026-11-24
 from fastapi import HTTPException, Request
 import re
 import logging
@@ -58,7 +59,7 @@ async def add_token_to_blacklist(token: str, exp_timestamp: Optional[int] = None
                 token,
                 Config.JWT_SECRET_KEY,
                 algorithms=[Config.JWT_ALGORITHM],
-                options={"verify_exp": False}
+                options={"verify_exp": False, "verify_aud": False}
             )
             exp = payload.get("exp")
             if exp:
@@ -126,7 +127,7 @@ async def _cleanup_expired_tokens() -> None:
                 token,
                 Config.JWT_SECRET_KEY,
                 algorithms=[Config.JWT_ALGORITHM],
-                options={"verify_exp": False}
+                options={"verify_exp": False, "verify_aud": False}
             )
             exp = payload.get("exp")
             if exp and datetime.fromtimestamp(exp, tz=timezone.utc) > now:
@@ -219,7 +220,8 @@ def decode_token(token: str) -> dict:
     payload = jwt.decode(
         token,
         Config.JWT_SECRET_KEY,
-        algorithms=[Config.JWT_ALGORITHM]
+        algorithms=[Config.JWT_ALGORITHM],
+        options={"verify_aud": False}
     )
     return payload
 
