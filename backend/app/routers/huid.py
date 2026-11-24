@@ -18,6 +18,9 @@ from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import (
+    ie1_invoice_refs,
+    redact_huid_notes_for_nj,
+    request_firm,
     require_billing_create,
     require_huid_access,
     require_huid_or_stock_create,
@@ -48,6 +51,14 @@ from app.services.bis_huid_service import (
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
+async def _redact_ie1_notes(entries: list, request: Request) -> list:
+    """L8: NJ must not see IE1 sale numbers in auto-provenance notes.
+    IE1 token = owner-wide, notes unchanged."""
+    if request_firm(request) == "IE1":
+        return entries
+    return redact_huid_notes_for_nj(entries, await ie1_invoice_refs())
+
 
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
@@ -171,6 +182,7 @@ async def list_huid_entries(
     )
 
     entries = [sanitize_doc(e) for e in result["items"]]
+    await _redact_ie1_notes(entries, request)
     await _attach_verifications(entries)
 
     return {
@@ -293,7 +305,9 @@ async def list_huid_entry_groups(
             "max_weight": raw_group.get("max_weight"),
             "oldest_issue_date": raw_group.get("oldest_issue_date"),
             "newest_issue_date": raw_group.get("newest_issue_date"),
-            "entries": [sanitize_doc(entry) for entry in raw_group.get("entries") or []],
+            "entries": await _redact_ie1_notes(
+                [sanitize_doc(entry) for entry in raw_group.get("entries") or []], request
+            ),
         })
 
     return {
@@ -376,13 +390,14 @@ async def create_huid_entry(
         },
     )
 
-    return sanitize_doc(doc)
+    return (await _redact_ie1_notes([sanitize_doc(doc)], request))[0]
 
 
 @router.put("/{entry_id}")
 async def update_huid_entry(
     entry_id: str,
     updates: HUIDEntryUpdate,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Update a HUID entry (admin only). HUID field is immutable."""
@@ -416,7 +431,7 @@ async def update_huid_entry(
         details=set_fields,
     )
 
-    return sanitize_doc(updated)
+    return (await _redact_ie1_notes([sanitize_doc(updated)], request))[0]
 
 
 @router.delete("/{entry_id}")
