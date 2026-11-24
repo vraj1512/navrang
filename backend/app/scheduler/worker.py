@@ -24,6 +24,9 @@ from app.scheduler.jobs import (
     radhika_market_snapshot_job,
     huid_nightly_recheck_job,
     bis_voucher_archive_job,
+    angel_one_refresh_job,
+    angel_trade_watch_job,
+    angel_trade_brief_job,
 )
 from app.scheduler.heartbeat import (
     WATCHDOG_ID,
@@ -194,6 +197,42 @@ async def setup_scheduler() -> AsyncIOScheduler:
         radhika_market_snapshot_job,
         CronTrigger(hour="9-23", minute="*/15", timezone="Asia/Kolkata"),
         id="radhika_market_snapshot",
+        replace_existing=True
+    )
+
+    # Angel One multi-account monitor: pre-open login + hourly market-hours
+    # snapshots + a closing snapshot. No-ops until accounts are configured.
+    scheduler.add_job(
+        angel_one_refresh_job,
+        CronTrigger(hour="8-16", minute="45", timezone="Asia/Kolkata"),
+        id="angel_one_refresh",
+        replace_existing=True
+    )
+
+    # Family trade portal: 24x7x365 watch every 30 minutes (MCX trades till
+    # 23:30 IST; overnight cycles keep login health/funds current). Refreshes
+    # accounts, sweeps deduped alert rules, and asks the AI manager for an
+    # advisory comment when alerts fire. No-ops until accounts exist.
+    scheduler.add_job(
+        angel_trade_watch_job,
+        CronTrigger(minute="*/30", timezone="Asia/Kolkata"),
+        id="angel_trade_watch",
+        replace_existing=True
+    )
+
+    # AI briefings pushed to admins: morning pre-open and post-close.
+    scheduler.add_job(
+        angel_trade_brief_job,
+        CronTrigger(hour=8, minute=50, timezone="Asia/Kolkata"),
+        kwargs={"kind": "morning"},
+        id="angel_trade_brief_morning",
+        replace_existing=True
+    )
+    scheduler.add_job(
+        angel_trade_brief_job,
+        CronTrigger(hour=16, minute=50, timezone="Asia/Kolkata"),
+        kwargs={"kind": "closing"},
+        id="angel_trade_brief_closing",
         replace_existing=True
     )
 

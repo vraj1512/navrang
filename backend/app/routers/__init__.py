@@ -97,6 +97,12 @@ from .rag import router as rag_router
 # 💳 API credits — read-only provider balance/usage viewer
 from .api_credits import router as api_credits_router
 
+# 📈 Angel One — multi-account SmartAPI monitor (admin-only, read-only)
+from .angel_one import router as angel_one_router
+
+# 👨‍👩‍👧 Family trade portal — alerts + AI manager over the Angel One accounts
+from .angel_trade import router as angel_trade_router
+
 # 🖥️ System Ops — real server/backup telemetry (admin portal)
 from .system_ops import router as system_ops_router
 
@@ -172,4 +178,6 @@ __all__ = [
     # RAG AI SEARCH
     "rag_router",
     "api_credits_router",
+    "angel_one_router",
+    "angel_trade_router",
 ]

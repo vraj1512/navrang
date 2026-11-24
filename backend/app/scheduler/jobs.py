@@ -826,3 +826,107 @@ async def bis_voucher_archive_job():
     except Exception as exc:
         logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
         return {}
+
+
+@with_job_lock("angel_one_refresh", ttl=600)
+async def angel_one_refresh_job():
+    """Refresh every enabled Angel One account (login via PIN+TOTP when the
+    stored session is stale) and store funds/holdings/positions/orders
+    snapshots for the admin dashboard.
+
+    Runs at 08:45 IST (pre-open), hourly 10:00-15:00 during market hours and
+    once at 16:00 for closing figures. Never raises: a broker outage must
+    not disturb the scheduler, and per-account failures stay per-account.
+    """
+    job_name = "angel_one_refresh"
+    try:
+        from app.services.angel_one_service import angel_one_monitor
+
+        if database.db is None:
+            return {}
+        count = await database.db.angel_one_accounts.count_documents({"enabled": True})
+        if not count:
+            return {"accounts": 0}
+        result = await angel_one_monitor.refresh_all()
+        ok = sum(1 for r in result.get("accounts", []) if r.get("ok"))
+        failed = len(result.get("accounts", [])) - ok
+        logging.info("[AngelOne] refresh ok=%s failed=%s", ok, failed)
+        return {"ok": ok, "failed": failed}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}
+
+
+async def angel_trade_watch_cycle():
+    """One 24x7 watch cycle for the family trade portal.
+
+    Refresh every enabled account, sweep the alert rules (deduped push +
+    in-app notifications), and — when something fired and ai_watch is on —
+    ask the AI manager for a short advisory read on the situation and push
+    that too. Advisory only: the SmartAPI layer cannot place orders.
+    Never raises into the scheduler.
+    """
+    from app.services.angel_one_service import angel_one_monitor
+    from app.services import angel_trade_alerts
+    from app.services import angel_trade_ai
+    from app.utils.notify import notify_admins
+
+    result = {"refreshed": 0, "alerts": {}, "ai_comment": None}
+    try:
+        if database.db is None:
+            return result
+        count = await database.db.angel_one_accounts.count_documents({"enabled": True})
+        if not count:
+            return result
+        refresh = await angel_one_monitor.refresh_all()
+        result["refreshed"] = len(refresh.get("accounts", []))
+        rules = (await angel_trade_alerts.get_settings())["rules"]
+        sweep = await angel_trade_alerts.run_alert_sweep()
+        result["alerts"] = sweep
+        if sweep.get("fired") and rules.get("ai_watch"):
+            try:
+                comment = await angel_trade_ai.watch_comment()
+                result["ai_comment"] = comment
+                await notify_admins("AI manager: portfolio watch",
+                                    comment, url="/trade",
+                                    ntype="angel_trade_ai", tag="angel-ai-watch")
+            except Exception as exc:
+                # AI provider down must not mute the rule alerts above.
+                logging.warning("[AngelTrade] AI watch comment skipped: %s", exc)
+        return result
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=angel_trade_watch error=%s", exc)
+        return result
+
+
+@with_job_lock("angel_trade_watch", ttl=900)
+async def angel_trade_watch_job():
+    """24x7x365 watch: every 30 minutes around the clock. MCX trades till
+    23:30 IST, equity 09:15-15:30; overnight cycles keep login health and
+    funds honest and cost only one SmartAPI read per account."""
+    return await angel_trade_watch_cycle()
+
+
+@with_job_lock("angel_trade_brief", ttl=600)
+async def angel_trade_brief_job(kind: str = "morning"):
+    """Scheduled AI briefing (morning pre-open, closing post-equity-close).
+    Pushed to admins and persisted for the portal. Never raises."""
+    from app.services import angel_trade_ai
+    from app.utils.notify import notify_admins
+
+    try:
+        if database.db is None:
+            return {}
+        count = await database.db.angel_one_accounts.count_documents({"enabled": True})
+        if not count:
+            return {"accounts": 0}
+        doc = await angel_trade_ai.daily_brief(kind=kind)
+        if not doc.get("skipped_ai"):
+            title = ("🌅 Family portfolio morning brief" if kind == "morning"
+                     else "🌇 Family portfolio closing brief")
+            await notify_admins(title, doc["brief"], url="/trade",
+                                ntype="angel_trade_brief", tag=f"angel-brief-{kind}")
+        return {"kind": kind, "generated": True}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=angel_trade_brief error=%s", exc)
+        return {}

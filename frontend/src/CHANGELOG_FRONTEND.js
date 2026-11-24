@@ -1089,6 +1089,55 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.12.0',
+    date: '2026-11-24',
+    title: 'Angel One: All Family Broking Accounts on One Screen',
+    changes: [
+      {
+        emoji: '📈',
+        what: 'A new Angel One Accounts page (admin only)',
+        eli5: 'All the family\u2019s share-market accounts (Angel One / Angel Broking) now appear on one screen inside the ERP, like seeing every family member\u2019s piggy bank on one shelf. Each account shows its cash, shares held, today\u2019s profit or loss, open positions and orders, plus a combined total at the top. Find it under Finance \u2192 Angel One Accounts.',
+      },
+      {
+        emoji: '🔑',
+        what: 'Automatic login to every account, no daily OTP typing',
+        eli5: 'You add each account once: client code, 4-digit PIN, and the secret code from Angel One\u2019s SmartAPI TOTP setup (plus one free API key from smartapi.angelbroking.com that works for all accounts). After that the ERP makes the 6-digit code itself and logs in on its own \u2014 before the market opens, every hour while it is open, and once at closing. Press Refresh all any time for live figures.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Secrets locked away, and the ERP can never trade',
+        eli5: 'Your PIN, TOTP secret and API key are locked in the ERP\u2019s safe (encrypted) the moment you save them and are never shown again, not even to you. And this screen is strictly a window, not a steering wheel: the code physically cannot place, change or cancel any order \u2014 it only looks. Only the admin can open this page.',
+      },
+    ],
+  },
+  {
+    version: 'v2.13.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: A Family Trading Desk with an AI Manager',
+    changes: [
+      {
+        emoji: '🖥️',
+        what: 'A brand-new trading portal at /trade (admin only)',
+        eli5: 'A separate full-screen room just for the family\u2019s markets \u2014 not inside the shop ERP. Dark screen like a pilot\u2019s cockpit: every Angel One account\u2019s cash and profit at the top, a Commodities tab for MCX (gold, silver, crude oil) and a Shares tab for equity, a live clock showing which market is open right now, and it refreshes itself every minute.',
+      },
+      {
+        emoji: '🤖',
+        what: 'An AI manager who watches the whole family portfolio',
+        eli5: 'Like a calm family accountant who has read every account statement: ask it "where are we losing money?" or "is any account low on margin?" and it answers from the live numbers \u2014 never guesses. Every morning before the market opens and every evening after closing it writes a short briefing and sends it to your phone. It advises only \u2014 it cannot buy or sell anything, ever.',
+      },
+      {
+        emoji: '🔔',
+        what: 'Automatic alerts, day and night',
+        eli5: 'A watchman checks every account every 30 minutes, 24 hours a day \u2014 including the MCX night session. If an account loses more than your loss limit, runs low on cash, uses too much margin, has a share fall too far, an order gets rejected, or a login stops working, your phone buzzes and the alert appears in the portal. You set every limit yourself in Settings, and the same alert won\u2019t nag you twice within 6 hours.',
+      },
+      {
+        emoji: '🛰️',
+        what: 'Ready for a 24x7 outside AI agent (Hermes) and world-signal feeds',
+        eli5: 'The portal publishes one secure, secret-free "feed" that an outside AI helper can read \u2014 so later a tireless agent (Hermes) can watch the markets around the clock and message you on Telegram, and world signals like oil-tanker traffic near Hormuz or earthquakes near copper mines can add colour to the AI\u2019s briefings. The helper gets zero broker passwords and can never trade.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

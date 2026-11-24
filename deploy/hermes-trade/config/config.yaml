@@ -1,0 +1,60 @@
+# Hermes Trade Monitor — config template
+# Copy to deploy/hermes-trade/data/config.yaml (Hermes home is /opt/data in
+# the container). Only documented keys from hermes' cli-config.yaml.example
+# are used; everything else keeps upstream defaults.
+# Docs: https://hermes-agent.nousresearch.com/docs/user-guide/configuration
+
+# Bind-mounted homes on macOS/Windows Docker cross a VM boundary (virtiofs);
+# WAL SQLite is unsafe there. "delete" is safe everywhere, tiny cost.
+database:
+  journal_mode: "delete"
+
+# ---------------------------------------------------------------------------
+# Model: any OpenAI-compatible endpoint via provider "custom".
+# Default below is Alibaba Model Studio (DashScope) international, PAYG.
+#
+# ToS CAVEAT (from platform recon): the Coding Plan / Token Plan subscription
+# keys are licensed for INTERACTIVE coding tools only. Unattended backend
+# automation (this cron monitor) must use a pay-as-you-go API key. Using a
+# plan key here risks account suspension. PAYG qwen-plus/qwen-max is cheap
+# enough for hourly feed checks.
+#
+# Alternatives: OpenRouter (base_url https://openrouter.ai/api/v1),
+# Nous Portal, or any OpenAI-compatible gateway. Change base_url + model.
+# ---------------------------------------------------------------------------
+model:
+  provider: "custom"
+  base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+  default: "qwen-plus"          # or qwen-max / qwen3-max for deeper analysis
+  api_key: "${NAVRANG_LLM_API_KEY}"   # set in .env (compose env or /opt/data/.env)
+
+# All schedules below are IST wall clock.
+timezone: "Asia/Kolkata"
+
+# Vendored trading-discipline skills (tradermonty/claude-trading-skills, MIT).
+# Mounted read-only at /opt/hermes-trade/skills by docker-compose.hermes.yml.
+# external_dirs makes them appear in skills_list / slash commands alongside
+# the profile-local /opt/data/skills (where agent-created skills still go).
+# Docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/skills
+#       ("External Skill Directories")
+skills:
+  external_dirs:
+    - /opt/hermes-trade/skills
+
+# Cron fleet defaults: cheap model, skip stale catch-up runs after downtime
+# (a 3-hour-old "act now" alert is noise, not signal).
+cron:
+  catch_up_missed: false
+
+# The agent's only job is reading an HTTPS JSON feed and messaging the owner.
+# It does not need a shell workspace, browsers, or code execution. Keep the
+# terminal local but scoped to the data dir; tighten toolsets interactively
+# with `hermes tools` after first boot if you want to disable more.
+terminal:
+  backend: "local"
+  cwd: "/opt/data"
+  timeout: 120
+
+security:
+  # agent-feed is a public HTTPS API; no private URLs needed.
+  allow_private_urls: false
