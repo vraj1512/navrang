@@ -125,6 +125,7 @@ export const navConfig = [
       { label: 'Cash Flow', icon: Wallet, path: '/cash-flow', module: 'cash_flow' },
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
       { label: 'Angel One Accounts', icon: TrendingUp, path: '/angel-one', adminOnly: true },
+      { label: 'Trade Portal', icon: Activity, path: '/trade', adminOnly: true },
       { label: 'GST Reconciliation', icon: Calculator, path: '/gold-purchase', adminOnly: true },
     ],
   },
