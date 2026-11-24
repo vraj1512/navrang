@@ -42,6 +42,7 @@ const Updates = lazy(() => import("./pages/Updates"));
 const WhatsAppMeta = lazy(() => import("./pages/WhatsAppMeta"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const TradePortal = lazy(() => import("./pages/TradePortal"));
 const TheCounter = lazy(() => import("./pages/TheCounter"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const KarigarDashboard = lazy(() => import("./pages/KarigarDashboard"));
@@ -129,6 +130,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const BusinessInsights = lazy(() => import('./pages/BusinessInsights'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 const ApiCredits = lazy(() => import("./pages/ApiCredits"));
+const AngelOneMonitor = lazy(() => import("./pages/AngelOneMonitor"));
 const AISafetyPage = lazy(() => import("./pages/AISafetyPage"));
 
 // 💰 Cash Flow Module
@@ -225,6 +227,16 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <HomeRedirect />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, no ERP chrome) */}
+                      <Route
+                        path="/trade"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <TradePortal />
                           </ProtectedRoute>
                         }
                       />
@@ -337,6 +349,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <ApiCredits />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/angel-one"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <AngelOneMonitor />
                           </ProtectedRoute>
                         }
                       />
