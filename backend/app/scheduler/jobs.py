@@ -861,17 +861,19 @@ async def angel_trade_watch_cycle():
     """One 24x7 watch cycle for the family trade portal.
 
     Refresh every enabled account, sweep the alert rules (deduped push +
-    in-app notifications), and — when something fired and ai_watch is on —
-    ask the AI manager for a short advisory read on the situation and push
-    that too. Advisory only: the SmartAPI layer cannot place orders.
-    Never raises into the scheduler.
+    in-app notifications), pull macro world signals (gods-eye-view bridge,
+    keyless public-feed fallback) for the AI manager, and — when something
+    fired and ai_watch is on — ask the AI manager for a short advisory read
+    on the situation and push that too. Advisory only: the SmartAPI layer
+    cannot place orders. Never raises into the scheduler.
     """
     from app.services.angel_one_service import angel_one_monitor
     from app.services import angel_trade_alerts
     from app.services import angel_trade_ai
+    from app.services import angel_trade_macro
     from app.utils.notify import notify_admins
 
-    result = {"refreshed": 0, "alerts": {}, "ai_comment": None}
+    result = {"refreshed": 0, "alerts": {}, "ai_comment": None, "macro": None}
     try:
         if database.db is None:
             return result
@@ -883,6 +885,9 @@ async def angel_trade_watch_cycle():
         rules = (await angel_trade_alerts.get_settings())["rules"]
         sweep = await angel_trade_alerts.run_alert_sweep()
         result["alerts"] = sweep
+        # Macro colour for the AI manager (GEV bridge -> keyless fallback).
+        # Runs before the AI comment so a fresh world view is in context.
+        result["macro"] = await angel_trade_macro.run_macro_bridge()
         if sweep.get("fired") and rules.get("ai_watch"):
             try:
                 comment = await angel_trade_ai.watch_comment()

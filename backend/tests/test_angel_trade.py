@@ -18,10 +18,23 @@ from fastapi.testclient import TestClient
 from app import database
 from app.services import angel_trade_alerts as alerts
 from app.services import angel_trade_ai as ai
+from app.services import angel_trade_macro as macro
 
 
 def run(coro):
     return asyncio.get_event_loop_policy().new_event_loop().run_until_complete(coro)
+
+
+_REAL_MACRO_BRIDGE = macro.run_macro_bridge
+
+
+@pytest.fixture(autouse=True)
+def _no_live_macro_fetch(monkeypatch):
+    """Watch-cycle tests must never touch the network. Bridge tests below
+    call ``_REAL_MACRO_BRIDGE`` directly with explicit MockTransports."""
+    async def noop_bridge(**kw):
+        return {"source": None, "signals": 0, "saved": False}
+    monkeypatch.setattr(macro, "run_macro_bridge", noop_bridge)
 
 
 class FakeCollection:
@@ -527,3 +540,179 @@ def test_trade_routes_require_admin(ai_env):
         assert test_client.get("/api/angel-trade/agent-feed").status_code == 403
         assert test_client.post("/api/angel-trade/ai/chat", json={
             "messages": [{"role": "user", "content": "hi"}]}).status_code == 403
+
+
+# ─────────────────────── macro bridge (GEV + direct feeds) ───────────────────────
+
+def usgs_feature(mag, lon, lat, place="Antofagasta, Chile"):
+    return {"properties": {"mag": mag, "place": place,
+                           "url": "https://earthquake.usgs.gov/x"},
+            "geometry": {"coordinates": [lon, lat, 30.0]}}
+
+
+def gdelt_payload(count):
+    return {"articles": [{"title": f"Gulf headline {i}",
+                          "url": f"https://news.test/{i}"}
+                         for i in range(count)]}
+
+
+def test_usgs_copper_belt_filter():
+    feed = {"features": [
+        usgs_feature(6.8, -70.2, -22.5),          # Chile: strong, in belt
+        usgs_feature(5.6, -71.0, -30.0),          # Chile: weaker, in belt
+        usgs_feature(7.0, 142.0, 38.0, "Japan"),  # big but out of belt
+        usgs_feature(4.9, -70.0, -22.0),          # in belt but below M5.5
+    ]}
+    signals = macro.signals_from_usgs(feed)
+    assert len(signals) == 1
+    assert signals[0]["symbol"] == "COPPER"
+    assert signals[0]["severity"] == "high"       # M6.8 >= 6.5
+    assert "max_mag=6.8" in signals[0]["metric"]
+    assert "events=2" in signals[0]["metric"]
+    assert macro.signals_from_usgs({"features": []}) == []
+    assert macro.signals_from_usgs(None) == []
+    assert macro.signals_from_usgs({"features": [{"properties": None, "geometry": None}]}) == []
+
+
+def test_gdelt_escalation_tiers():
+    calm = macro.signals_from_gdelt(gdelt_payload(5))
+    assert [s["symbol"] for s in calm] == ["CRUDEOIL"]
+    assert calm[0]["severity"] == "info"
+    elevated = macro.signals_from_gdelt(gdelt_payload(25))
+    assert {s["symbol"] for s in elevated} == {"CRUDEOIL", "GOLD"}
+    assert all(s["severity"] == "medium" for s in elevated)
+    crisis = macro.signals_from_gdelt(gdelt_payload(45))
+    assert all(s["severity"] == "high" for s in crisis)
+    assert macro.signals_from_gdelt({}) == []
+    assert macro.signals_from_gdelt(None) == []
+
+
+def test_gev_signal_mapping():
+    vessels = {"data": {"total": 30, "rows": [
+        {"type": "Crude oil tanker"}, {"type": "LNG Tanker"}, {"type": "Cargo"},
+    ]}}
+    quakes = {"data": {"earthquakes": [
+        {"mag": 5.9, "lat": -23.0, "lon": -69.5, "url": "https://q"},
+        {"mag": 6.0, "lat": 35.0, "lon": 140.0},   # Japan: ignored
+    ]}}
+    signals = macro.signals_from_gev(vessels, quakes)
+    kinds = {s["kind"]: s for s in signals}
+    assert kinds["hormuz_tanker_traffic"]["severity"] == "high"  # 2 tankers
+    assert kinds["mining_belt_earthquake"]["symbol"] == "COPPER"
+    assert macro.signals_from_gev(None, None) == []
+    # explicit tanker count wins over row scanning
+    counted = macro.signals_from_gev({"data": {"tankers": 20, "total": 40}}, None)
+    assert counted[0]["severity"] == "info"
+
+
+def gev_transport(vessels_ok=True, quakes_ok=True):
+    def handler(request):
+        body = json.loads(request.content)
+        tool = body["params"]["name"]
+        if tool == "vessels_in_area" and vessels_ok:
+            data = {"total": 18, "rows": [{"type": "tanker"}] * 14 + [{"type": "cargo"}] * 4}
+        elif tool == "get_earthquakes" and quakes_ok:
+            data = {"earthquakes": [{"mag": 6.1, "lat": -22.0, "lon": -70.0}]}
+        else:
+            return httpx.Response(500)
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1,
+                                         "result": {"structuredContent": {"data": data}}})
+    return httpx.MockTransport(handler)
+
+
+def direct_transport(usgs_ok=True, gdelt_ok=True, gdelt_count=50):
+    def handler(request):
+        if "usgs.gov" in request.url.host:
+            if not usgs_ok:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"features": [usgs_feature(6.0, -70.0, -23.0)]})
+        if "gdeltproject.org" in request.url.host:
+            if not gdelt_ok:
+                return httpx.Response(429)
+            return httpx.Response(200, json=gdelt_payload(gdelt_count))
+        return httpx.Response(404)
+    return httpx.MockTransport(handler)
+
+
+def combined_transport(gev_up=True, **direct_kw):
+    gev = gev_transport()
+    direct = direct_transport(**direct_kw)
+
+    def handler(request):
+        if request.url.path == "/mcp":
+            if not gev_up:
+                raise httpx.ConnectError("GEV down", request=request)
+            return gev.handle_request(request)
+        return direct.handle_request(request)
+    return httpx.MockTransport(handler)
+
+
+def test_bridge_prefers_gev(env):
+    status = run(_REAL_MACRO_BRIDGE(transport=combined_transport(gev_up=True)))
+    assert status["source"] == "gev"
+    assert status["saved"] is True
+    doc = database.db.angel_trade_macro.docs["latest"]
+    assert doc["source"] == "gev"
+    assert {s["symbol"] for s in doc["signals"]} == {"CRUDEOIL", "COPPER"}
+    # stored payload passes the router's MacroContext validation
+    from app.routers.angel_trade import MacroContext
+    MacroContext(**{k: doc[k] for k in ("source", "signals", "note")})
+    # and reaches the AI context while fresh
+    fresh = run(ai.get_fresh_macro())
+    context = ai.build_context({"accounts": [], "totals": {}}, {}, [], macro=fresh)
+    assert context["macro_context"]["source"] == "gev"
+
+
+def test_bridge_falls_back_to_direct_feeds(env):
+    status = run(_REAL_MACRO_BRIDGE(transport=combined_transport(gev_up=False)))
+    assert status["source"] == "direct-feeds"
+    assert status["saved"] is True
+    doc = database.db.angel_trade_macro.docs["latest"]
+    assert {s["symbol"] for s in doc["signals"]} == {"COPPER", "CRUDEOIL", "GOLD"}
+
+
+def test_bridge_partial_feed_failure(env):
+    # GEV down, GDELT rate-limited: USGS alone still saves.
+    status = run(_REAL_MACRO_BRIDGE(
+        transport=combined_transport(gev_up=False, gdelt_ok=False)))
+    assert status["signals"] == 1
+    assert status["saved"] is True
+    # everything down: no save, no raise, previous macro left untouched
+    run(ai.save_macro_context({"source": "gev", "signals": [
+        {"symbol": "GOLD", "kind": "k", "headline": "h"}]}))
+    status = run(_REAL_MACRO_BRIDGE(
+        transport=combined_transport(gev_up=False, usgs_ok=False, gdelt_ok=False)))
+    assert status == {"source": "direct-feeds", "signals": 0, "saved": False}
+    assert database.db.angel_trade_macro.docs["latest"]["source"] == "gev"
+
+
+def test_bridge_never_raises(env, monkeypatch):
+    async def broken_save(payload):
+        raise RuntimeError("mongo down")
+    monkeypatch.setattr(ai, "save_macro_context", broken_save)
+    status = run(_REAL_MACRO_BRIDGE(transport=combined_transport(gev_up=True)))
+    assert status["saved"] is False
+
+
+def test_watch_cycle_includes_macro_status(ai_env, monkeypatch):
+    from app.scheduler import jobs
+
+    ai_env.accounts.docs["acc1"] = {"_id": "acc1", "client_code": "V12345",
+                                    "enabled": True}
+
+    async def fake_refresh_all():
+        return {"accounts": [{"id": "acc1", "ok": True}]}
+
+    async def healthy_snapshot(account_id):
+        return make_snapshot()
+
+    async def real_bridge(**kw):
+        return {"source": "gev", "signals": 2, "saved": True}
+
+    from app.services.angel_one_service import angel_one_monitor
+    monkeypatch.setattr(angel_one_monitor, "refresh_all", fake_refresh_all)
+    monkeypatch.setattr(angel_one_monitor, "get_cached_snapshot", healthy_snapshot)
+    monkeypatch.setattr(macro, "run_macro_bridge", real_bridge)
+    result = run(jobs.angel_trade_watch_cycle())
+    assert result["macro"] == {"source": "gev", "signals": 2, "saved": True}
+    assert result["alerts"]["fired"] == 0
