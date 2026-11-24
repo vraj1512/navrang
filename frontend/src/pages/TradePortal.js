@@ -891,10 +891,10 @@ export default function TradePortal() {
             </p>
             <p className="tp-hint">
               Each family member’s account needs its own free SmartAPI app and API key, created while
-              logged in as that member at smartapi.angelbroking.com. If app creation says
-              “Primary static IP is already associated with another app”: Angel One doesn’t allow one
-              IP on two apps yet. Leave the static IP fields blank — they’re only mandatory for placing
-              orders, and this portal never places orders.
+              logged in as that member at smartapi.angelbroking.com. Angel One requires a static IP and
+              won’t let two apps share one: give each member’s app a different IP (e.g. your home
+              broadband IP for the second app). The IP only gates order placement, which this portal
+              never does — reads work from the server regardless.
             </p>
             {[
               ['label', 'Name (e.g. Vraj, Mummy, Papa)', false],
