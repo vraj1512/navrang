@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app import database
 from app.dependencies import (
     get_current_user, require_role, verify_firm_access, firm_scope_filter,
-    ie1_only_customer_ids, ie1_only_customer_guard, and_query,
+    ie1_only_customer_ids, ie1_only_customer_guard, and_query, audit_read_filter,
 )
 from app.models.user import UserRole
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
@@ -395,12 +395,19 @@ async def audit_log(
     firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Recent activity — who did what, when."""
-    query: dict = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
+    """Recent activity — who did what, when.
+
+    audit_read_filter (L3): NJ reads also drop mis-tagged historical rows whose
+    details carry IE1/ invoice numbers, not just firm_id=IE1 rows.
+    """
+    query: dict = audit_read_filter(verify_firm_access(firm_id or "NJ", request))
+    extra: dict = {}
     if action:
-        query["action"] = action
+        extra["action"] = action
     if resource_type:
-        query["resource_type"] = resource_type
+        extra["resource_type"] = resource_type
+    if extra:
+        query = and_query(query, extra)
     rows = []
     async for doc in database.db.audit_logs.find(query).sort("timestamp", -1).limit(limit):
         user = doc.get("user") or {}

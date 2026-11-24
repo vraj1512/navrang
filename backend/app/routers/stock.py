@@ -3857,6 +3857,7 @@ async def link_stock_to_invoice(
         resource_type="stock_item",
         resource_id=str(tag_number),
         user=current_user,
+        firm_id=invoice.get("firm_id") or "NJ",
         details={
             "tag_number": tag_number,
             "invoice_number": invoice["invoice_number"],

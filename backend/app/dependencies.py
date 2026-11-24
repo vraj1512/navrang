@@ -352,6 +352,9 @@ IE1_REFERENCE_GUARD: dict = {
         {"details.invoice": {"$regex": "^IE1/"}},
         {"details.old_invoice_number": {"$regex": "^IE1/"}},
         {"details.new_invoice_number": {"$regex": "^IE1/"}},
+        {"details.num_a": {"$regex": "^IE1/"}},
+        {"details.num_b": {"$regex": "^IE1/"}},
+        {"details.huid_note": {"$regex": "IE1"}},
     ]
 }
 
