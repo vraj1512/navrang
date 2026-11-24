@@ -319,6 +319,11 @@ def provider_transport(reply="Watch CRUDEOIL margin.", capture=None):
 
 @pytest.fixture
 def ai_env(env, monkeypatch):
+    # backend/.env may carry real TRADE_AI_* values (owner's token-plan
+    # endpoint); clear them so these tests exercise the shared-provider path.
+    for var in ("TRADE_AI_BASE_URL", "TRADE_AI_API_KEY", "TRADE_AI_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+
     async def fake_provider():
         return {"configured": True, "base_url": "https://ai.test/v1",
                 "api_key": "test-key", "model": "test-model"}
@@ -365,6 +370,9 @@ def test_chat_rejects_bad_history(ai_env):
 
 
 def test_chat_unconfigured_provider_raises(env, monkeypatch):
+    for var in ("TRADE_AI_BASE_URL", "TRADE_AI_API_KEY", "TRADE_AI_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+
     async def fake_provider():
         return {"configured": False}
 
@@ -716,3 +724,52 @@ def test_watch_cycle_includes_macro_status(ai_env, monkeypatch):
     result = run(jobs.angel_trade_watch_cycle())
     assert result["macro"] == {"source": "gev", "signals": 2, "saved": True}
     assert result["alerts"]["fired"] == 0
+
+
+def test_trade_provider_env_override(monkeypatch):
+    """TRADE_AI_* env (Alibaba token plan, owner 2026-11-24) wins over the
+    shared ERP provider; unset falls back."""
+    monkeypatch.setenv("TRADE_AI_BASE_URL",
+                       "https://token-plan.example.com/compatible-mode/v1/")
+    monkeypatch.setenv("TRADE_AI_API_KEY", "tp-key")
+    provider = run(ai._trade_provider())
+    assert provider["source"] == "trade-env"
+    assert provider["base_url"] == "https://token-plan.example.com/compatible-mode/v1"
+    assert provider["api_key"] == "tp-key"
+    assert provider["model"] == "qwen3.7-plus"  # default
+    monkeypatch.setenv("TRADE_AI_MODEL", "glm-5.2")
+    assert run(ai._trade_provider())["model"] == "glm-5.2"
+    # bare host gets /v1 appended
+    monkeypatch.setenv("TRADE_AI_BASE_URL", "https://token-plan.example.com/compatible-mode")
+    assert run(ai._trade_provider())["base_url"].endswith("/compatible-mode/v1")
+    # partial config falls back to shared provider
+    monkeypatch.delenv("TRADE_AI_API_KEY")
+    import app.services.ai_provider_service as provider_mod
+
+    async def fake_provider():
+        return {"configured": True, "base_url": "https://shared.test/v1",
+                "api_key": "k", "model": "m", "source": "settings"}
+
+    monkeypatch.setattr(provider_mod, "effective_provider", fake_provider)
+    assert run(ai._trade_provider())["source"] == "settings"
+
+
+def test_chat_uses_trade_env_provider(ai_env, monkeypatch):
+    monkeypatch.setenv("TRADE_AI_BASE_URL", "https://token-plan.example.com/compatible-mode/v1")
+    monkeypatch.setenv("TRADE_AI_API_KEY", "tp-key")
+    monkeypatch.setenv("TRADE_AI_MODEL", "qwen3.7-plus")
+    capture = []
+
+    def handler(request):
+        assert str(request.url) == (
+            "https://token-plan.example.com/compatible-mode/v1/chat/completions")
+        assert request.headers["Authorization"] == "Bearer tp-key"
+        body = json.loads(request.content)
+        assert body["model"] == "qwen3.7-plus"
+        capture.append(body)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    result = run(ai.chat([{"role": "user", "content": "compare"}],
+                         transport=httpx.MockTransport(handler)))
+    assert result["reply"] == "ok"
+    assert capture

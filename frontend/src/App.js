@@ -20,6 +20,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import InstallAppPrompt from "./components/InstallAppPrompt";
 import RouteTransition from "./components/RouteTransition";
 import { roleHomePath } from "./utils/roleHome";
+import { isPublicSiteHost, TRADE_PORTAL_ORIGIN } from "./utils/serviceWorkerPolicy";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
@@ -164,6 +165,21 @@ function BusinessDashboardRoute() {
   return <Dashboard />;
 }
 
+// The family trade portal is served ONLY from nj.zexus.co (private ERP
+// domain). On the public jewellery site, /trade hard-redirects there
+// before any auth or portal code runs.
+function TradePortalGate() {
+  if (isPublicSiteHost(window.location.hostname)) {
+    window.location.replace(`${TRADE_PORTAL_ORIGIN}/trade`);
+    return null;
+  }
+  return (
+    <ProtectedRoute requiredRoles={['admin']}>
+      <TradePortal />
+    </ProtectedRoute>
+  );
+}
+
 function App() {
   const [showBiometricModal, setShowBiometricModal] = useState(false);
 
@@ -231,14 +247,10 @@ function App() {
                         }
                       />
 
-                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, no ERP chrome) */}
+                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, nj.zexus.co only) */}
                       <Route
                         path="/trade"
-                        element={
-                          <ProtectedRoute requiredRoles={['admin']}>
-                            <TradePortal />
-                          </ProtectedRoute>
-                        }
+                        element={<TradePortalGate />}
                       />
 
                       {/* Command Center — full-screen admin dashboard */}

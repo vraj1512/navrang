@@ -161,11 +161,16 @@ skill syntax, cron config names, and channel setup on this machine.
   rejects anything else (VERIFIED). `capabilities.can_place_orders` is
   `false`; agents must treat write endpoints beyond refresh/chat/macro as
   off-limits anyway.
-- **LLM keys: PAYG only for unattended automation.** Backend AI and Hermes
-  default to Alibaba Model Studio international pay-as-you-go, base
-  `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`. Coding Plan /
-  Token Plan subscription keys are licensed for interactive coding tools
-  only; using them for 24x7 cron risks suspension (ToS).
+- **LLM keys.** Owner decision 2026-11-24: the backend trade AI uses the
+  Alibaba **token-plan** endpoint jcode uses
+  (`https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`,
+  model `qwen3.7-plus`) via `TRADE_AI_BASE_URL` / `TRADE_AI_API_KEY` /
+  `TRADE_AI_MODEL` in `backend/.env`; unset falls back to the shared ERP
+  provider. ToS caveat: Token Plan keys are licensed for interactive
+  coding tools; unattended 24x7 use carries suspension risk — the owner
+  accepted this for the backend AI. For the external meta-agent's own
+  cron, prefer a pay-as-you-go key
+  (`https://dashscope-intl.aliyuncs.com/compatible-mode/v1`).
 - The token is an admin session: dedicated admin user, monthly re-mint,
   revoke on any suspicion. Keep agent dashboards/APIs off or authenticated.
 
@@ -182,7 +187,7 @@ One-time SmartAPI app registration at <https://smartapi.angelbroking.com>:
 | Field | Value |
 |---|---|
 | App Name | anything, e.g. `NavrangTrade` |
-| Redirect URL | `https://navrangjewellers.co.in/trade` (required field; unused by our server-side flow) |
+| Redirect URL | `https://nj.zexus.co/trade` (required field; unused by our server-side flow). The portal lives ONLY on nj.zexus.co — on the public jewellery site /trade redirects there |
 | Primary Static IP | `140.245.215.236` — production VPS IPv4 (VERIFIED 2026-11-24) |
 
 **One app key serves all family accounts.** Register the app once, then add

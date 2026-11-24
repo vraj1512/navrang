@@ -1182,6 +1182,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.16.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: private home, sharper design, owner-chosen AI',
+    changes: [
+      {
+        emoji: '\ud83c\udfe0',
+        what: 'The trade portal now lives only at nj.zexus.co',
+        eli5: 'The family trading room got a private address: nj.zexus.co/trade. If anyone opens /trade on the public jewellery website, they are quietly walked over to the private address instead \u2014 the shop\u2019s customers never see the family\u2019s markets.',
+      },
+      {
+        emoji: '\ud83c\udfa8',
+        what: 'Design polish: calmer, sharper trading desk',
+        eli5: 'A designer\u2019s pass over the whole portal: removed the glow and gradient decoration, put every gap and size on one rhythm, made all money numbers line up in neat right-aligned columns, softened the heavy bold text, and added clear keyboard focus rings. Same dark night-shift feel, but everything now looks deliberate \u2014 like an instrument panel, not a template.',
+      },
+      {
+        emoji: '\ud83e\udde0',
+        what: 'The trade AI now uses the same Alibaba endpoint as jcode',
+        eli5: 'The AI manager\u2019s brain now runs on the owner\u2019s Alibaba token-plan account (qwen3.7-plus) \u2014 the same one the coding assistant uses \u2014 instead of needing a separate key. Verified live before switching. If that\u2019s ever unset, it falls back to the ERP\u2019s shared AI settings.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

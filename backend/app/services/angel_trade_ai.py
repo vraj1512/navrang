@@ -19,6 +19,7 @@ when data is missing or stale instead of inventing numbers.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Optional
 
@@ -152,11 +153,25 @@ async def gather_context() -> dict:
     return build_context(summary, snapshots, alerts, macro=macro)
 
 
+async def _trade_provider() -> dict:
+    """Trade AI provider. Owner decision 2026-11-24: use the Alibaba token
+    plan endpoint (same base URL jcode uses) via TRADE_AI_* env, falling
+    back to the ERP's shared provider when unset."""
+    base_url = (os.getenv("TRADE_AI_BASE_URL") or "").strip().rstrip("/")
+    api_key = (os.getenv("TRADE_AI_API_KEY") or "").strip()
+    if base_url and api_key:
+        if not base_url.endswith("/v1"):
+            base_url = f"{base_url}/v1"
+        return {"api_key": api_key, "base_url": base_url,
+                "model": (os.getenv("TRADE_AI_MODEL") or "qwen3.7-plus").strip(),
+                "source": "trade-env", "configured": True}
+    from app.services.ai_provider_service import effective_provider
+    return await effective_provider()
+
+
 async def _complete(messages: list, *, max_tokens: int = 900,
                     transport: Optional[httpx.AsyncBaseTransport] = None) -> str:
-    from app.services.ai_provider_service import effective_provider
-
-    provider = await effective_provider()
+    provider = await _trade_provider()
     if not provider.get("configured"):
         raise RuntimeError("AI provider not configured. Set it in ERP Settings → AI provider.")
     async with httpx.AsyncClient(timeout=CHAT_TIMEOUT, transport=transport) as client:
