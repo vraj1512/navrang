@@ -41,18 +41,23 @@ def test_delivery_dedupes_and_caps(monkeypatch):
             self.docs = {}
         async def update_one(self, query, update, upsert):
             key = query["_id"]
-            if key in self.docs and self.docs[key] > query["created_at_epoch"]["$lte"]:
+            if key in self.docs and self.docs[key]["created_at_epoch"] > query["created_at_epoch"]["$lte"]:
                 raise DuplicateKeyError("duplicate")
-            self.docs[key] = update["$set"]["created_at_epoch"]
+            self.docs[key] = update["$set"]
+        async def delete_one(self, query):
+            doc = self.docs.get(query["_id"])
+            if doc and doc["claim_id"] == query["claim_id"]:
+                del self.docs[query["_id"]]
     collection = Collection()
     monkeypatch.setattr(database, "db", SimpleNamespace(angel_trade_ai_watch=collection))
     calls = []
     async def send(*args, **kwargs):
         calls.append(args)
+        return {"admins": 1, "in_app": 1, "push_accepted": 0}
     monkeypatch.setattr(notify, "notify_admins", send)
     items = [decision(category=c) for c in ["exposure", "liquidity", "data_quality", "other_risk"]]
-    assert run(watch.deliver_decisions(items + items[:1])) == {"sent": 3, "suppressed": 2, "failed": 0}
-    assert run(watch.deliver_decisions(items[:3])) == {"sent": 0, "suppressed": 3, "failed": 0}
+    assert run(watch.deliver_decisions(items + items[:1])) == {"sent": 3, "suppressed": 2, "failed": 0, "in_app": 3, "push_accepted": 0}
+    assert run(watch.deliver_decisions(items[:3])) == {"sent": 0, "suppressed": 3, "failed": 0, "in_app": 0, "push_accepted": 0}
     assert len(calls) == 3
 
 
