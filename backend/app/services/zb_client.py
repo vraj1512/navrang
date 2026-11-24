@@ -104,25 +104,65 @@ class ZbClient:
         return resp.json()
 
     # ---------- auth flows ----------
+    async def _unauth_post(self, path: str, json: dict) -> dict:
+        """POST without a stored token (login endpoints). Still logged to the mirror.
+
+        Sends both `phone` and `whatsapp_number`: the Dart pool shows
+        whatsapp_number as the account key; exact OTP payload was never
+        captured, so we send both spellings and let the server pick.
+        """
+        db = zb_mirror.get_mirror_db()
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        started = time.monotonic()
+        log_entry = ZbApiLog(method="POST", url=url, request_headers={})
+        try:
+            resp = await self._client.post(url, json=json)
+            log_entry.status = resp.status_code
+            log_entry.latency_ms = int((time.monotonic() - started) * 1000)
+            log_entry.response_body = resp.text[:200_000]
+            if db is not None:
+                await db.zb_api_log.insert_one(log_entry.model_dump())
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            log_entry.status = getattr(getattr(exc, "response", None), "status_code", None)
+            log_entry.latency_ms = int((time.monotonic() - started) * 1000)
+            log_entry.error = str(exc)[:500]
+            if db is not None:
+                await db.zb_api_log.insert_one(log_entry.model_dump())
+            raise
+
     async def send_otp(self, phone: str = None) -> dict:
         """Request an OTP for Navrang's ZB account. Returns whatever ZB sends."""
         phone = phone or self.phone
-        return await self.post("/m/send-otp", json={"phone": phone})
+        return await self._unauth_post("/m/send-otp", {"phone": phone, "whatsapp_number": phone})
 
     async def verify_otp(self, otp: str, phone: str = None) -> dict:
         """Verify OTP and store the fresh token in the mirror DB. Sets self.phone too."""
         phone = phone or self.phone
-        payload = await self.post("/users/verify-otp", json={"phone": phone, "otp": otp})
-        token = payload.get("token") or (payload.get("data") or {}).get("token")
-        refresh = payload.get("refresh_token") or (payload.get("data") or {}).get("refresh_token")
+        payload = await self._unauth_post("/users/verify-otp", {"phone": phone, "whatsapp_number": phone, "otp": otp})
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+        token = payload.get("token") or data.get("token")
+        refresh = payload.get("refresh_token") or data.get("refresh_token")
         if token:
-            await self.save_token(token, refresh, phone=phone, user_id=payload.get("user_id"))
+            self.phone = phone
+            await self.save_token(token, refresh, phone=phone, user_id=payload.get("user_id") or data.get("user_id"))
             logger.info("✅ ZB token stored for %s", phone)
         return payload
+
+    async def aclose(self):
+        try:
+            await self._client.aclose()
+        except Exception:  # noqa: BLE001
+            pass
 
     def close(self):
         import asyncio
         try:
-            self._client.aclose()
-        except Exception:  # noqa: BLE001
-            pass
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        if loop is not None:
+            loop.create_task(self.aclose())
+        else:
+            asyncio.run(self.aclose())

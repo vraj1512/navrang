@@ -11,11 +11,13 @@ Mounted in server.py as: app.include_router(zb_catalog_router, prefix="/api")
 import logging
 import re
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from app import zb_mirror
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
+from app.utils.rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -94,3 +96,82 @@ async def zb_suppliers(
     q = {"city": {"$regex": f"^{re.escape(city.strip())}$", "$options": "i"}} if city else {}
     cursor = db.zb_suppliers.find(q, {"raw": 0}).sort("name", 1).limit(limit)
     return {"items": [doc async for doc in cursor]}
+
+
+# ---------- session login (admin only) ----------
+# Owner decision 2026-11-24: integrate ZB via Navrang's own account session.
+# The OTP goes to the owner's WhatsApp (9429576022); only an ADMIN can drive
+# this flow, and the resulting token lives ONLY in the mirror DB.
+
+class ZbSendOtpBody(BaseModel):
+    phone: Optional[str] = Field(None, min_length=10, max_length=15, pattern=r"^[0-9+]+$")
+
+
+class ZbVerifyOtpBody(BaseModel):
+    otp: str = Field(..., min_length=4, max_length=8, pattern=r"^[0-9]+$")
+    phone: Optional[str] = Field(None, min_length=10, max_length=15, pattern=r"^[0-9+]+$")
+
+
+@router.post("/login/send-otp")
+@limiter.limit("3/minute")
+async def zb_send_otp(
+    request: Request,
+    body: ZbSendOtpBody,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Ask ZB to send an OTP to Navrang's registered WhatsApp number."""
+    _deny_if_unavailable()
+    from app.services.zb_client import ZbClient
+    client = ZbClient(phone=body.phone or None)
+    if not client.phone:
+        raise HTTPException(status_code=400, detail="ZB_PHONE not configured and no phone given")
+    try:
+        payload = await client.send_otp()
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 - surface upstream error safely
+        raise HTTPException(status_code=502, detail=f"ZB send-otp failed: {str(exc)[:200]}")
+    finally:
+        client.close()
+    # Never echo tokens; send-otp response is a status message.
+    return {"sent": True, "zb_response": payload}
+
+
+@router.post("/login/verify-otp")
+@limiter.limit("5/minute")
+async def zb_verify_otp(
+    request: Request,
+    body: ZbVerifyOtpBody,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Verify the OTP; stores the session token in the mirror DB only."""
+    _deny_if_unavailable()
+    from app.services.zb_client import ZbClient
+    client = ZbClient(phone=body.phone or None)
+    if not client.phone:
+        raise HTTPException(status_code=400, detail="ZB_PHONE not configured and no phone given")
+    try:
+        payload = await client.verify_otp(body.otp)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"ZB verify-otp failed: {str(exc)[:200]}")
+    finally:
+        client.close()
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    has_token = bool(payload.get("token") or data.get("token"))
+    # Token itself is never returned to the browser.
+    return {"logged_in": has_token, "zb_message": payload.get("message") or payload.get("msg")}
+
+
+@router.post("/sync")
+@limiter.limit("2/minute")
+async def zb_sync_now(
+    request: Request,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Run one catalog sync pass now (mirror writes only)."""
+    _deny_if_unavailable()
+    from app.services.zb_catalog_sync import sync_catalog_once
+    summary = await sync_catalog_once()
+    return {"summary": summary}
