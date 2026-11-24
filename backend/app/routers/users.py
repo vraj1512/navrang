@@ -17,7 +17,9 @@ from app.models.user import User, UserCreate, UserRole, UserPermissionsUpdate, P
 from app.utils.security import get_password_hash, verify_password
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import (
+    get_current_user, require_role, session_firm, audit_read_filter, and_query,
+)
 from app.permissions import (
     ACCESS_PROFILES,
     assigned_permissions_for_user,
@@ -492,12 +494,19 @@ async def get_user_permissions(
 @router.get("/users/{user_id}/activity")
 async def get_user_activity(
     user_id: str,
+    request: Request,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     action: str | None = Query(None, max_length=80),
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Return a redacted per-user security and ERP activity timeline."""
+    """Return a redacted per-user security and ERP activity timeline.
+
+    Firm-scoped (audit L3): NJ viewers must not see IE1 events, including the
+    historical rows mis-tagged firm_id=NJ whose details carry IE1/ numbers.
+    audit_read_filter adds the IE1-reference guard on top of the firm scope.
+    """
     user = await database.db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -508,9 +517,9 @@ async def get_user_activity(
             {"username": user.get("username")},
         ]
     }
-    query = {**identity_filter}
-    if action:
-        query = {"$and": [identity_filter, {"action": action}]}
+    firm_guard = audit_read_filter(session_firm(firm_id, request))
+    base_query = and_query(identity_filter, firm_guard)
+    query = base_query if not action else and_query(base_query, {"action": action})
 
     total = await database.db.audit_logs.count_documents(query)
     cursor = (
@@ -535,13 +544,13 @@ async def get_user_activity(
     ]
 
     action_counts = await database.db.audit_logs.aggregate([
-        {"$match": identity_filter},
+        {"$match": base_query},
         {"$group": {"_id": "$action", "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
         {"$limit": 12},
     ]).to_list(length=12)
     last_login = await database.db.audit_logs.find_one(
-        {"$and": [identity_filter, {"action": {"$in": ["login_success", "webauthn_login_success"]}}]},
+        and_query(base_query, {"action": {"$in": ["login_success", "webauthn_login_success"]}}),
         {"_id": 0, "timestamp": 1, "ip_address": 1},
         sort=[("timestamp", -1)],
     )
@@ -550,9 +559,9 @@ async def get_user_activity(
         "is_active": True,
         "expires_at": {"$gt": datetime.utcnow().isoformat()},
     })
-    denied_count = await database.db.audit_logs.count_documents({
-        "$and": [identity_filter, {"action": "access_denied"}],
-    })
+    denied_count = await database.db.audit_logs.count_documents(
+        and_query(base_query, {"action": "access_denied"}),
+    )
 
     return {
         "user": {
@@ -562,7 +571,7 @@ async def get_user_activity(
             "role": user.get("role"),
         },
         "summary": {
-            "total_events": await database.db.audit_logs.count_documents(identity_filter),
+            "total_events": await database.db.audit_logs.count_documents(base_query),
             "active_sessions": active_sessions,
             "access_denied_count": denied_count,
             "last_login": last_login,

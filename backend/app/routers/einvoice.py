@@ -259,6 +259,7 @@ async def save_irn_response(
         action="einvoice_submitted",
         resource_type="invoice",
         resource_id=invoice_id,
+        firm_id=invoice.get("firm_id") or "NJ",
         details={"invoice_number": invoice.get("invoice_number"), "irn": submission.irn[:16] + "..."},
         user=current_user,
     )
@@ -291,6 +292,7 @@ async def mark_einvoice_cancelled(
     )
     await create_audit_log(
         action="einvoice_cancelled", resource_type="invoice", resource_id=invoice_id,
+        firm_id=invoice.get("firm_id") or "NJ",
         details={"invoice_number": invoice.get("invoice_number"), "reason": reason},
         user=current_user,
     )

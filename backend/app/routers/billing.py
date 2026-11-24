@@ -1108,6 +1108,7 @@ async def create_draft_invoice(
         resource_type="invoice",
         resource_id=invoice_dict.get("id"),
         user=current_user,
+        firm_id=invoice_dict.get("firm_id") or "NJ",
         details={
             "status": "Draft",
             "customer_name": invoice_dict.get("customer_name"),
@@ -2689,6 +2690,7 @@ async def set_invoice_item_image(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
+        firm_id=firm_id,
         details={
             "firm_id": firm_id,
             "invoice_number": invoice.get("invoice_number"),
@@ -2786,6 +2788,7 @@ async def request_invoice_review(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
+        firm_id=firm_id,
         details={
             "firm_id": firm_id,
             "invoice_number": invoice.get("invoice_number"),
@@ -3055,6 +3058,7 @@ async def update_draft_invoice(
                             await create_audit_log(
                                 action="blocked_grand_total_edit", resource_type="invoice",
                                 resource_id=invoice_id, user=current_user,
+                                firm_id=firm_id,
                                 details={
                                     "invoice_number": existing.get("invoice_number"),
                                     "old_grand_total": old_gt,
@@ -3142,6 +3146,7 @@ async def update_draft_invoice(
             resource_type="invoice",
             resource_id=invoice_id,
             user=current_user,
+            firm_id=firm_id,
             details={
                 "invoice_number": existing.get("invoice_number"),
                 "status": existing.get("status"),
@@ -3989,6 +3994,7 @@ async def recover_deleted_customer(
         await database.db.invoices.update_one({"_id": inv["_id"]}, {"$set": {"customer_id": cust_id}})
         await create_audit_log(action="recover_relink", resource_type="customer",
             resource_id=cust_id, user=current_user,
+            firm_id=inv.get("firm_id") or "NJ",
             details={"invoice": invoice_id, "name": name})
         return {"action": "relinked", "customer_id": cust_id, "name": existing.get("name")}
 
@@ -4018,6 +4024,7 @@ async def recover_deleted_customer(
     await database.db.invoices.update_one({"_id": inv["_id"]}, {"$set": {"customer_id": new_doc["id"]}})
     await create_audit_log(action="recover_recreate", resource_type="customer",
         resource_id=new_doc["id"], user=current_user,
+        firm_id=inv.get("firm_id") or "NJ",
         details={"invoice": invoice_id, "name": name, "phone": phone})
     return {"action": "recreated", "customer_id": new_doc["id"], "name": name, "contact": phone}
 
@@ -4120,6 +4127,9 @@ async def backfill_missing_customers(
     await create_audit_log(
         action="backfill_customers", resource_type="invoice",
         user=current_user, details=result,
+        # Cross-firm admin maintenance over ALL invoices: tag BOTH so the row
+        # does not masquerade as NJ activity (audit L3).
+        firm_id="BOTH",
     )
     return result
 
@@ -4135,6 +4145,9 @@ async def recalculate_all_balances(
     Fixes the historical bug where finalize stored balance_due ignoring advance_amount
     when no pre-existing advance record matched. Run this once after deploy.
     Optionally scope to a specific firm_id (NJ or IE1).
+
+    Cross-firm admin maintenance (no ?firm_id): kept unscoped by owner design,
+    so its audit row is tagged BOTH and stays out of both firms' NJ/IE1 views.
     """
     fixed = 0
     skipped = 0
@@ -4165,6 +4178,7 @@ async def recalculate_all_balances(
             skipped += 1
     await create_audit_log(
         action="recalculate_balances", resource_type="invoice",
+        firm_id=firm_id or "BOTH",
         details={"fixed": fixed, "skipped": skipped}, user=current_user,
     )
     return {"message": f"Done: {fixed} invoices corrected, {skipped} were already correct.", "fixed": fixed, "skipped": skipped}
@@ -4318,6 +4332,7 @@ async def repair_invoice_counter(
         resource_type="counter",
         resource_id=counter_key,
         user=current_user,
+        firm_id=firm_id,
         details={
             "firm_id": firm_id,
             "old_sequence": current_sequence,
@@ -4406,6 +4421,7 @@ async def reset_invoice_counter(
         resource_type="counter",
         resource_id=counter_key,
         user=current_user,
+        firm_id=firm_id,
         details={"new_start": new_start, "force": force, "firm_id": firm_id},
     )
     if firm_id == "IE1":
@@ -4417,12 +4433,13 @@ async def reset_invoice_counter(
 
 @router.post("/invoices/reset-quotation-counter")
 async def reset_quotation_counter(
+    request: Request,
     new_start: int = 0,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Reset the quotation (estimate) sequential counter for a given firm."""
-    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     counter_key = f"quotation_number_{firm_id}"
     await database.db.counters.update_one(
         {"_id": counter_key},
@@ -4434,6 +4451,7 @@ async def reset_quotation_counter(
         resource_type="counter",
         resource_id=counter_key,
         user=current_user,
+        firm_id=firm_id,
         details={"new_start": new_start, "firm_id": firm_id},
     )
     next_num = f"IE1/QUO/{new_start:04d}" if firm_id == "IE1" else f"NJ/1/QUO/{new_start:04d}"
@@ -4487,6 +4505,7 @@ async def swap_invoice_numbers(
         resource_type="invoice",
         resource_id=invoice_id_a,
         user=current_user,
+        firm_id=firm_id,
         details={"invoice_a": invoice_id_a, "invoice_b": invoice_id_b, "num_a": num_a, "num_b": num_b},
     )
     return {"message": f"Swapped: {num_a} ↔ {num_b}", "invoice_a_new_number": num_b, "invoice_b_new_number": num_a}
@@ -5330,6 +5349,7 @@ async def convert_to_estimate(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
+        firm_id=firm_id,
         details={"queue_order": next_order, "quotation_number": quotation_number, "grand_total": existing.get("grand_total")},
     )
     return sanitize_doc(updated)
@@ -5497,6 +5517,7 @@ async def convert_invoice_firm(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
+        firm_id=target_firm,
         details={
             "from_firm": source_firm,
             "to_firm": target_firm,
@@ -5890,6 +5911,7 @@ async def _restore_deleted_invoice_in_transaction(
         resource_type="invoice",
         resource_id=invoice_id,
         user=current_user,
+        firm_id=firm_id,
         details={
             "invoice_number": invoice.get("invoice_number"),
             "grand_total": invoice.get("grand_total"),

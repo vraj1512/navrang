@@ -159,6 +159,7 @@ async def create_advance(
                     resource_type="customer",
                     resource_id=customer_id,
                     user=current_user,
+                    firm_id=firm_id,
                     details={"source": "advance_money_walkin", "customer_name": customer_name},
                 )
             except Exception as audit_err:
@@ -210,6 +211,7 @@ async def create_advance(
             resource_type="advance",
             resource_id=entry_dict.get("id"),
             user=current_user,
+            firm_id=firm_id,
             details={
                 "customer_id": entry_dict.get("customer_id"),
                 "customer_name": entry_dict.get("customer_name"),
@@ -539,6 +541,7 @@ async def use_advance(
                 resource_type="advance",
                 resource_id=advance_id,
                 user=current_user,
+                firm_id=result.get("firm_id") or "NJ",
                 details={
                     "invoice_id": invoice_id,
                     "amount_used": amount_used,
@@ -698,6 +701,7 @@ async def permanently_delete_advance(
             resource_type="advance",
             resource_id=advance_id,
             user=current_user,
+            firm_id=advance_firm,
             details={
                 "customer_name": advance.get("customer_name"),
                 "customer_id": advance.get("customer_id"),
