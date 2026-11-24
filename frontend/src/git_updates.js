@@ -2902,7 +2902,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(trade): Navrang Trade — standalone full-screen family trading portal at /trade (dark terminal, live IST clock + market chips, family totals, MCX/equity tabs, alert feed, AI manager chat + morning/closing briefs, rule settings, account management), admin-only and read-only (v2.13.0)",commit:"6b030b98"},
     {type:"feat",title:"feat(trade): optional Hermes 24x7 trade-monitor scaffold in deploy/hermes-trade (disabled by default) — advisory-only agent container reading the secret-free agent-feed, 30-day admin token minting, Telegram briefs, DashScope PAYG provider template; never receives broker credentials (v2.13.0)",commit:"0acaa992"},
     {type:"feat",title:"feat(trade): 8 trading-discipline skills vendored from tradermonty/claude-trading-skills into the Hermes monitor (position sizing incl. MCX lots in INR, drawdown circuit-breaker, pre-trade discipline gate, trade journal, postmortems, performance coaching) — MIT attribution, advisory-only (v2.13.0)",commit:"0f304b23"},
-    {type:"feat",title:"feat(trade): gods-eye-view macro bridge — watch cycle auto-ingests world signals (USGS Chile/Peru copper-belt quakes, GDELT Gulf conflict for crude + gold safe-haven colour, GEV MCP Hormuz AIS tankers when running) with keyless direct-feed fallback, 6h TTL, never-raise; deploy/gev setup docs (v2.14.0)",commit:"pending"}
+    {type:"feat",title:"feat(trade): gods-eye-view macro bridge — watch cycle auto-ingests world signals (USGS Chile/Peru copper-belt quakes, GDELT Gulf conflict for crude + gold safe-haven colour, GEV MCP Hormuz AIS tankers when running) with keyless direct-feed fallback, 6h TTL, never-raise; deploy/gev setup docs (v2.14.0)",commit:"6110180e"}
   ]},
 ];
 export default GIT_UPDATES;
