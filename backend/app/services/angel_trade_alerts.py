@@ -221,7 +221,6 @@ async def process_alerts(accounts_with_snapshots: list, rules: Optional[dict] = 
                     skipped += 1
                     continue
                 doc = {
-                    "_id": uuid.uuid4().hex,
                     "dedupe_key": key,
                     **alert,
                     "created_at": get_ist_now_isoformat(),
@@ -230,7 +229,9 @@ async def process_alerts(accounts_with_snapshots: list, rules: Optional[dict] = 
                 # Upsert on dedupe_key: the newest alert replaces the old one
                 # so the feed shows the latest state, not a growing pile.
                 await getattr(_db(), ALERTS_COLLECTION).update_one(
-                    {"dedupe_key": key}, {"$set": doc}, upsert=True)
+                    {"dedupe_key": key},
+                    {"$set": doc, "$setOnInsert": {"_id": uuid.uuid4().hex}},
+                    upsert=True)
                 await notify_admins(
                     alert["title"], alert["body"], url="/trade",
                     ntype="angel_trade", tag=key,

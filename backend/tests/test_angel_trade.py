@@ -71,12 +71,16 @@ class FakeCollection:
         existing = await self.find_one(query)
         if existing is None and upsert:
             doc = dict(query)
+            doc.update(update.get("$setOnInsert") or {})
             doc.update(update.get("$set") or {})
             doc.setdefault("_id", query.get("_id") or query.get("dedupe_key"))
             self.docs[doc["_id"]] = doc
             return SimpleNamespace(matched_count=0)
         if existing is not None:
-            self.docs[existing["_id"]].update(update.get("$set") or {})
+            changes = update.get("$set") or {}
+            if "_id" in changes and changes["_id"] != existing["_id"]:
+                raise ValueError("MongoDB immutable _id cannot be changed")
+            self.docs[existing["_id"]].update(changes)
         return SimpleNamespace(matched_count=int(existing is not None))
 
     async def count_documents(self, query):
@@ -221,6 +225,9 @@ def test_process_alerts_fires_then_dedupes(env):
     env.alerts.docs[key_doc["_id"]]["created_at_epoch"] = time.time() - 7 * 3600
     third = run(alerts.process_alerts(entries, rules()))
     assert third["fired"] == 1
+    assert len(env.sent) == 2
+    assert len(env.alerts.docs) == 1
+    assert next(iter(env.alerts.docs.values()))["_id"] == key_doc["_id"]
 
 
 def test_process_alerts_never_raises(env, monkeypatch):
