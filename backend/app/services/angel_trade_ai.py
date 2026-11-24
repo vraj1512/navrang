@@ -177,9 +177,12 @@ async def _complete(messages: list, *, max_tokens: int = 2400,
     # Reasoning models (deepseek v4.1) spend completion tokens on
     # reasoning_content before the visible answer; a tight cap returns an
     # empty reply. Give them headroom — callers' caps describe the ANSWER.
+    # Observed in production 2026-11-24: a portfolio review burned ~1300
+    # reasoning tokens; +1500 headroom still returned empty on bigger
+    # contexts. 4000 covers reasoning while keeping the answer cap honest.
     request_cap = max_tokens
     if "deepseek" in provider["model"].lower():
-        request_cap = max_tokens + 1500
+        request_cap = max_tokens + 4000
     async with httpx.AsyncClient(timeout=CHAT_TIMEOUT, transport=transport) as client:
         response = await client.post(
             f"{provider['base_url']}/chat/completions",
