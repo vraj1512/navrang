@@ -296,7 +296,7 @@ export default function TradePortal() {
     if ((tab === 'commodities' || tab === 'equity') && cards.length && !Object.keys(details).length && !detailsLoading) {
       loadDetails(cards);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line
   }, [tab, cards.length]);
 
   const loadWorld = useCallback(async () => {
@@ -322,7 +322,7 @@ export default function TradePortal() {
 
   useEffect(() => {
     if (tab === 'settings' && overview && !rulesForm) setRulesForm({ ...rules });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line
   }, [tab, overview]);
 
   useEffect(() => {
