@@ -7,7 +7,7 @@ FastAPI dependencies for authentication and authorization.
 import logging
 from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
-from jose import JWTError
+from jwt import PyJWTError as JWTError  # PyJWT migration 2026-11-24 (was python-jose)
 
 from .utils.security import decode_token, hash_string, is_token_blacklisted
 from .database import get_database
