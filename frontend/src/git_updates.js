@@ -2900,7 +2900,8 @@ const GIT_UPDATES = [
   {date:"2026-11-24",updates:[
     {type:"feat",title:"feat(angel-one): multi-account SmartAPI monitor — all Angel One accounts on one admin dashboard (funds, holdings, positions, orders, combined P&L), encrypted PIN/TOTP/API-key vault, automatic TOTP login + hourly market-hours refresh, strictly read-only (v2.12.0)",commit:"66c474b8"},
     {type:"feat",title:"feat(trade): Navrang Trade — standalone full-screen family trading portal at /trade (dark terminal, live IST clock + market chips, family totals, MCX/equity tabs, alert feed, AI manager chat + morning/closing briefs, rule settings, account management), admin-only and read-only (v2.13.0)",commit:"6b030b98"},
-    {type:"feat",title:"feat(trade): optional Hermes 24x7 trade-monitor scaffold in deploy/hermes-trade (disabled by default) — advisory-only agent container reading the secret-free agent-feed, 30-day admin token minting, Telegram briefs, DashScope PAYG provider template; never receives broker credentials (v2.13.0)",commit:"0acaa992"}
+    {type:"feat",title:"feat(trade): optional Hermes 24x7 trade-monitor scaffold in deploy/hermes-trade (disabled by default) — advisory-only agent container reading the secret-free agent-feed, 30-day admin token minting, Telegram briefs, DashScope PAYG provider template; never receives broker credentials (v2.13.0)",commit:"0acaa992"},
+    {type:"feat",title:"feat(trade): 8 trading-discipline skills vendored from tradermonty/claude-trading-skills into the Hermes monitor (position sizing incl. MCX lots in INR, drawdown circuit-breaker, pre-trade discipline gate, trade journal, postmortems, performance coaching) — MIT attribution, advisory-only (v2.13.0)",commit:"0f304b23"}
   ]},
 ];
 export default GIT_UPDATES;
