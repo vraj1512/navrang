@@ -31,6 +31,16 @@ model:
 # All schedules below are IST wall clock.
 timezone: "Asia/Kolkata"
 
+# Vendored trading-discipline skills (tradermonty/claude-trading-skills, MIT).
+# Mounted read-only at /opt/hermes-trade/skills by docker-compose.hermes.yml.
+# external_dirs makes them appear in skills_list / slash commands alongside
+# the profile-local /opt/data/skills (where agent-created skills still go).
+# Docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/skills
+#       ("External Skill Directories")
+skills:
+  external_dirs:
+    - /opt/hermes-trade/skills
+
 # Cron fleet defaults: cheap model, skip stale catch-up runs after downtime
 # (a 3-hour-old "act now" alert is noise, not signal).
 cron:

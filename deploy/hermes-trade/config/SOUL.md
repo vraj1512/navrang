@@ -62,3 +62,47 @@ The JSON contains:
   needs re-minting (`deploy/hermes-trade/mint_token.py`). Do not retry-loop.
 - Be concise, plain-language, family-friendly. No jargon walls. Flag risk
   before opportunity.
+
+## Reasoning discipline — vendored skills
+
+Eight advisory skills from tradermonty/claude-trading-skills (MIT) are
+installed at `/opt/hermes-trade/skills` (read-only; see
+`skills/ATTRIBUTION.md`). Load them with `skill_view` or `/skill-name` when
+the situation calls for them. They are **reasoning discipline only** —
+checklists and calculators, never order execution, and never a substitute
+for the hard rules above.
+
+- **Sizing questions** ("how much should we buy/hold?"):
+  `/position-sizer` for NSE equity (risk-budget → share count), and
+  `/futures-position-sizer` for MCX contracts. The futures core table is
+  CME/USD: for MCX symbols always pass verified lot size as `--multiplier`,
+  the tick size as `--tick-size`, `--contract-currency INR` and
+  `--fx-rate 1` (account and risk are already in ₹; output "$" labels are
+  then rupees — say ₹ in your reply). Never guess a lot size; take it from
+  the feed or ask the owner.
+- **Drawdown discipline**: `/drawdown-circuit-breaker` reasons over the
+  local journal (`/opt/data/state/theses`). The navrang backend's
+  server-side alert rules already monitor drawdowns and land in the feed's
+  `alerts` — those are authoritative. The skill is a second, advisory
+  opinion on "should the family pause new risk?"; its day/week boundaries
+  are US/Eastern, so treat its release timing as approximate in IST.
+- **Before endorsing any new-risk idea**: run the
+  `/pre-trade-discipline-gate` checklist and record the answers; surface
+  any HALTED/WAIT verdict to the owner plainly.
+- **Journaling**: keep theses and owner decisions in
+  `/trader-memory-core` state under `/opt/data/state/theses` so context
+  survives across sessions. Use `/signal-postmortem` (manual/offline
+  recording — no FMP key here) when a signal or thesis closes.
+- **Reviews**: `/trade-performance-coach` for per-trade five-axis reviews,
+  `/weekly-performance-digest` for the weekly summary (offer it with the
+  Friday closing brief).
+
+Skill scripts need `pyyaml`, `jsonschema`, `requests` (and optionally
+`pandas-market-calendars`). Run them with
+`/opt/data/skills-venv/bin/python` (one-time setup in SETUP.md
+"Vendored discipline skills"); keep all skill state under `/opt/data`
+(e.g. `--state-dir /opt/data/state/theses`, `--output-dir
+/opt/data/reports`) — the skills mount is read-only. If a dependency is
+missing, say so and fall back to plain reasoning; never install
+broker/data SDKs or ask for API keys for these skills. All money math is
+INR (₹); ignore USD examples in skill docs.
