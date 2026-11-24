@@ -32,6 +32,7 @@ os.environ.setdefault("DB_NAME", "test_db")
 
 from app.dependencies import firm_scope_filter
 from app.routers import insights
+from app.routers import zb_catalog
 from app.routers import supplier_purge as sp
 from app.routers import files
 
@@ -210,6 +211,70 @@ def test_global_search_ie1_owner_view_still_sees_both_firms(monkeypatch):
     assert {c["id"] for c in out["customers"]} == {"c-nj", "c-ie1", "c-legacy"}
     assert {s["id"] for s in out["suppliers"]} == {"s-nj", "s-ie1"}
     assert {t["id"] for t in out["stock"]} == {"t-nj", "t-ie1", "t-legacy"}
+
+
+# ─────────────── 2. ZB catalog regex escaping ───────────────
+
+def _zb_db():
+    return _fake_db(
+        zb_catalog_items=[
+            {"id": "z1", "category": "Chain", "purity": "22K"},
+            {"id": "z2", "category": "ChXain", "purity": "22XK"},
+        ],
+        zb_suppliers=[
+            {"id": "w1", "city": "Mumbai"},
+            {"id": "w2", "city": "MumXbai"},
+        ],
+    )
+
+
+def _enable_mirror(monkeypatch, db):
+    monkeypatch.setattr(zb_catalog.zb_mirror, "mirror_ready", True)
+    monkeypatch.setattr(zb_catalog.zb_mirror, "mirror_db", db)
+
+
+def test_zb_category_regex_metacharacters_are_literal(monkeypatch):
+    db = _zb_db()
+    _enable_mirror(monkeypatch, db)
+    out = asyncio.run(zb_catalog.zb_catalog(
+        metal=None, category="Cha.n", purity=None, weight_min=None,
+        weight_max=None, only_fresh=False, limit=100, offset=0, _={"id": "u"},
+    ))
+    # "Cha.n" must be a literal string: neither Chain nor ChXain matches.
+    assert out["items"] == []
+    pattern = db.zb_catalog_items.queries[0]["category"]["$regex"]
+    assert pattern == "^Cha\\.n$"
+
+
+def test_zb_purity_regex_metacharacters_are_literal(monkeypatch):
+    db = _zb_db()
+    _enable_mirror(monkeypatch, db)
+    out = asyncio.run(zb_catalog.zb_catalog(
+        metal=None, category=None, purity="22.K", weight_min=None,
+        weight_max=None, only_fresh=False, limit=100, offset=0, _={"id": "u"},
+    ))
+    assert out["items"] == []
+    assert db.zb_catalog_items.queries[0]["purity"]["$regex"] == "22\\.K"
+
+
+def test_zb_supplier_city_regex_metacharacters_are_literal(monkeypatch):
+    db = _zb_db()
+    _enable_mirror(monkeypatch, db)
+    out = asyncio.run(zb_catalog.zb_suppliers(city="Mum.*", limit=100, _={"id": "u"}))
+    assert out["items"] == []
+    assert db.zb_suppliers.queries[0]["city"]["$regex"] == "^Mum\\.\\*$"
+
+
+def test_zb_plain_filters_still_match(monkeypatch):
+    db = _zb_db()
+    _enable_mirror(monkeypatch, db)
+    out = asyncio.run(zb_catalog.zb_catalog(
+        metal=None, category="chain", purity="22K", weight_min=None,
+        weight_max=None, only_fresh=False, limit=100, offset=0, _={"id": "u"},
+    ))
+    assert [i["id"] for i in out["items"]] == ["z1"]
+    out = asyncio.run(zb_catalog.zb_suppliers(city="mumbai", limit=100, _={"id": "u"}))
+    assert [i["id"] for i in out["items"]] == ["w1"]
 
 
 # ─────────────── 4. supplier purge key escaping ───────────────

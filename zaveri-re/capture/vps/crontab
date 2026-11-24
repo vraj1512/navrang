@@ -1,0 +1,2 @@
+# zb-capture Cron — run the flow ingest every 5 minutes (VPS, independent of Mac)
+*/5 * * * * cd /flows-app && FLOWS_DIR=/flows MONGO_URL=$MONGO_URL ZB_MIRROR_DB_NAME=navrang_zb_mirror python3 /app/ingest_flows.py >> /flows/ingest.log 2>&1
