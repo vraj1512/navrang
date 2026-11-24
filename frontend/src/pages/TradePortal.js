@@ -138,6 +138,99 @@ export const latestBrief = (briefs, kind) => {
   return list.reduce((best, b) => (String(b.generated_at) > String(best.generated_at) ? b : best));
 };
 
+// ---- History tab (GET /angel-trade/history) -------------------------------
+// Contract (backend app/services/angel_trade_history.py):
+// { days, snapshots: [{account_id, client_code, label, fetched_at,
+//   fetched_at_epoch, summary:{net,available_cash,day_pnl,holdings_value,
+//   holdings_pnl}, errors}], orders: [...], trades: [...] }
+// Filter param is account_id (the Mongo account id), never the label.
+
+const toFinite = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+// Snapshots -> FAMILY trend points, oldest first, for the sparklines. One
+// point per fetch cycle: accounts refreshed in the same cycle share an epoch
+// bucket (30s tolerance), and their summary values are summed. Rows with an
+// unparseable fetched_at or a non-numeric requested field are skipped.
+export const historySeries = (snapshots, field) => {
+  const buckets = new Map();
+  (Array.isArray(snapshots) ? snapshots : []).forEach((s) => {
+    const t = Date.parse(s?.fetched_at);
+    const v = toFinite(s?.summary?.[field]);
+    if (!Number.isFinite(t) || v === null) return;
+    const epoch = toFinite(s?.fetched_at_epoch) ?? t / 1000;
+    let key = null;
+    for (const k of buckets.keys()) {
+      if (Math.abs(k - epoch) <= 30) { key = k; break; }
+    }
+    if (key === null) { key = epoch; buckets.set(key, { t, v: 0 }); }
+    const b = buckets.get(key);
+    b.v += v;
+    b.t = Math.min(b.t, t);
+  });
+  return Array.from(buckets.values()).sort((a, b) => a.t - b.t);
+};
+
+// Pure SVG sparkline geometry in a 100x28 viewBox (preserveAspectRatio=none
+// stretches it; non-scaling-stroke keeps the line weight honest). A single
+// point renders as a flat midline; a constant series sits mid-height.
+export const sparklinePoints = (values, width = 100, height = 28, pad = 3) => {
+  const vals = (Array.isArray(values) ? values : []).map(Number).filter(Number.isFinite);
+  if (!vals.length) return { points: '', min: null, max: null };
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min;
+  const usable = height - pad * 2;
+  const step = vals.length > 1 ? width / (vals.length - 1) : 0;
+  const points = vals.map((v, i) => {
+    const x = vals.length > 1 ? i * step : width / 2;
+    const y = span > 0 ? pad + (1 - (v - min) / span) * usable : height / 2;
+    return `${Number(x.toFixed(2))},${Number(y.toFixed(2))}`;
+  }).join(' ');
+  return { points, min, max };
+};
+
+// Order status -> badge tone (Angel One statuses, case-insensitive).
+export const orderStatusClass = (status) => {
+  const s = String(status || '').toLowerCase();
+  if (s === 'complete' || s === 'traded') return 'complete';
+  if (s.includes('reject')) return 'rejected';
+  if (s.includes('cancel')) return 'cancelled';
+  if (s === 'open' || s.includes('pending') || s === 'trigger pending' || s === 'validation pending') return 'open';
+  return 'other';
+};
+
+// BUY/SELL side -> tone pill class.
+export const sideClass = (side) => {
+  const s = String(side || '').toUpperCase();
+  if (s === 'BUY') return 'buy';
+  if (s === 'SELL') return 'sell';
+  return '';
+};
+
+// Distinct {id, label} accounts across snapshots + orders + trades, sorted
+// by label, for the filter. The option VALUE is account_id (what the backend
+// filters on); the label is display-only.
+export const historyAccountOptions = (data) => {
+  const byId = new Map();
+  ['snapshots', 'orders', 'trades'].forEach((key) => {
+    (Array.isArray(data?.[key]) ? data[key] : []).forEach((r) => {
+      const id = r?.account_id;
+      if (typeof id !== 'string' || !id.trim()) return;
+      if (byId.has(id)) return;
+      const rawLabel = key === 'snapshots' ? r?.label : r?.account_label;
+      const label = (typeof rawLabel === 'string' && rawLabel.trim())
+        ? rawLabel.trim()
+        : (r?.client_code || id);
+      byId.set(id, { id, label });
+    });
+  });
+  return Array.from(byId.values()).sort((a, b) => a.label.localeCompare(b.label));
+};
+
 const fmtTime = (iso) => {
   if (!iso) return '';
   try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }); } catch { return String(iso); }
@@ -150,6 +243,7 @@ const TABS = [
   ['commodities', 'Commodities'],
   ['equity', 'Equity'],
   ['world', 'World'],
+  ['history', 'History'],
   ['alerts', 'Alerts'],
   ['ai', 'AI Manager'],
   ['settings', 'Settings'],
@@ -176,8 +270,8 @@ const RULE_TOGGLES = [
   ['ai_watch', 'AI watch suggestions'],
 ];
 
-const Metric = ({ label, value, valueClass = '' }) => (
-  <div className="tp-metric">
+const Metric = ({ label, value, valueClass = '', hero = false }) => (
+  <div className={`tp-metric${hero ? ' hero' : ''}`}>
     <div className="tp-metric-label">{label}</div>
     <div className={`tp-metric-value tp-num ${valueClass}`}>{value}</div>
   </div>
@@ -190,6 +284,38 @@ const HealthPill = ({ account }) => {
       {h.tone === 'ok' ? <CheckCircle2 size={14} /> : h.tone === 'err' ? <AlertTriangle size={14} /> : null}
       {h.label}
     </span>
+  );
+};
+
+// Pure-SVG trend sparkline (no chart library). Coloured by the latest value
+// for P&L series; holdings value stays cobalt. Zero baseline when it crosses.
+const Sparkline = ({ title, values, latest, colorBySign = false }) => {
+  const { points, min, max } = sparklinePoints(values);
+  const latestNum = toFinite(latest);
+  const lineTone = colorBySign && latestNum !== null ? (latestNum > 0 ? 'pos' : latestNum < 0 ? 'neg' : '') : '';
+  const span = min !== null && max !== null && max > min ? max - min : 0;
+  const zeroY = span > 0 ? 3 + (1 - (0 - min) / span) * 22 : null;
+  const showZero = zeroY !== null && min < 0 && max > 0;
+  return (
+    <div className="tp-spark-card">
+      <div className="tp-spark-head">
+        <span className="tp-spark-title">{title}</span>
+        <span className={`tp-spark-latest tp-num ${colorBySign ? pnlClass(latestNum) : ''}`}>{inr(latestNum)}</span>
+      </div>
+      {points ? (
+        <svg className="tp-spark-svg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img"
+          aria-label={`${title} trend, ${values.length} snapshot(s)`}>
+          {showZero && <line className="tp-spark-zero" x1="0" x2="100" y1={zeroY} y2={zeroY} />}
+          <polyline className={`tp-spark-line ${lineTone}`} points={points} />
+        </svg>
+      ) : <div className="tp-spark-empty">Not enough snapshots yet.</div>}
+      {min !== null && (
+        <div className="tp-spark-range tp-num">
+          <span>low {inr(min)}</span>
+          <span>high {inr(max)}</span>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -230,6 +356,14 @@ export default function TradePortal() {
   const [worldLoading, setWorldLoading] = useState(false);
   const [worldError, setWorldError] = useState('');
   const worldFetchedRef = useRef(false);
+
+  // History tab — snapshots trend + orders + trades, fetched lazily.
+  const [historyData, setHistoryData] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [historyAccount, setHistoryAccount] = useState('');
+  const [historyAccounts, setHistoryAccounts] = useState([]); // known labels, kept across filtered fetches
+  const historyFetchedRef = useRef(false);
 
   // AI manager state — chat history lives in component state only.
   const [messages, setMessages] = useState([]);
@@ -319,6 +453,38 @@ export default function TradePortal() {
       loadWorld();
     }
   }, [tab, loadWorld]);
+
+  const loadHistory = useCallback(async (accountId = '') => {
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const opts = { timeout: 20000 };
+      if (accountId) opts.params = { account_id: accountId };
+      const res = await get('/angel-trade/history', opts);
+      const data = res.data || {};
+      setHistoryData(data);
+      // A filtered response only carries one account's rows; merge so the
+      // dropdown keeps every known member selectable.
+      setHistoryAccounts((prev) => {
+        const byId = new Map(prev.map((a) => [a.id, a]));
+        historyAccountOptions(data).forEach((a) => { if (!byId.has(a.id)) byId.set(a.id, a); });
+        return Array.from(byId.values()).sort((a, b) => a.label.localeCompare(b.label));
+      });
+    } catch (err) {
+      setHistoryError(err.sanitizedMessage || err.message || 'Could not load trade history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  // Fetch history the first time the History tab opens (lazy, like World).
+  useEffect(() => {
+    if (tab === 'history' && !historyFetchedRef.current) {
+      historyFetchedRef.current = true;
+      loadHistory(historyAccount);
+    }
+    // eslint-disable-next-line
+  }, [tab, loadHistory]);
 
   useEffect(() => {
     if (tab === 'settings' && overview && !rulesForm) setRulesForm({ ...rules });
@@ -532,6 +698,47 @@ export default function TradePortal() {
     }],
   ];
 
+  // History tables — orders and trades from GET /angel-trade/history.
+  const historyOrders = Array.isArray(historyData?.orders) ? historyData.orders : [];
+  const historyTrades = Array.isArray(historyData?.trades) ? historyData.trades : [];
+  const historySnapshots = Array.isArray(historyData?.snapshots) ? historyData.snapshots : [];
+  const dayPnlSeries = historySeries(historySnapshots, 'day_pnl');
+  const holdingsSeries = historySeries(historySnapshots, 'holdings_value');
+  const accountOptions = historyAccounts;
+
+  const sidePill = (side) => {
+    const cls = sideClass(side);
+    const text = String(side || '—').toUpperCase();
+    return cls ? <span className={`tp-side ${cls}`}>{text}</span> : text;
+  };
+
+  const orderCols = [
+    ['Account', (o) => o.account_label || o.client_code || '—'],
+    ['Symbol', (o) => o.tradingsymbol || '—'],
+    ['Side', (o) => sidePill(o.transactiontype)],
+    ['Qty', (o) => o.quantity ?? '—', true],
+    ['Price', (o) => inr(o.price, 2), true],
+    ['Avg', (o) => inr(o.averageprice, 2), true],
+    ['Status', (o) => (
+      <>
+        <span className={`tp-order-status ${orderStatusClass(o.status)}`}>{o.status || '—'}</span>
+        {o.text && <span className="tp-order-text">{o.text}</span>}
+      </>
+    )],
+    ['Exch', (o) => o.exchange || '—'],
+    ['Time', (o) => <span className="tp-num">{fmtTime(o.updatetime || o.ordertime) || '—'}</span>],
+  ];
+  const tradeCols = [
+    ['Account', (t) => t.account_label || '—'],
+    ['Symbol', (t) => t.tradingsymbol || '—'],
+    ['Side', (t) => sidePill(t.transactiontype)],
+    ['Fill qty', (t) => t.fillsize ?? '—', true],
+    ['Fill price', (t) => inr(t.fillprice, 2), true],
+    ['Exch', (t) => t.exchange || '—'],
+    ['Fill time', (t) => <span className="tp-num">{fmtTime(t.filltime) || '—'}</span>],
+    ['Order id', (t) => <span className="tp-num">{t.orderid || '—'}</span>],
+  ];
+
   const accountCards = (withActions) => (
     <div className="tp-cards">
       {cards.map(({ account, snapshot }) => {
@@ -655,7 +862,7 @@ export default function TradePortal() {
             {tab === 'overview' && (
               <>
                 <div className="tp-totals">
-                  <Metric label="Family net" value={inr(totals.net)} />
+                  <Metric label="Family net" value={inr(totals.net)} hero />
                   <Metric label="Available cash" value={inr(totals.available_cash)} />
                   <Metric label="Day P&L" value={inr(totals.day_pnl)} valueClass={pnlClass(totals.day_pnl)} />
                   <Metric label="Holdings value" value={inr(totals.holdings_value)} />
@@ -748,6 +955,68 @@ export default function TradePortal() {
                   </div>
                 )}
                 {worldLoading && !worldData && <div className="tp-empty">Loading world signals…</div>}
+              </>
+            )}
+
+            {tab === 'history' && (
+              <>
+                <div className="tp-panel tp-toolbar">
+                  <span className="tp-hint">
+                    {historyLoading ? 'Loading trade history…' : 'Family trade history: snapshot trend, orders and fills. Read-only.'}
+                  </span>
+                  <div className="tp-history-controls tp-push">
+                    <label className="tp-history-filter">
+                      <span className="tp-label">Account</span>
+                      <select className="tp-select" value={historyAccount}
+                        onChange={(e) => { setHistoryAccount(e.target.value); loadHistory(e.target.value); }}
+                        disabled={historyLoading}>
+                        <option value="">All accounts</option>
+                        {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                        {historyAccount && !accountOptions.some((a) => a.id === historyAccount) && (
+                          <option value={historyAccount}>{historyAccount}</option>
+                        )}
+                      </select>
+                    </label>
+                    <button className="tp-btn small" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>
+                      <RefreshCw size={14} className={historyLoading ? 'tp-spin' : ''} /> Refresh
+                    </button>
+                  </div>
+                </div>
+                {historyError && (
+                  <div className="tp-banner error">
+                    <AlertTriangle size={14} /> <span>{historyError}</span>
+                    <button className="tp-btn small tp-push" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>Retry</button>
+                  </div>
+                )}
+                {historyLoading && !historyData && <div className="tp-empty">Loading trade history…</div>}
+                {historyData && (
+                  <>
+                    <div className="tp-panel">
+                      <h3>Family trend ({historySnapshots.length} snapshot{historySnapshots.length === 1 ? '' : 's'})</h3>
+                      <div className="tp-spark-grid">
+                        <Sparkline title="Day P&L" values={dayPnlSeries.map((p) => p.v)}
+                          latest={dayPnlSeries.length ? dayPnlSeries[dayPnlSeries.length - 1].v : null} colorBySign />
+                        <Sparkline title="Holdings value" values={holdingsSeries.map((p) => p.v)}
+                          latest={holdingsSeries.length ? holdingsSeries[holdingsSeries.length - 1].v : null} />
+                      </div>
+                      {dayPnlSeries.length > 0 && (
+                        <div className="tp-world-note">
+                          {fmtTime(new Date(dayPnlSeries[0].t).toISOString())} — {fmtTime(new Date(dayPnlSeries[dayPnlSeries.length - 1].t).toISOString())} IST
+                        </div>
+                      )}
+                    </div>
+                    <div className="tp-panel">
+                      <h3>Orders ({historyOrders.length})</h3>
+                      <Table rows={historyOrders} cols={orderCols}
+                        empty={historyLoading ? 'Loading…' : 'No orders recorded yet.'} />
+                    </div>
+                    <div className="tp-panel">
+                      <h3>Trades ({historyTrades.length})</h3>
+                      <Table rows={historyTrades} cols={tradeCols}
+                        empty={historyLoading ? 'Loading…' : 'No fills recorded yet.'} />
+                    </div>
+                  </>
+                )}
               </>
             )}
 

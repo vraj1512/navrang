@@ -165,9 +165,9 @@ function BusinessDashboardRoute() {
   return <Dashboard />;
 }
 
-// The family trade portal is served ONLY from nj.zexus.co (private ERP
-// domain). On the public jewellery site, /trade hard-redirects there
-// before any auth or portal code runs.
+// The family trade portal lives on trade.zexus.co (nj.zexus.co stays a
+// working alias). On the public jewellery site, /trade hard-redirects to
+// the trade domain before any auth or portal code runs.
 function TradePortalGate() {
   if (isPublicSiteHost(window.location.hostname)) {
     window.location.replace(`${TRADE_PORTAL_ORIGIN}/trade`);
@@ -247,7 +247,7 @@ function App() {
                         }
                       />
 
-                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, nj.zexus.co only) */}
+                      {/* Navrang Trade — standalone full-screen family trading portal (admin only, trade.zexus.co) */}
                       <Route
                         path="/trade"
                         element={<TradePortalGate />}

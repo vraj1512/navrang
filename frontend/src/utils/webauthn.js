@@ -23,11 +23,31 @@ export const isWebAuthnSupported = () => {
 };
 
 /**
+ * Whether THIS origin can use passkeys. The backend pins WEBAUTHN_RP_ID to
+ * nj.zexus.co; WebAuthn only allows the RP ID itself or its subdomains, so
+ * trade.zexus.co (a sibling, not a subdomain) can never verify a passkey.
+ * Gate every enrollment/sign-in affordance on this so users on the trade
+ * domain get an honest password-only flow instead of a doomed Face ID popup.
+ * Localhost dev keeps working (the backend's dev RP ID is localhost).
+ */
+export const isWebAuthnRpHost = (hostname) => {
+  const host = String(hostname || '').trim().toLowerCase();
+  if (!host) return false;
+  return host === 'nj.zexus.co'
+    || host.endsWith('.nj.zexus.co')
+    || host === 'localhost'
+    || host === '127.0.0.1';
+};
+
+/**
  * Check if platform authenticator (biometrics) is available
  * @returns {Promise<boolean>} True if platform authenticator is available
  */
 export const isPlatformAuthenticatorAvailable = async () => {
   if (!isWebAuthnSupported()) {
+    return false;
+  }
+  if (!isWebAuthnRpHost(window.location.hostname)) {
     return false;
   }
 
@@ -74,6 +94,12 @@ export const registerBiometric = async (deviceName = null) => {
       return {
         success: false,
         error: 'Biometric authentication is not supported on this browser. Please try using Chrome, Safari, or Edge.'
+      };
+    }
+    if (!isWebAuthnRpHost(window.location.hostname)) {
+      return {
+        success: false,
+        error: 'Device lock can only be set up on nj.zexus.co — passkeys are tied to that domain. Sign in there once to enable it.'
       };
     }
 

@@ -164,3 +164,97 @@ When generating APP screens for this system:
 - Domain: jewellery ERP — POS billing, invoice list, customer + supplier gold
   ledgers, orders, advances/installments, cash flow, dashboards. Users: shop
   owner + staff, on phones mid-sale, many times a day.
+
+---
+
+# Navrang Trade Portal — Design System (Meta language, dark terminal edition)
+
+> Scope: **ONLY** `frontend/src/pages/TradePortal.{js,css}` (the standalone
+> family trading portal at `/trade`). The ERP sections above do not apply
+> here and this section does not change any ERP screen. The Trade portal is
+> deliberately a different product surface: a professional dark trading
+> terminal, not the boutique cream/gold ERP.
+
+## 1. Source language & adaptation
+
+Adapted from Meta's design system (VoltAgent/awesome-design-md), remapped for
+a dark canvas. We borrow Meta's *structure* — cobalt primary, pill geometry,
+generous card rounding, tight three-tier type, hairline data surfaces — not
+its light palette. Financial semantics stay terminal-standard: green profit,
+red loss, amber attention. Binance's table discipline (tabular numerals,
+right-aligned numeric columns, quiet row hairlines) informs the tables only.
+
+## 2. Color tokens (all scoped as `--tp-*` under `.trade-portal`)
+
+| Token | Value | Role | Meta origin |
+|---|---|---|---|
+| `--tp-bg` | `#0a1317` | Page canvas (ink-deep) | Meta ink family, deepened |
+| `--tp-panel` | `#121c24` | Card / panel surface | elevated dark ink |
+| `--tp-panel-2` | `#16202a` | Inset / hover surface | elevated dark ink +1 |
+| `--tp-panel-3` | `#1c2833` | Pressed / active chip | elevated dark ink +2 |
+| `--tp-border` | `#26323d` | Hairline | `#ced0d4` darkened |
+| `--tp-border-soft` | `#1d2833` | Quiet hairline (rows, cards) | `#dee3e9` darkened |
+| `--tp-text` | `#e8edf2` | Primary text (14.9:1 on canvas) | — |
+| `--tp-dim` | `#a6b4c2` | Secondary text (≥8:1 on panel) | — |
+| `--tp-faint` | `#8b9aab` | Captions (≥6:1 on panel; AA floor) | — |
+| `--tp-cobalt` | `#0064E0` | Primary button fill ONLY | Meta primary |
+| `--tp-cobalt-deep` | `#0457CB` | Primary pressed | Meta pressed |
+| `--tp-accent` | `#4596ff` | Links, focus rings, accents (AA on dark) | cobalt lifted |
+| `--tp-cobalt-soft` | `rgba(0,145,255,.15)` | Callout/user-bubble tint | Meta soft cobalt |
+| `--tp-green` | `#4ac26b` | Profit text (AA on dark) | `#31A24C` lifted |
+| `--tp-red` | `#ff5c74` | Loss text (AA on dark) | `#E41E3F` lifted |
+| `--tp-amber` | `#F2A918` | Attention (AA on dark as-is) | Meta attention |
+
+Rule: Meta's raw `#31A24C`/`#E41E3F` fail AA as *text* on this canvas, so they
+are used as pill **background tints** (16% alpha) while the lifted variants
+carry the text. Every body-text token is ≥4.5:1 against its surface.
+
+## 3. Typography
+
+- Font stack: `system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+  Arial, sans-serif`. No font downloads, no Optimistic VF.
+- Three tiers: caption 12px / dense body 13px / body 14px, then subtitle 18px
+  and heading 24px reserved for card titles and the hero total.
+- Body tracking `-0.01em`, headings `-0.02em` (Meta's snug setting).
+- **All financial figures** use `.tp-num`: `ui-monospace` stack +
+  `font-variant-numeric: tabular-nums`, tracking reset to 0.
+- Totals strip: uppercase 12px/700 labels with `0.04em` tracking; the Family
+  net card is the hero (24px/700 value, gradient surface, full-width on
+  mobile). Other metrics 18px/600.
+
+## 4. Geometry & interaction
+
+- Pills (`border-radius: 999px`): every button, tab, chip, badge, suggestion.
+  Active tab is an inverted ink-on-light pill, not an underline.
+- Cards 20px radius, panels 24px, inputs/modals-banners 12px.
+- Primary action = solid cobalt pill with white text; secondary = bordered
+  dark pill; danger = transparent pill, red border/text.
+- Focus: 2px `--tp-accent` outline with 2px offset on all interactive
+  elements (`:focus-visible`); inputs get border + 1px ring.
+- Motion: 150ms ease-out color/background transitions only; spinner for
+  loading; `prefers-reduced-motion` honored.
+- Touch: all interactive targets ≥44px under 640px viewport.
+
+## 5. Data surfaces
+
+- Tables: no zebra striping. Sticky uppercase header row on `--tp-panel-2`,
+  1px `--tp-border-soft` row hairlines, hover tint, right-aligned `.tp-num`
+  columns, wrap-scroller capped at 60vh.
+- Status badges: tinted pill (16% semantic color bg + AA-lifted text):
+  login pills, BUY/SELL side, order status (complete=green,
+  rejected/cancelled=red, open/pending=amber, unknown=neutral).
+- Severity rails: alerts and world cards keep a 3px left border
+  (red/amber/cobalt) — severity reads at a glance without shouting.
+- History trend sparklines: pure SVG polyline in a 100×28 viewBox,
+  `preserveAspectRatio="none"` + `vector-effect: non-scaling-stroke`;
+  P&L line colored by latest sign, holdings line cobalt; dashed zero
+  baseline only when the series crosses zero. No chart library.
+
+## 6. Invariants
+
+- Everything stays scoped under `.trade-portal`; the ERP theme is untouched.
+- Read-only advisory language everywhere: no order placement affordances.
+- Existing `tp-*` class names and exported helpers are API — do not rename.
+- History data comes from `GET /angel-trade/history`
+  (`{snapshots, orders, trades, account?}`); empty/error states must be
+  graceful (backend may lag the frontend).
