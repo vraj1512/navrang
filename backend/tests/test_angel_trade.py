@@ -669,14 +669,51 @@ def combined_transport(gev_up=True, **direct_kw):
 
 def test_gev_independent_failures_and_unavailable():
     only_quakes = run(macro.fetch_gev_signals(transport=gev_transport(vessels_ok=False)))
-    assert [s["symbol"] for s in only_quakes] == ["COPPER"]
+    assert not only_quakes["vessels_ok"] and only_quakes["quakes_ok"]
+    assert [s["symbol"] for s in only_quakes["signals"]] == ["COPPER"]
     only_vessels = run(macro.fetch_gev_signals(transport=gev_transport(quakes_ok=False)))
-    assert [s["symbol"] for s in only_vessels] == ["CRUDEOIL"]
+    assert only_vessels["vessels_ok"] and not only_vessels["quakes_ok"]
+    assert [s["symbol"] for s in only_vessels["signals"]] == ["CRUDEOIL"]
 
     def unavailable(request):
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1,
             "result": {"isError": True, "structuredContent": {"error": "unavailable"}}})
-    assert run(macro.fetch_gev_signals(transport=httpx.MockTransport(unavailable))) is None
+    result = run(macro.fetch_gev_signals(transport=httpx.MockTransport(unavailable)))
+    assert result == {"signals": [], "vessels_ok": False, "quakes_ok": False}
+
+
+def test_partial_gev_fallback_avoids_duplicate_feeds(env):
+    direct = direct_transport()
+    for vessels_ok, quakes_ok, expected_host, expected_kinds in [
+        (False, True, "api.gdeltproject.org", {"mining_belt_earthquake", "gulf_conflict_coverage", "safe_haven_conflict_colour"}),
+        (True, False, "earthquake.usgs.gov", {"hormuz_tanker_traffic", "mining_belt_earthquake"}),
+    ]:
+        gev = gev_transport(vessels_ok=vessels_ok, quakes_ok=quakes_ok)
+        hosts = []
+        def handler(request):
+            if request.url.path == "/mcp":
+                return gev.handle_request(request)
+            hosts.append(request.url.host)
+            return direct.handle_request(request)
+        status = run(_REAL_MACRO_BRIDGE(transport=httpx.MockTransport(handler)))
+        assert status["source"] == "gev+direct-feeds"
+        assert hosts == [expected_host]
+        kinds = [s["kind"] for s in database.db.angel_trade_macro.docs["latest"]["signals"]]
+        assert set(kinds) == expected_kinds
+        assert len(kinds) == len(set(kinds))
+
+
+def test_valid_empty_gev_quakes_do_not_trigger_fallback(env):
+    gev = gev_transport()
+    def handler(request):
+        if request.url.path != "/mcp":
+            raise AssertionError("valid empty data must not trigger fallback")
+        body = json.loads(request.content)
+        if body["params"]["name"] == "get_earthquakes":
+            return httpx.Response(200, json={"result": {"structuredContent": {"rows": [], "total": 0}}})
+        return gev.handle_request(request)
+    status = run(_REAL_MACRO_BRIDGE(transport=httpx.MockTransport(handler)))
+    assert status == {"source": "gev", "signals": 1, "saved": True}
 
 
 def test_bridge_prefers_gev(env):

@@ -87,7 +87,8 @@ async def _gev_call(client: httpx.AsyncClient, tool: str, args: dict) -> Optiona
     result = body.get("result") or {}
     if result.get("isError"):
         return None
-    return result.get("structuredContent") or None
+    data = result.get("structuredContent")
+    return data if isinstance(data, dict) else None
 
 
 def signals_from_gev(vessels: Optional[dict], quakes: Optional[dict]) -> list:
@@ -124,8 +125,8 @@ def signals_from_gev(vessels: Optional[dict], quakes: Optional[dict]) -> list:
     return signals
 
 
-async def fetch_gev_signals(transport: Optional[httpx.AsyncBaseTransport] = None) -> Optional[list]:
-    """GEV MCP path. None = GEV unreachable (caller falls back to direct)."""
+async def fetch_gev_signals(transport: Optional[httpx.AsyncBaseTransport] = None) -> dict:
+    """Return signals and per-feed availability, including valid empty feeds."""
     try:
         async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS,
                                      transport=transport) as client:
@@ -141,12 +142,19 @@ async def fetch_gev_signals(transport: Optional[httpx.AsyncBaseTransport] = None
                     logging.info("[AngelMacro] GEV %s unavailable: %s", tool, exc)
                     results.append(None)
             vessels, quakes = results
-        if vessels is None and quakes is None:
-            return None
-        return signals_from_gev(vessels, quakes)
+        vessel_data = (vessels or {}).get("data") or vessels or {}
+        quake_data = (quakes or {}).get("data") or quakes or {}
+        vessels_ok = (isinstance(vessel_data, dict)
+                      and vessel_data.get("freshness") == "current"
+                      and type(vessel_data.get("total")) is int
+                      and vessel_data["total"] >= 0)
+        quakes_ok = isinstance(quake_data, dict) and isinstance(quake_data.get("rows"), list)
+        return {"signals": signals_from_gev(vessels if vessels_ok else None,
+                                            quakes if quakes_ok else None),
+                "vessels_ok": vessels_ok, "quakes_ok": quakes_ok}
     except Exception as exc:
         logging.info("[AngelMacro] GEV MCP unavailable (%s); using direct feeds", exc)
-        return None
+        return {"signals": [], "vessels_ok": False, "quakes_ok": False}
 
 
 # ------------------------------------------------------------ direct feeds
@@ -197,25 +205,28 @@ def signals_from_gdelt(payload: dict) -> list:
     return signals
 
 
-async def fetch_direct_signals(transport: Optional[httpx.AsyncBaseTransport] = None) -> list:
+async def fetch_direct_signals(transport: Optional[httpx.AsyncBaseTransport] = None,
+                               *, usgs: bool = True, gdelt: bool = True) -> list:
     """Keyless USGS + GDELT fallback. Each feed fails independently."""
     signals = []
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS,
                                  transport=transport,
                                  follow_redirects=True) as client:
         try:
-            resp = await client.get(USGS_DAY_URL)
-            resp.raise_for_status()
-            signals.extend(signals_from_usgs(resp.json()))
+            if usgs:
+                resp = await client.get(USGS_DAY_URL)
+                resp.raise_for_status()
+                signals.extend(signals_from_usgs(resp.json()))
         except Exception as exc:
             logging.info("[AngelMacro] USGS feed skipped: %s", exc)
         try:
-            resp = await client.get(GDELT_DOC_URL, params={
-                "query": GDELT_QUERY, "mode": "artlist", "format": "json",
-                "maxrecords": "50", "timespan": "1d", "sort": "datedesc",
-            })
-            resp.raise_for_status()
-            signals.extend(signals_from_gdelt(resp.json()))
+            if gdelt:
+                resp = await client.get(GDELT_DOC_URL, params={
+                    "query": GDELT_QUERY, "mode": "artlist", "format": "json",
+                    "maxrecords": "50", "timespan": "1d", "sort": "datedesc",
+                })
+                resp.raise_for_status()
+                signals.extend(signals_from_gdelt(resp.json()))
         except Exception as exc:
             logging.info("[AngelMacro] GDELT feed skipped: %s", exc)
     return signals
@@ -230,11 +241,16 @@ async def run_macro_bridge(transport: Optional[httpx.AsyncBaseTransport] = None)
 
     status = {"source": None, "signals": 0, "saved": False}
     try:
-        signals = await fetch_gev_signals(transport=transport)
+        gev = await fetch_gev_signals(transport=transport)
+        signals = gev["signals"]
+        missing_vessels = not gev["vessels_ok"]
+        missing_quakes = not gev["quakes_ok"]
         source = "gev"
-        if signals is None:
-            signals = await fetch_direct_signals(transport=transport)
-            source = "direct-feeds"
+        if missing_vessels or missing_quakes:
+            signals += await fetch_direct_signals(transport=transport,
+                                                  usgs=missing_quakes,
+                                                  gdelt=missing_vessels)
+            source = "direct-feeds" if missing_vessels and missing_quakes else "gev+direct-feeds"
         signals = (signals or [])[:MAX_SIGNALS]
         status.update(source=source, signals=len(signals))
         if signals:
