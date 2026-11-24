@@ -15,7 +15,16 @@ from app.models.customer import Customer, CustomerCreate, SalesEntry, SalesEntry
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import require_role, require_customer_access, session_firm, firm_scope_filter
+from app.dependencies import (
+    require_role,
+    require_customer_access,
+    verify_firm_access,
+    firm_scope_filter,
+    session_firm,
+    ie1_only_customer_ids,
+    ie1_only_customer_guard,
+    and_query,
+)
 from app.utils.security import sanitize_mongodb_input
 from app.services.customer_families import family_suggestions, normalize_phone, surname_of
 from app.services import merge_undo
@@ -163,7 +172,12 @@ async def get_customers(
     paginator silently truncated the directory at 100 rows (Ramiz Chandi,
     Sep 2026: alphabetically #198 with live bills, invisible in search).
     """
-    
+    firm_id = session_firm(firm_id, request)
+    # IE1-only customers (transacted only with IE1) must not appear in the NJ
+    # directory or its search — their identity is IE1 data even though the
+    # customers collection itself is shared.
+    ie1_only_ids = await ie1_only_customer_ids() if firm_id != "IE1" else []
+
     # SECURITY FIX #15: Audit log for sensitive customer data access
     await create_audit_log(
         action="view",
@@ -175,6 +189,8 @@ async def get_customers(
     
     # Soft delete: Filter out deleted customers
     query = {} if include_deleted else {"deleted_at": None}
+    if ie1_only_ids:
+        query = and_query(query, ie1_only_customer_guard(ie1_only_ids))
 
     if search:
         # P0-3 FIX: Escape regex special characters to prevent NoSQL injection
@@ -221,11 +237,8 @@ async def get_customers(
     cust_names = [c.get("name") for c in result["items"] if c.get("name")]
     cust_phones = [c.get("contact") for c in result["items"] if c.get("contact")]
 
-    # Build firm filter for invoice queries
-    if firm_id == "NJ":
-        inv_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
-    else:
-        inv_firm_filter = {"firm_id": firm_id}
+    # Build firm filter for invoice queries (canonical helper; IE1 = owner-wide)
+    inv_firm_filter = firm_scope_filter(firm_id)
 
     # Invoice totals: match by customer_id OR by name/phone (older invoices), scoped to firm.
     # IMPORTANT: use $and to combine inv_firm_filter (which contains its own $or) with the
@@ -344,10 +357,15 @@ def _family_has_address(members) -> bool:
 
 @router.get("/customers/families")
 async def list_families(
+    request: Request,
     family_id: Optional[str] = Query(None, max_length=64),
     _: dict = Depends(require_customer_access),
 ):
     """Linked households, one row per family_id, plus the unlinked count."""
+    # IE1-only customers are invisible to NJ sessions (audit L4).
+    ie1_guard = ie1_only_customer_guard(
+        [] if session_firm(None, request) == "IE1" else await ie1_only_customer_ids()
+    )
     projection = {
         "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
         "address": 1, "city": 1, "village": 1, "religion": 1, "caste": 1,
@@ -355,7 +373,7 @@ async def list_families(
     }
     groups = {}
     unlinked = 0
-    async for doc in database.db.customers.find({"deleted_at": None}, projection):
+    async for doc in database.db.customers.find(and_query({"deleted_at": None}, ie1_guard), projection):
         customer_family_id = doc.get("family_id")
         if not customer_family_id:
             unlinked += 1
@@ -387,13 +405,16 @@ async def list_families(
 
 
 @router.get("/customers/families/suggestions")
-async def family_link_suggestions(_: dict = Depends(require_customer_access)):
+async def family_link_suggestions(request: Request, _: dict = Depends(require_customer_access)):
     """Possible households for a human to confirm. Reads only."""
+    ie1_guard = ie1_only_customer_guard(
+        [] if session_firm(None, request) == "IE1" else await ie1_only_customer_ids()
+    )
     projection = {
         "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
         "address": 1, "city": 1, "village": 1, "family_id": 1,
     }
-    customers = [doc async for doc in database.db.customers.find({"deleted_at": None}, projection)]
+    customers = [doc async for doc in database.db.customers.find(and_query({"deleted_at": None}, ie1_guard), projection)]
     return {"suggestions": family_suggestions(customers)}
 
 
@@ -571,6 +592,7 @@ async def customer_directory(
     direction: str = "asc",
     page: int = 1,
     page_size: int = 50,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_customer_access),
 ):
     """Paged customer ledger with saved views, tags and derived source marks.
@@ -578,6 +600,12 @@ async def customer_directory(
     Kept separate from /customers so the old directory and the classic page keep
     their exact response shape while this one carries the extra fields.
     """
+    firm_id = session_firm(firm_id, request)
+    # IE1-only customers are invisible to NJ sessions, in rows AND facet counts
+    # (audit L4) — a facet total that includes them still discloses IE1 volume.
+    ie1_guard = ie1_only_customer_guard(
+        [] if firm_id == "IE1" else await ie1_only_customer_ids()
+    )
     family_no_address_ids = None
     if view == "family_no_address":
         family_no_address_ids = await _families_without_address()
@@ -585,6 +613,7 @@ async def customer_directory(
         query["family_id"] = {"$in": family_no_address_ids}
     else:
         query = build_directory_query(q=q, view=view, city=city, tag=tag)
+    query = and_query(query, ie1_guard)
 
     sort_field = DIRECTORY_SORTS.get(sort, "name")
     sort_order = -1 if str(direction).lower() == "desc" else 1
@@ -605,7 +634,7 @@ async def customer_directory(
     family_sizes = {}
     if family_ids:
         async for row in database.db.customers.aggregate([
-            {"$match": {"family_id": {"$in": family_ids}, "deleted_at": None}},
+            {"$match": and_query({"family_id": {"$in": family_ids}, "deleted_at": None}, ie1_guard)},
             {"$group": {"_id": "$family_id", "count": {"$sum": 1}}},
         ]):
             family_sizes[row["_id"]] = row["count"]
@@ -631,7 +660,7 @@ async def customer_directory(
         )
 
     items = [Customer(**doc).dict() for doc in raw_items]
-    firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_filter = firm_scope_filter(firm_id)
     inv_by_id, inv_by_name, inv_by_phone = {}, {}, {}
     async for row in database.db.invoices.aggregate([
         {"$match": {"$and": [
@@ -682,41 +711,39 @@ async def customer_directory(
             if item.get("pan"):
                 item["pan"] = _mask_pii(item["pan"], keep_last=4)
 
-    base = {"deleted_at": None}
+    # Facets describe only the customers this session may see (audit L4).
+    base = and_query({"deleted_at": None}, ie1_guard)
     facets = {
         "all": await database.db.customers.count_documents(base),
-        "old": await database.db.customers.count_documents({**base, "munim_user_id": {"$ne": None}}),
-        "new": await database.db.customers.count_documents({**base, **new_erp_query()}),
-        "both": await database.db.customers.count_documents({
-            **base,
+        "old": await database.db.customers.count_documents(and_query(base, {"munim_user_id": {"$ne": None}})),
+        "new": await database.db.customers.count_documents(and_query(base, new_erp_query())),
+        "both": await database.db.customers.count_documents(and_query(base, {
             "munim_user_id": {"$ne": None},
             "created_at": {"$lt": IMPORT_DAY},
-        }),
-        "family": await database.db.customers.count_documents({**base, "family_id": {"$nin": [None, ""]}}),
-        "no_phone": await database.db.customers.count_documents({**base, **no_phone_query()}),
-        "no_address": await database.db.customers.count_documents(build_directory_query(view="no_address")),
-        "no_pincode": await database.db.customers.count_documents(build_directory_query(view="no_pincode")),
-        "no_religion": await database.db.customers.count_documents(build_directory_query(view="no_religion")),
-        "no_caste": await database.db.customers.count_documents(build_directory_query(view="no_caste")),
-        "no_group": await database.db.customers.count_documents(build_directory_query(view="no_group")),
-        "tagged": await database.db.customers.count_documents({**base, "tags": {"$exists": True, "$ne": []}}),
+        })),
+        "family": await database.db.customers.count_documents(and_query(base, {"family_id": {"$nin": [None, ""]}})),
+        "no_phone": await database.db.customers.count_documents(and_query(base, no_phone_query())),
+        "no_address": await database.db.customers.count_documents(and_query(build_directory_query(view="no_address"), ie1_guard)),
+        "no_pincode": await database.db.customers.count_documents(and_query(build_directory_query(view="no_pincode"), ie1_guard)),
+        "no_religion": await database.db.customers.count_documents(and_query(build_directory_query(view="no_religion"), ie1_guard)),
+        "no_caste": await database.db.customers.count_documents(and_query(build_directory_query(view="no_caste"), ie1_guard)),
+        "no_group": await database.db.customers.count_documents(and_query(build_directory_query(view="no_group"), ie1_guard)),
+        "tagged": await database.db.customers.count_documents(and_query(base, {"tags": {"$exists": True, "$ne": []}})),
     }
     if family_no_address_ids is None:
         family_no_address_ids = await _families_without_address()
-    facets["family_no_address"] = await database.db.customers.count_documents({
-        **base,
+    facets["family_no_address"] = await database.db.customers.count_documents(and_query(base, {
         "family_id": {"$in": family_no_address_ids},
-    })
-    family_ids = await database.db.customers.distinct("family_id", {
-        **base,
+    }))
+    family_ids = await database.db.customers.distinct("family_id", and_query(base, {
         "family_id": {"$nin": [None, ""]},
-    })
+    }))
     facets["families"] = len([value for value in family_ids if value])
-    merged_ids = await database.db.customers.distinct("merged_into", {"merged_into": {"$nin": [None, ""]}})
+    merged_ids = await database.db.customers.distinct("merged_into", and_query({"merged_into": {"$nin": [None, ""]}}, ie1_guard))
     facets["merged"] = len([value for value in merged_ids if value])
 
     tag_rows = await database.db.customers.aggregate([
-        {"$match": {**base, "tags": {"$exists": True, "$ne": []}}},
+        {"$match": and_query(base, {"tags": {"$exists": True, "$ne": []}})},
         {"$unwind": "$tags"},
         {"$group": {"_id": "$tags", "count": {"$sum": 1}}},
         {"$sort": {"count": -1, "_id": 1}},
@@ -726,7 +753,7 @@ async def customer_directory(
         {"$limit": 100},
     ]).to_list(length=100)
     city_rows = await database.db.customers.aggregate([
-        {"$match": {**base, **not_blank_query("city")}},
+        {"$match": and_query(base, not_blank_query("city"))},
         {"$group": {"_id": "$city", "count": {"$sum": 1}}},
         {"$sort": {"count": -1, "_id": 1}},
         {"$limit": 30},
@@ -749,8 +776,11 @@ async def customer_directory(
 
 
 @router.get("/customers/duplicates")
-async def customer_duplicates(_: dict = Depends(require_customer_access)):
+async def customer_duplicates(request: Request, _: dict = Depends(require_customer_access)):
     """Candidate duplicate people with the evidence behind each suggestion."""
+    ie1_guard = ie1_only_customer_guard(
+        [] if session_firm(None, request) == "IE1" else await ie1_only_customer_ids()
+    )
     projection = {
         "_id": 0, "id": 1, "name": 1, "father_name": 1, "contact": 1,
         "address": 1, "city": 1, "village": 1, "family_id": 1,
@@ -758,7 +788,7 @@ async def customer_duplicates(_: dict = Depends(require_customer_access)):
         "legacy_last_invoice_date": 1, "created_at": 1, "tags": 1,
         "source_note": 1, "deleted_at": 1,
     }
-    docs = [doc async for doc in database.db.customers.find({"deleted_at": None}, projection)]
+    docs = [doc async for doc in database.db.customers.find(and_query({"deleted_at": None}, ie1_guard), projection)]
     groups = duplicate_groups(docs)
     people = {m["id"] for group in groups for m in group["members"]}
     return {"groups": groups, "count": len(groups), "people": len(people)}
@@ -1416,17 +1446,17 @@ async def get_customer_360(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_customer_access)
 ):
-    """Customer 360° view — all data in one call"""
+    """Customer 360° view — all data in one call, scoped to the session firm."""
     firm_id = session_firm(firm_id, request)
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+    if firm_id != "IE1" and customer_id in set(await ie1_only_customer_ids()):
+        # IE1-only customer: their existence must not be confirmable from NJ.
+        raise HTTPException(status_code=404, detail="Customer not found")
 
-    # Build firm filter for invoice queries
-    if firm_id == "NJ":
-        inv_firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
-    else:
-        inv_firm_filter = {"firm_id": firm_id}
+    # Build firm filter for invoice queries (canonical helper; IE1 = owner-wide)
+    inv_firm_filter = firm_scope_filter(firm_id)
 
     # Get all invoices for this customer — first by customer_id, then fallback by phone/name
     def _inv_doc(doc):
@@ -1539,20 +1569,21 @@ async def get_customer_360(
 @router.get("/customers/{customer_id}/balance")
 async def get_customer_balance(
     customer_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_customer_access)
 ):
     """Get customer balance from pending bills and installments only"""
+    firm_id = session_firm(firm_id, request)
+    if firm_id != "IE1" and customer_id in set(await ie1_only_customer_ids()):
+        raise HTTPException(status_code=404, detail="Customer not found")
 
     # CRITICAL FIX #54: Use aggregation instead of fetching all records
     # Previous: Fetched ALL debits/plans to calculate sum (slow with many records)
     # Now: Database calculates sum efficiently with aggregation
 
-    # Build firm filter
-    if firm_id == "NJ":
-        firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
-    else:
-        firm_filter = {"firm_id": firm_id}
+    # Build firm filter (canonical helper; IE1 = owner-wide)
+    firm_filter = firm_scope_filter(firm_id)
 
     # 1. Calculate pending bills using aggregation (firm-scoped)
     debits_pipeline = [

@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app import database
 from app.dependencies import (
     get_current_user, require_role, verify_firm_access, firm_scope_filter,
+    ie1_only_customer_ids, ie1_only_customer_guard, and_query,
 )
 from app.models.user import UserRole
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
@@ -353,7 +354,12 @@ async def global_search(
     firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     out: dict = {"query": q, "customers": [], "invoices": [], "stock": [], "suppliers": []}
 
-    async for c in database.db.customers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}, firm_scope]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
+    # IE1-only customers stay out of NJ search even though the customers
+    # collection itself is shared/untagged (audit L4).
+    cust_guard = ie1_only_customer_guard(
+        [] if firm_id == "IE1" else await ie1_only_customer_ids()
+    )
+    async for c in database.db.customers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}, firm_scope, cust_guard]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
         out["customers"].append({"id": c.get("id"), "name": c.get("name"), "contact": c.get("contact")})
 
     async for s in database.db.suppliers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}, firm_scope]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):

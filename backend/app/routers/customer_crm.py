@@ -12,7 +12,13 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
-from app.dependencies import require_customer_access, verify_firm_access
+from app.dependencies import (
+    require_customer_access,
+    verify_firm_access,
+    ie1_only_customer_ids,
+    ie1_only_customer_guard,
+    and_query,
+)
 from app.services.whatsapp_inbox_service import thread_key
 from app.models.customer_crm import (
     CustomerAIProposal,
@@ -73,9 +79,12 @@ def _firm_filter(firm_id: str) -> dict:
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
-async def _get_customer(customer_id: str) -> dict:
+async def _get_customer(customer_id: str, firm_id: str = "NJ") -> dict:
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    if firm_id != "IE1" and customer_id in set(await ie1_only_customer_ids()):
+        # IE1-only customer: existence must not be confirmable from NJ (audit L4).
         raise HTTPException(status_code=404, detail="Customer not found")
     return customer
 
@@ -206,16 +215,21 @@ async def get_customer_segment_keys(customer_id: str, firm_id: str) -> list[str]
 
 @router.get("/segments")
 async def list_customer_segments(
+    request: Request,
     segment: Optional[str] = Query(None),
     firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_customer_access),
 ):
     """Return live, calculated customer segments with at most 500 customers."""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     if segment and segment not in SEGMENT_DEFINITIONS:
         raise HTTPException(status_code=400, detail="Unknown customer segment")
 
+    ie1_guard = ie1_only_customer_guard(
+        [] if firm_id == "IE1" else await ie1_only_customer_ids()
+    )
     customers = await database.db.customers.find(
-        {"deleted_at": None},
+        and_query({"deleted_at": None}, ie1_guard),
         {"id": 1, "name": 1, "contact": 1, "city": 1},
     ).sort("name", 1).limit(500).to_list(length=500)
 
@@ -305,11 +319,13 @@ async def list_customer_segments(
 
 @router.get("/customers/{customer_id}/interactions")
 async def list_customer_interactions(
+    request: Request,
     customer_id: str,
     firm_id: str = Query("NJ"),
     _: dict = Depends(require_customer_access),
 ):
-    await _get_customer(customer_id)
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    await _get_customer(customer_id, firm_id)
     docs = await database.db.customer_interactions.find({
         "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
     }).sort("created_at", -1).limit(100).to_list(length=100)
@@ -318,12 +334,14 @@ async def list_customer_interactions(
 
 @router.get("/customers/{customer_id}/profile")
 async def get_customer_crm_profile(
+    request: Request,
     customer_id: str,
     firm_id: str = Query("NJ"),
     _: dict = Depends(require_customer_access),
 ):
     """Customer CRM data without financial records or direct-message actions."""
-    await _get_customer(customer_id)
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    await _get_customer(customer_id, firm_id)
     interactions = await database.db.customer_interactions.find({
         "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
     }).sort("created_at", -1).limit(100).to_list(length=100)
@@ -351,7 +369,7 @@ async def get_customer_timeline(
     Phone-only inbox records qualify only when the contact uniquely identifies
     this customer. Shared family numbers are never silently attributed.
     """
-    customer = await _get_customer(customer_id)
+    customer = await _get_customer(customer_id, firm_id)
     if firm_id not in ("NJ", "IE1"):
         raise HTTPException(status_code=400, detail="Unsupported firm")
     verify_firm_access(firm_id, request)
@@ -431,7 +449,8 @@ async def create_customer_interaction(
     firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_customer_access),
 ):
-    customer = await _get_customer(customer_id)
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    customer = await _get_customer(customer_id, firm_id)
     interaction = CustomerInteraction(
         **payload.dict(),
         customer_id=customer_id,
@@ -463,6 +482,7 @@ async def complete_customer_interaction(
     firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_customer_access),
 ):
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     interaction = await database.db.customer_interactions.find_one({
         "$and": [{"id": interaction_id}, _firm_filter(firm_id)]
     })
@@ -493,11 +513,13 @@ async def complete_customer_interaction(
 
 @router.get("/customers/{customer_id}/ai-proposals")
 async def list_customer_ai_proposals(
+    request: Request,
     customer_id: str,
     firm_id: str = Query("NJ"),
     _: dict = Depends(require_customer_access),
 ):
-    await _get_customer(customer_id)
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    await _get_customer(customer_id, firm_id)
     docs = await database.db.customer_ai_proposals.find({
         "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
     }).sort("created_at", -1).limit(50).to_list(length=50)
@@ -513,7 +535,8 @@ async def create_customer_ai_proposal(
     current_user: dict = Depends(require_customer_access),
 ):
     """Store a proposal only. This endpoint cannot send messages or mutate ERP records."""
-    customer = await _get_customer(customer_id)
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    customer = await _get_customer(customer_id, firm_id)
     decision = await _enforce_assisted_workflow_policy(
         action=ACTION_PROPOSAL_CREATE,
         original_intent=f"Create a review-only {payload.kind.value} for one customer.",

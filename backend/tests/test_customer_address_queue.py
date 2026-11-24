@@ -10,6 +10,7 @@ import json
 import os
 import re
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
@@ -223,6 +224,8 @@ def _fake_db():
     return SimpleNamespace(
         customers=_Collection(CUSTOMERS),
         audit_logs=_Collection([]),
+        # Empty invoice audience: no IE1-only customers, the L4 guard is a no-op.
+        invoices=SimpleNamespace(distinct=AsyncMock(return_value=[])),
     )
 
 
@@ -234,11 +237,11 @@ def db(monkeypatch):
 
 
 def _request():
-    return SimpleNamespace(client=None)
+    return SimpleNamespace(client=None, headers={}, cookies={}, query_params={})
 
 
 def _load(limit=300):
-    return asyncio.run(queue.list_address_queue(limit=limit, _={"id": "u1", "username": "owner"}))
+    return asyncio.run(queue.list_address_queue(request=_request(), limit=limit, _={"id": "u1", "username": "owner"}))
 
 
 def _patch(customer_id, **fields):

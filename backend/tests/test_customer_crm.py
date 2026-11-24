@@ -54,6 +54,8 @@ def test_create_ai_proposal_is_storage_only(monkeypatch):
     fake_db = SimpleNamespace(
         customers=SimpleNamespace(find_one=AsyncMock(return_value=customer)),
         customer_ai_proposals=proposals,
+        # Empty invoice audience: no IE1-only customers, L4 guard is a no-op.
+        invoices=SimpleNamespace(distinct=AsyncMock(return_value=[])),
     )
     monkeypatch.setattr(customer_crm.database, "db", fake_db)
     monkeypatch.setattr(customer_crm, "create_audit_log", AsyncMock())
@@ -132,6 +134,8 @@ def test_blocked_proposal_is_recorded_but_never_stored(monkeypatch):
     fake_db = SimpleNamespace(
         customers=SimpleNamespace(find_one=AsyncMock(return_value=customer)),
         customer_ai_proposals=proposals,
+        # Empty invoice audience: no IE1-only customers, L4 guard is a no-op.
+        invoices=SimpleNamespace(distinct=AsyncMock(return_value=[])),
     )
     record_assisted_action = AsyncMock()
     monkeypatch.setattr(customer_crm.database, "db", fake_db)
@@ -190,6 +194,11 @@ class TimelineCollection:
         self.rows = list(rows)
         self.queries = []
         self.maximum = None
+
+    async def distinct(self, field, query):
+        # IE1-only derivation reads invoices.distinct; timeline fixtures carry
+        # no firm tags, so no customer is IE1-only and the L4 guard is a no-op.
+        return []
 
     def find(self, query, projection=None):
         self.queries.append(query)

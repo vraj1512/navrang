@@ -32,10 +32,16 @@ import re
 import zipfile
 from typing import Any, Dict, Iterable, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import database
-from app.dependencies import require_customer_access
+from app.dependencies import (
+    require_customer_access,
+    session_firm,
+    ie1_only_customer_ids,
+    ie1_only_customer_guard,
+    and_query,
+)
 from app.services.customer_directory_filters import BLANK_VALUES
 
 router = APIRouter()
@@ -385,20 +391,25 @@ def render_zip(result: Dict[str, Any]) -> bytes:
 
 @router.get("/customer-mailing-list")
 async def customer_mailing_list(
+    request: Request,
     fmt: str = Query("json", alias="format"),
     _: dict = Depends(require_customer_access),
 ):
     """Mailing cards as JSON preview data or a printable ZIP of CSVs.
 
     Requires customer-module access: the payload contains names, phones and
-    home addresses.
+    home addresses. IE1-only customers never appear in an NJ session's mailing
+    list (audit L4) — a printed card is still their identity.
     """
+    ie1_guard = ie1_only_customer_guard(
+        [] if session_firm(None, request) == "IE1" else await ie1_only_customer_ids()
+    )
     output = str(fmt or "json").strip().lower()
     if output not in {"json", "zip"}:
         raise HTTPException(status_code=400, detail="format must be json or zip")
 
     customers = [
-        doc async for doc in database.db.customers.find({"deleted_at": None}, PROJECTION)
+        doc async for doc in database.db.customers.find(and_query({"deleted_at": None}, ie1_guard), PROJECTION)
     ]
     result = build_mailing_cards(customers)
 
