@@ -860,18 +860,13 @@ async def angel_one_refresh_job():
 async def angel_trade_watch_cycle():
     """One 24x7 watch cycle for the family trade portal.
 
-    Refresh every enabled account, sweep the alert rules (deduped push +
-    in-app notifications), pull macro world signals (gods-eye-view bridge,
-    keyless public-feed fallback) for the AI manager, and — when something
-    fired and ai_watch is on — ask the AI manager for a short advisory read
-    on the situation and push that too. Advisory only: the SmartAPI layer
-    cannot place orders. Never raises into the scheduler.
+    Refresh accounts, evaluate rules, refresh macro context and independently
+    review the portfolio with AI on each enabled cycle. Advisory only.
     """
     from app.services.angel_one_service import angel_one_monitor
     from app.services import angel_trade_alerts
-    from app.services import angel_trade_ai
+    from app.services import angel_trade_ai_watch
     from app.services import angel_trade_macro
-    from app.utils.notify import notify_admins
 
     result = {"refreshed": 0, "alerts": {}, "ai_comment": None, "macro": None}
     try:
@@ -880,28 +875,32 @@ async def angel_trade_watch_cycle():
         count = await database.db.angel_one_accounts.count_documents({"enabled": True})
         if not count:
             return result
+    except Exception as exc:
+        logging.warning("[AngelTrade] watch setup failed: %s", exc)
+        return result
+
+    try:
         refresh = await angel_one_monitor.refresh_all()
         result["refreshed"] = len(refresh.get("accounts", []))
-        rules = (await angel_trade_alerts.get_settings())["rules"]
-        sweep = await angel_trade_alerts.run_alert_sweep()
-        result["alerts"] = sweep
-        # Macro colour for the AI manager (GEV bridge -> keyless fallback).
-        # Runs before the AI comment so a fresh world view is in context.
-        result["macro"] = await angel_trade_macro.run_macro_bridge()
-        if sweep.get("fired") and rules.get("ai_watch"):
-            try:
-                comment = await angel_trade_ai.watch_comment()
-                result["ai_comment"] = comment
-                await notify_admins("AI manager: portfolio watch",
-                                    comment, url="/trade",
-                                    ntype="angel_trade_ai", tag="angel-ai-watch")
-            except Exception as exc:
-                # AI provider down must not mute the rule alerts above.
-                logging.warning("[AngelTrade] AI watch comment skipped: %s", exc)
-        return result
     except Exception as exc:
-        logging.warning("[AUDIT:ERROR] Job=angel_trade_watch error=%s", exc)
-        return result
+        logging.warning("[AngelTrade] refresh failed: %s", exc)
+    try:
+        result["alerts"] = await angel_trade_alerts.run_alert_sweep()
+    except Exception as exc:
+        logging.warning("[AngelTrade] rule sweep failed: %s", exc)
+    try:
+        result["macro"] = await angel_trade_macro.run_macro_bridge()
+    except Exception as exc:
+        logging.warning("[AngelTrade] macro refresh failed: %s", exc)
+    try:
+        rules = (await angel_trade_alerts.get_settings())["rules"]
+        if rules.get("ai_watch"):
+            decisions = await angel_trade_ai_watch.review_portfolio()
+            result["ai_watch"] = await angel_trade_ai_watch.deliver_decisions(decisions)
+    except Exception as exc:
+        logging.warning("[AngelTrade] AI watch review failed: %s", exc)
+        result["ai_watch"] = {"error": "review failed"}
+    return result
 
 
 @with_job_lock("angel_trade_watch", ttl=900)
