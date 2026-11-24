@@ -61,6 +61,8 @@ from app.dependencies import (
     require_stock_view,
     verify_firm_access,
     firm_scope_filter,
+    session_firm,
+    request_firm,
 )
 from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
@@ -1362,9 +1364,48 @@ async def get_stock_by_idempotency_key(
 
 
 # IMPORTANT: stock_items are SHARED across all firms by owner decision.
-# firm_id filtering is intentionally absent from all stock read endpoints.
+# firm_id filtering is intentionally absent from stock ENTRY reads.
+# But SOLD tags belong to the invoice firm (audit L7): NJ must not see an
+# IE1-sold tag's invoice_id/sale_price/customer via the by-tag side doors,
+# and IE1 bill photos must not be merged into NJ-visible items.
 # See CLAUDE.md "IE1 Multi-Firm Mode" section for architecture rationale.
-async def _attach_invoice_photos(items: list) -> list:
+
+_SALE_LINK_FIELDS = ("invoice_id", "invoice_date", "customer_id", "sale_price")
+
+
+async def _ie1_sold_refs() -> set:
+    """Invoice ids AND numbers of IE1 bills (both link dialects, as in the
+    stock list sold_refs logic). Empty when IE1 has no invoices."""
+    refs: set = set()
+    async for doc in database.db.invoices.find({"firm_id": "IE1"}, {"id": 1, "invoice_number": 1}):
+        if doc.get("id"):
+            refs.add(str(doc["id"]))
+        if doc.get("invoice_number"):
+            refs.add(str(doc["invoice_number"]))
+    return refs
+
+
+async def _hide_ie1_sale_in_nj(item: dict, request: Request) -> dict:
+    """L7: the shared pool stays visible in NJ, but an IE1 sale's linkage
+    (invoice number/uuid, date, customer, price) is IE1 data. Blank those
+    fields for NJ sessions instead of 404ing the whole tag, so the owner's
+    shared-inventory workflows keep working. IE1 token = owner-wide, no-op.
+    """
+    if request_firm(request) == "IE1":
+        return item
+    ref = item.get("invoice_id")
+    if not ref:
+        return item
+    ref = str(ref)
+    ie1 = ref.startswith("IE1/") or ref in await _ie1_sold_refs()
+    if ie1:
+        item = dict(item)
+        for field in _SALE_LINK_FIELDS:
+            item[field] = None
+    return item
+
+
+async def _attach_invoice_photos(items: list, request: Optional[Request] = None) -> list:
     """Append the photos recorded on the invoices that sold these tags.
 
     A stock item keeps the photo reference it had when it was created. That
@@ -1385,8 +1426,13 @@ async def _attach_invoice_photos(items: list) -> list:
         return items
 
     photos: dict[str, list[str]] = {}
+    # L7: NJ sessions must not receive photos taken from IE1 bills. IE1 token
+    # is owner-wide and keeps the unscoped merge.
+    photo_query: dict = {"items.barcode": {"$in": keys}}
+    if request is not None and request_firm(request) != "IE1":
+        photo_query = {"$and": [photo_query, firm_scope_filter("NJ")]}
     sold_lines = database.db.invoices.find(
-        {"items.barcode": {"$in": keys}},
+        photo_query,
         {"items.barcode": 1, "items.item_id": 1, "items.item_image": 1, "items.item_images": 1},
     )
     async for invoice in sold_lines:
@@ -1504,7 +1550,7 @@ async def list_stock_items(
 
     # Sold tags can carry a photo reference whose object was since replaced or
     # purged; the selling bill usually still has a live one.
-    items = await _attach_invoice_photos(items)
+    items = await _attach_invoice_photos(items, request)
 
     return StockListResponse(
         items=items,
@@ -1767,6 +1813,7 @@ async def get_recent_stock_batches(
 @router.get("/batches/{batch_id}", response_model=StockListResponse)
 async def get_stock_batch(
     batch_id: str,
+    request: Request,
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=500),
     current_user: dict = Depends(require_stock_view),
@@ -1787,7 +1834,7 @@ async def get_stock_batch(
         .skip(skip)
         .limit(page_size)
     )
-    items = [StockItem(**doc) async for doc in cursor]
+    items = [StockItem(**await _hide_ie1_sale_in_nj(doc, request)) async for doc in cursor]
     batch = await database.db.stock_batches.find_one({"batch_id": normalized_batch_id})
     return StockListResponse(
         items=items,
@@ -2630,7 +2677,7 @@ async def verify_and_save_rfid(
 
     if item.get("tag_workflow_state") == "attached_tallied":
         if stored_epc == expected_epc and stored_tid == tid:
-            return StockItem(**item)
+            return StockItem(**await _hide_ie1_sale_in_nj(item, request))
         raise HTTPException(
             status_code=409,
             detail="This product is already linked to a different RFID chip",
@@ -2757,7 +2804,7 @@ async def verify_and_save_rfid(
         },
         ip_address=request.client.host if request.client else "unknown",
     )
-    return StockItem(**updated_item)
+    return StockItem(**await _hide_ie1_sale_in_nj(updated_item, request))
 @router.get("/pos-search", response_model=List[StockItem])
 async def search_pos_ready_untagged_stock(
     q: str = Query(..., min_length=2, max_length=80),
@@ -2875,7 +2922,7 @@ async def allow_no_tag_sale(
         },
         ip_address=request.client.host if request.client else "unknown",
     )
-    return StockItem(**updated)
+    return StockItem(**await _hide_ie1_sale_in_nj(updated, request))
 
 
 # NOTE: this route must stay ABOVE GET /{tag_number}. FastAPI matches routes in
@@ -3001,6 +3048,9 @@ async def get_stock_item(
     item = await database.db.stock_items.find_one({"tag_number": tag_number})
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    # L7: an IE1-sold tag stays visible (shared pool) but its IE1 sale
+    # linkage is hidden from NJ sessions.
+    item = await _hide_ie1_sale_in_nj(item, request)
     return StockItem(**item)
 @router.patch("/{tag_number}", response_model=StockItem)
 async def update_stock_item(
@@ -3336,7 +3386,7 @@ async def update_stock_item(
         ip_address=request.client.host if request.client else "unknown"
     )
 
-    return StockItem(**updated_item)
+    return StockItem(**await _hide_ie1_sale_in_nj(updated_item, request))
 @router.delete("/{tag_number}")
 async def delete_stock_item(
     tag_number: int,
