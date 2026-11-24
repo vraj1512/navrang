@@ -238,9 +238,9 @@ export default function AngelOneMonitor() {
               For each account you need: the client code (e.g. V12345), your 4-digit trading PIN,
               the TOTP secret shown when you enable SmartAPI TOTP in the Angel One app, and an API key
               from a free app created at smartapi.angelbroking.com while logged in as that family member.
-              If app creation says “Primary static IP is already associated with another app”, leave the
-              static IP fields blank — Angel One only requires an IP for placing orders, and this monitor
-              never places orders.
+              Angel One requires a static IP and won’t let two apps share one — give each app a different
+              IP (e.g. your home broadband IP for the second app). The IP only gates order placement;
+              this read-only monitor works from the server regardless.
             </p>
             <button onClick={() => setShowAdd(true)}
               className="mt-3 inline-flex items-center gap-1 rounded bg-[hsl(var(--primary))] px-3 py-2 text-sm font-semibold text-white">
