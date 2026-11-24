@@ -111,7 +111,9 @@ def env(monkeypatch):
     monkeypatch.setattr(database, "db", SimpleNamespace(
         angel_trade_settings=settings, angel_trade_alerts=alert_docs,
         angel_trade_briefs=briefs, angel_one_accounts=accounts,
-        angel_one_snapshots=snapshots, angel_trade_macro=FakeCollection()))
+        angel_one_snapshots=snapshots, angel_trade_macro=FakeCollection(),
+        angel_trade_history=FakeCollection(), angel_trade_orders=FakeCollection(),
+        angel_trade_trades=FakeCollection()))
     sent = []
 
     async def fake_notify(title, body="", url="/", ntype="general", tag=""):

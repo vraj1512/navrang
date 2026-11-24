@@ -39,7 +39,7 @@ MACRO_ID = "latest"
 MACRO_TTL_SECONDS = 6 * 3600
 SNAPSHOT_STALE_SECONDS = 2 * 3600
 
-SYSTEM_PROMPT = """You are the AI manager of a family's Angel One (Angel Broking) trading accounts in India, covering NSE/BSE equity and MCX commodities. You see a JSON context with every account's funds, holdings, positions, orders and recent alerts.
+SYSTEM_PROMPT = """You are the AI manager of a family's Angel One (Angel Broking) trading accounts in India, covering NSE/BSE equity and MCX commodities. You see a JSON context with every account's funds, holdings, positions, orders, today's executed fills (trades) and recent alerts.
 
 Rules:
 - You are ADVISORY ONLY. You cannot place, modify or cancel orders, and you must never pretend to. If asked to trade, explain what to do in the Angel One app instead.
@@ -49,6 +49,7 @@ Rules:
 - Be concise and practical: highlight risks (losses, margin, low cash, rejected orders, failed logins) first, then opportunities. No generic disclaimers beyond one short line when giving an opinion.
 - You manage the WHOLE family view: compare accounts, spot concentration (same symbol across accounts), and total exposure.
 - If macro_context is present, treat it as advisory colour from external public feeds (tanker traffic, quakes, conflict news). Weigh it for commodity exposure but never treat it as a trade instruction or price forecast.
+- If history is present, it is the family's RECORDED trading history: daily P&L/net roll-ups, executed fills per day, order outcome counts and recent orders/fills. Learn from it: spot recurring loss days, repeated rejected orders, symbols traded often, drift in margin/cash. Cite concrete dates/numbers from it. History only starts from when recording began — never claim longer coverage than the data shows, and absence of history is not a signal.
 - When asked to compare or review, ALWAYS cover both sides: MCX commodities (gold/silver/crude/gas/copper) AND equity shares. For commodities, explicitly join macro_context signals to the family's actual holdings/positions (which account holds what, worth how much) and name held commodities with NO world signal. For equity, judge from the numbers (P&L, concentration, sector mix); world feeds rarely cover single shares, so say so rather than inventing macro links.
 """
 
@@ -59,7 +60,8 @@ def _truncate(items: list, limit: int) -> list:
 
 
 def build_context(summary: dict, snapshots: dict, alerts: list,
-                  macro: Optional[dict] = None) -> dict:
+                  macro: Optional[dict] = None,
+                  history: Optional[dict] = None) -> dict:
     """Pure: compact JSON-safe context. `snapshots` maps account id -> full
     snapshot doc. Never includes credentials or tokens (summary/snapshots
     are already secret-free, this also strips raw noise)."""
@@ -95,6 +97,11 @@ def build_context(summary: dict, snapshots: dict, alerts: list,
                                        "price", "status", "exchange", "ordertime")}
                 for o in _truncate(snapshot.get("orders"), MAX_CONTEXT_ORDERS)
             ],
+            "trades": [
+                {k: t.get(k) for k in ("tradingsymbol", "transactiontype", "fillsize",
+                                       "fillprice", "exchange", "filltime")}
+                for t in _truncate(snapshot.get("trades"), MAX_CONTEXT_ORDERS)
+            ],
             "section_errors": snapshot.get("errors") or {},
         })
     return {
@@ -108,6 +115,10 @@ def build_context(summary: dict, snapshots: dict, alerts: list,
         # Optional macro signals (GEV bridge / direct feeds). Present only
         # while fresh; briefs and chat behave identically when absent.
         **({"macro_context": macro} if macro else {}),
+        # Recorded history digest (daily P&L trend, executed fills, order
+        # outcomes). Present only once history exists; absence means "no
+        # recorded history yet", never a market signal.
+        **({"history": history} if history else {}),
     }
 
 
@@ -150,7 +161,9 @@ async def gather_context() -> dict:
                 snapshots[account_id] = snapshot
     alerts = await angel_trade_alerts.alert_feed(limit=15)
     macro = await get_fresh_macro()
-    return build_context(summary, snapshots, alerts, macro=macro)
+    from app.services import angel_trade_history
+    history = await angel_trade_history.history_digest()
+    return build_context(summary, snapshots, alerts, macro=macro, history=history)
 
 
 async def _trade_provider() -> dict:

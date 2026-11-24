@@ -151,6 +151,29 @@ async def create_database_indexes():
         await safe_create_index(db.push_subscriptions, "endpoint", unique=True, name="idx_push_subscriptions_endpoint")
         await safe_create_index(db.push_subscriptions, "user_id", name="idx_push_subscriptions_user_id")
 
+        # Family trade history (angel_trade_history): one point per account
+        # per watch cycle, TTL-trimmed to two years. Orders/fills kept forever.
+        from app.services.angel_trade_history import HISTORY_TTL_SECONDS
+        await safe_create_index(
+            db.angel_trade_history,
+            [("account_id", 1), ("fetched_at_epoch", 1)],
+            unique=True, name="idx_angel_hist_account_time")
+        await safe_create_index(
+            db.angel_trade_history, "fetched_at_epoch",
+            name="idx_angel_hist_ttl", expireAfterSeconds=HISTORY_TTL_SECONDS)
+        await safe_create_index(
+            db.angel_trade_orders, [("account_id", 1), ("orderid", 1)],
+            unique=True, name="idx_angel_orders_account_order")
+        await safe_create_index(
+            db.angel_trade_orders, "last_seen_epoch", name="idx_angel_orders_seen")
+        await safe_create_index(
+            db.angel_trade_trades,
+            [("account_id", 1), ("orderid", 1), ("filltime", 1),
+             ("fillsize", 1), ("fillprice", 1)],
+            unique=True, name="idx_angel_trades_fill_identity")
+        await safe_create_index(
+            db.angel_trade_trades, "last_seen_epoch", name="idx_angel_trades_seen")
+
         # WhatsApp deals (pipelines kanban): lookups by phone and stage
         await safe_create_index(db.whatsapp_deals, "id", unique=True, name="idx_whatsapp_deals_id")
         await safe_create_index(db.whatsapp_deals, "phone", name="idx_whatsapp_deals_phone")

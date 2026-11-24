@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.dependencies import require_role
@@ -23,6 +23,7 @@ from app.services import angel_one_service as broker
 from app.services import angel_trade_ai as ai
 from app.services import angel_trade_alerts as alerts_svc
 from app.services import angel_trade_compare as compare_svc
+from app.services import angel_trade_history as history_svc
 
 router = APIRouter(prefix="/angel-trade", tags=["Family Trade Portal"])
 log = logging.getLogger(__name__)
@@ -117,6 +118,18 @@ async def put_rules(body: RulesUpdate, _: dict = Depends(_admin)):
 @router.get("/alerts")
 async def get_alerts(_: dict = Depends(_admin)):
     return {"alerts": await alerts_svc.alert_feed(limit=100)}
+
+
+@router.get("/history")
+async def get_history(
+    account_id: Optional[str] = Query(default=None, max_length=64),
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=2000, ge=1, le=2000),
+    _: dict = Depends(_admin),
+):
+    """Recorded history for the History tab: 30-min summary series + every
+    order the book ever showed + executed fills. Read-only, admin-only."""
+    return await history_svc.history_feed(account_id, days=days, limit=limit)
 
 
 @router.post("/ai/chat")
