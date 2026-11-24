@@ -2897,5 +2897,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(security): order tracking 10/min per visitor + optional Cloudflare Turnstile human check (activates when both keys set), delivery confirm 10/min (v2.11.0)",commit:"1179abd2"},
     {type:"fix",title:"fix(security): firm-scoped global search, escaped catalog regex, fail-closed WhatsApp webhook signature, magic-byte upload ContentType, explicit .env ignores (v2.11.0)",commit:"c865ca4d"}
   ]},
+  {date:"2026-11-24",updates:[
+    {type:"feat",title:"feat(angel-one): multi-account SmartAPI monitor — all Angel One accounts on one admin dashboard (funds, holdings, positions, orders, combined P&L), encrypted PIN/TOTP/API-key vault, automatic TOTP login + hourly market-hours refresh, strictly read-only (v2.12.0)",commit:"66c474b8"}
+  ]},
 ];
 export default GIT_UPDATES;
