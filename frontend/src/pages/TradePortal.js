@@ -889,6 +889,13 @@ export default function TradePortal() {
               PIN and TOTP secret are encrypted on the server and never shown again. The portal only reads
               your portfolio — it cannot place, modify or cancel any order.
             </p>
+            <p className="tp-hint">
+              Each family member’s account needs its own free SmartAPI app and API key, created while
+              logged in as that member at smartapi.angelbroking.com. If app creation says
+              “Primary static IP is already associated with another app”: Angel One doesn’t allow one
+              IP on two apps yet. Leave the static IP fields blank — they’re only mandatory for placing
+              orders, and this portal never places orders.
+            </p>
             {[
               ['label', 'Name (e.g. Vraj, Mummy, Papa)', false],
               ['client_code', 'Client code (e.g. V12345)', true],
