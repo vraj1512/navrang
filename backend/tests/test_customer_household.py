@@ -12,6 +12,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.routers import customer_household as module  # noqa: E402
 
 
+def _request():
+    return SimpleNamespace(client=None, headers={}, cookies={}, query_params={})
+
+
+async def _no_ie1_only():
+    return []
+
+
 class Cursor:
     def __init__(self, rows):
         self.rows = rows
@@ -158,8 +166,9 @@ async def test_endpoint_rolls_up_members_and_money(monkeypatch):
     monkeypatch.setattr(module.database, "db", SimpleNamespace(
         customers=customers, invoices=invoices, customer_debits=debits,
     ))
+    monkeypatch.setattr(module, "ie1_only_customer_ids", _no_ie1_only)
 
-    result = await module.get_household("fam1", firm_id="NJ", _={})
+    result = await module.get_household("fam1", request=_request(), firm_id="NJ", _={})
 
     assert customers.last_query == {"family_id": "fam1", "deleted_at": None}
     assert result["family_id"] == "fam1"
@@ -174,6 +183,7 @@ async def test_endpoint_rolls_up_members_and_money(monkeypatch):
 @pytest.mark.asyncio
 async def test_endpoint_404_when_no_active_members(monkeypatch):
     monkeypatch.setattr(module.database, "db", SimpleNamespace(customers=Customers([])))
+    monkeypatch.setattr(module, "ie1_only_customer_ids", _no_ie1_only)
     with pytest.raises(HTTPException) as error:
-        await module.get_household("gone", firm_id="NJ", _={})
+        await module.get_household("gone", request=_request(), firm_id="NJ", _={})
     assert error.value.status_code == 404

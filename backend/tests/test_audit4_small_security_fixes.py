@@ -125,6 +125,14 @@ class _Collection:
         self.queries.append(query)
         return sum(1 for d in self.docs if _match(d, query))
 
+    async def distinct(self, field, query=None):
+        # L4 IE1-only derivation reads invoices.distinct; fixtures here carry
+        # no customer_id on invoices, so the derived guard is a no-op. Not
+        # recorded in self.queries: tests assert queries[0] is the read query.
+        vals = {d[field] for d in self.docs if d.get(field) is not None
+                and (query is None or _match(d, query))}
+        return list(vals)
+
 
 def _fake_db(**collections):
     return SimpleNamespace(**{name: _Collection(docs) for name, docs in collections.items()})

@@ -382,6 +382,17 @@ def ie1_only_customer_guard(ids: list) -> dict:
     return {"id": {"$nin": list(ids)}}
 
 
+def and_query(*clauses: dict) -> dict:
+    """Compose Mongo predicates without clobbering duplicate top-level keys
+    (e.g. two $and clauses). Empty dicts drop out; one clause passes through."""
+    kept = [c for c in clauses if c]
+    if not kept:
+        return {}
+    if len(kept) == 1:
+        return kept[0]
+    return {"$and": kept}
+
+
 async def ie1_only_customer_ids() -> list:
     """Customer ids with IE1 invoices and no NJ/legacy invoice.
 

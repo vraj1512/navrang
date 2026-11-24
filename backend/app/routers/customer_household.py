@@ -8,10 +8,16 @@ that a purchase belongs to a different member.
 """
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app import database
-from app.dependencies import require_customer_access
+from app.dependencies import (
+    require_customer_access,
+    session_firm,
+    ie1_only_customer_ids,
+    ie1_only_customer_guard,
+    and_query,
+)
 from app.services.customer_directory_filters import has_street
 
 router = APIRouter()
@@ -177,6 +183,7 @@ async def _udhar_total(customer_ids: List[str], firm_id: str) -> float:
 @router.get("/customers/families/{family_id}")
 async def get_household(
     family_id: str,
+    request: Request,
     firm_id: str = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_customer_access),
 ):
@@ -189,6 +196,13 @@ async def get_household(
     if not family_id:
         raise HTTPException(status_code=404, detail="Household not found")
 
+    firm_id = session_firm(firm_id, request)
+    # IE1-only members must not appear in an NJ household (audit L4). If every
+    # member is IE1-only the household 404s, so its existence stays private.
+    ie1_guard = ie1_only_customer_guard(
+        [] if firm_id == "IE1" else await ie1_only_customer_ids()
+    )
+
     projection = {
         "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
         "address": 1, "village": 1, "city": 1, "state": 1, "pincode": 1,
@@ -197,7 +211,7 @@ async def get_household(
     }
     members = [
         doc async for doc in database.db.customers.find(
-            {"family_id": family_id, "deleted_at": None}, projection
+            and_query({"family_id": family_id, "deleted_at": None}, ie1_guard), projection
         )
     ]
     if not members:

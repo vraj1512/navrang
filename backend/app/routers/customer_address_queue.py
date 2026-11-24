@@ -18,7 +18,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, validator
 
 from app import database
-from app.dependencies import require_customer_access
+from app.dependencies import (
+    require_customer_access,
+    session_firm,
+    ie1_only_customer_ids,
+    ie1_only_customer_guard,
+    and_query,
+)
 from app.services.customer_directory_filters import blank_query, has_street, is_blank, no_address_query
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
@@ -63,6 +69,7 @@ def _needs(doc: dict) -> dict:
 
 @router.get("/customer-address-queue")
 async def list_address_queue(
+    request: Request,
     limit: int = Query(300, ge=1, le=1000, description="Maximum customers to return"),
     _: dict = Depends(require_customer_access),
 ):
@@ -70,18 +77,23 @@ async def list_address_queue(
 
     Ordering is fixed: every customer with no street line comes first, then the
     pincode-only gaps, each block sorted by name. Counts describe the
-    whole active customer base, not just the returned page.
+    whole active customer base this session may see (IE1-only customers are
+    excluded from NJ — audit L4), not just the returned page.
     """
-    no_address_count = await database.db.customers.count_documents(_all(ACTIVE, NO_ADDRESS))
-    no_pincode_count = await database.db.customers.count_documents(_all(ACTIVE, NO_PINCODE))
+    ie1_guard = ie1_only_customer_guard(
+        [] if session_firm(None, request) == "IE1" else await ie1_only_customer_ids()
+    )
+    active = and_query(ACTIVE, ie1_guard)
+    no_address_count = await database.db.customers.count_documents(_all(active, NO_ADDRESS))
+    no_pincode_count = await database.db.customers.count_documents(_all(active, NO_PINCODE))
     total = await database.db.customers.count_documents(
-        _all(ACTIVE, {"$or": [NO_ADDRESS, NO_PINCODE]})
+        _all(active, {"$or": [NO_ADDRESS, NO_PINCODE]})
     )
 
     projection = {"_id": 0, **{field: 1 for field in SUMMARY_FIELDS}}
 
     items = []
-    cursor = database.db.customers.find(_all(ACTIVE, NO_ADDRESS), projection).sort("name", 1)
+    cursor = database.db.customers.find(_all(active, NO_ADDRESS), projection).sort("name", 1)
     async for doc in cursor:
         if len(items) >= limit:
             break
@@ -90,7 +102,7 @@ async def list_address_queue(
     remaining = limit - len(items)
     if remaining > 0:
         # Pincode-only rows must not repeat a customer already listed above.
-        only_pincode = _all(ACTIVE, NO_PINCODE, {"$nor": [NO_ADDRESS]})
+        only_pincode = _all(active, NO_PINCODE, {"$nor": [NO_ADDRESS]})
         cursor = database.db.customers.find(only_pincode, projection).sort("name", 1)
         async for doc in cursor:
             if len(items) >= limit:
