@@ -359,7 +359,11 @@ async def get_period_invoices(
     all_ids = list(base_ids | extra_ids)
 
     invoices = []
-    async for inv in database.db.invoices.find({"id": {"$in": all_ids}}):
+    # L13 (isolation audit): GST reconciliation is NJ-only by design (the
+    # snapshot builders already filter). extra_invoice_ids could hold IE1
+    # ids from old writes; the listing must apply the same NJ filter so IE1
+    # invoice numbers/customers/amounts never appear in the period view.
+    async for inv in database.db.invoices.find({"id": {"$in": all_ids}, **NJ_FIRM_FILTER}):
         inv_id = inv.get("id", "")
         breakdown = _invoice_payment_breakdown(inv)
         invoices.append({
