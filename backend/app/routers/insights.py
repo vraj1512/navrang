@@ -64,8 +64,19 @@ def _parse_date(value: Any) -> Optional[datetime]:
 # 1. Data health
 # ---------------------------------------------------------------------------
 @router.get("/data-health")
-async def data_health(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
-    """Surface the nightly consistency checks plus live integrity counts."""
+async def data_health(
+    request: Request,
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Surface the nightly consistency checks plus live integrity counts.
+
+    L7: invoice-derived counts and the orphan sweep are firm-scoped so NJ
+    admins cannot infer IE1 volume. Nightly check RESULTS are system-wide
+    health flags (no IE1 ids), kept as-is.
+    """
+    scoped_firm = verify_firm_access(firm_id or "NJ", request)
+    inv_scope = firm_scope_filter(scoped_firm)
     out: dict = {"generated_at": get_ist_now_isoformat(), "checks": [], "counts": {}}
     try:
         # Only the LATEST result per check matters - a historical failure that has
@@ -90,26 +101,37 @@ async def data_health(current_user: dict = Depends(require_role([UserRole.ADMIN]
         "indexed_records": await db.rag_embeddings.count_documents({}),
         "customers": await db.customers.count_documents(_NOT_DELETED),
         "suppliers": await db.suppliers.count_documents(_NOT_DELETED),
-        "invoices_finalized": await db.invoices.count_documents({**_NOT_DELETED, "status": "Finalized"}),
-        "invoices_cancelled": await db.invoices.count_documents({**_NOT_DELETED, "status": "Cancelled"}),
+        "invoices_finalized": await db.invoices.count_documents(and_query(_NOT_DELETED, {"status": "Finalized"}, inv_scope)),
+        "invoices_cancelled": await db.invoices.count_documents(and_query(_NOT_DELETED, {"status": "Cancelled"}, inv_scope)),
         "stock_available": await db.stock_items.count_documents({**_NOT_DELETED, "status": {"$nin": ["sold", "melted"]}}),
         "stock_sold": await db.stock_items.count_documents({**_NOT_DELETED, "status": "sold"}),
     }
 
-    # Live orphan sweep (same rule as the nightly job, kept cheap here)
+    # Live orphan sweep (same rule as the nightly job, kept cheap here).
+    # L7: scoped to the caller's firm view; IE1 owner-wide keeps the full sweep.
     orphans = 0
     valid_ids: set = set()
     valid_numbers: set = set()
-    async for inv in db.invoices.find({"deleted_at": None}, {"id": 1, "invoice_number": 1}):
+    async for inv in db.invoices.find(and_query({"deleted_at": None}, inv_scope), {"id": 1, "invoice_number": 1, "firm_id": 1}):
         if inv.get("id"):
             valid_ids.add(str(inv["id"]))
         if inv.get("invoice_number"):
             valid_numbers.add(str(inv["invoice_number"]))
+    # In NJ view, IE1-sold tags are not NJ orphans; skip them by reference.
+    ie1_refs: set = set()
+    if scoped_firm != "IE1":
+        async for inv in db.invoices.find({"firm_id": "IE1"}, {"id": 1, "invoice_number": 1}):
+            if inv.get("id"):
+                ie1_refs.add(str(inv["id"]))
+            if inv.get("invoice_number"):
+                ie1_refs.add(str(inv["invoice_number"]))
     async for item in db.stock_items.find(
         {"status": "sold", "deleted_at": None, "invoice_id": {"$nin": [None, ""]}},
         {"invoice_id": 1},
     ):
         ref = str(item.get("invoice_id"))
+        if ref in ie1_refs or ref.startswith("IE1/"):
+            continue
         if ref in valid_ids or ref in valid_numbers:
             continue
         cleared = await db.audit_logs.find_one(

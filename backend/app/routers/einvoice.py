@@ -15,11 +15,11 @@ For threshold enforcement, e-invoicing is mandatory above ₹5 Cr turnover.
 import logging
 from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access
 from app.models.user import UserRole
 from app.config.seller import get_seller_config
 from app.utils.gst_state_codes import state_for_code, code_for_state, state_code_from_gstin
@@ -200,6 +200,7 @@ async def get_seller_details(_: dict = Depends(get_current_user)):
 @router.get("/invoices/{invoice_id}/json")
 async def generate_einvoice_json(
     invoice_id: str,
+    request: Request,
     download: bool = False,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
@@ -207,6 +208,9 @@ async def generate_einvoice_json(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(404, "Invoice not found")
+    # L7: an NJ admin with an IE1 UUID must not read IE1 buyer GSTIN/values.
+    # IE1 invoices require the IE1 firm token (owner flow).
+    verify_firm_access(invoice.get("firm_id") or "NJ", request)
     if invoice.get("status") != "Finalized":
         raise HTTPException(400, "Only finalized invoices can be e-invoiced")
     if not invoice.get("customer_gstin"):
@@ -234,12 +238,15 @@ async def generate_einvoice_json(
 async def save_irn_response(
     invoice_id: str,
     submission: IRNSubmission,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Save IRN + Ack details after manual upload to IRP portal."""
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(404, "Invoice not found")
+    # L7: writing IRN fields on an IE1 invoice needs the IE1 firm token.
+    verify_firm_access(invoice.get("firm_id") or "NJ", request)
     if invoice.get("irn") and invoice.get("e_invoice_status") == "Generated":
         raise HTTPException(409, f"Invoice already has IRN: {invoice['irn']}. Cancel first if you want to re-submit.")
 
@@ -275,6 +282,7 @@ async def save_irn_response(
 @router.post("/invoices/{invoice_id}/cancel")
 async def mark_einvoice_cancelled(
     invoice_id: str,
+    request: Request,
     reason: str = "Other",
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
@@ -283,6 +291,8 @@ async def mark_einvoice_cancelled(
     invoice = await database.db.invoices.find_one({"id": invoice_id})
     if not invoice:
         raise HTTPException(404, "Invoice not found")
+    # L7: cancelling an IE1 e-invoice needs the IE1 firm token.
+    verify_firm_access(invoice.get("firm_id") or "NJ", request)
     if not invoice.get("irn"):
         raise HTTPException(400, "Invoice has no IRN to cancel")
 
