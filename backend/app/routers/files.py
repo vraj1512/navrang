@@ -16,7 +16,11 @@ from urllib.parse import unquote  # P0 FIX: For URL-decoding image_key
 # Import dependencies from app/
 from app import database
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role
+from app.dependencies import (
+    get_current_user,
+    require_role,
+    session_firm,
+)
 from app.services.r2_service import get_r2_client
 from app.utils.security import validate_image_file, generate_unique_filename
 from app.config import Config
@@ -471,9 +475,21 @@ async def stream_image_file(
 
 @router.get("/r2-images")
 async def list_r2_images(
+    request: Request,
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """List all R2 images with metadata and entry linkage (Admin only)"""
+    """List all R2 images with metadata and entry linkage (Admin only).
+
+    L13 (isolation audit): the linkage map used to include ALL invoices,
+    so IE1/xxxx bill numbers appeared in the NJ R2 manager. Linkage reads
+    are firm-scoped now; orphan classification still walks every collection
+    (it returns no ids, and an IE1-referenced photo must not be flagged as
+    a deletable orphan in NJ).
+    """
+    # Outside the try: the broad except below must not turn the firm-gate
+    # 403 into a 500.
+    scoped_firm = session_firm(firm_id, request)
     try:
         client = get_r2_client()
 
@@ -493,71 +509,74 @@ async def list_r2_images(
 
         referenced_keys = set()
         entry_map = {}  # key -> entry info
+        visible_keys = set()  # keys referenced by entries in THIS firm's scope
+
+        def _link(key, info, visible):
+            referenced_keys.add(key)
+            if not visible:
+                return
+            visible_keys.add(key)
+            entry_map.setdefault(key, []).append(info)
 
         # Fetch only essential fields using projection
         entries = await database.db.jewellery_entries.find(
             {},
-            {"id": 1, "created_at": 1, "voucher_image": 1, "voucher_images": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
+            {"id": 1, "created_at": 1, "firm_id": 1, "voucher_image": 1, "voucher_images": 1, "items.jewellery_image": 1, "items.supplier_name": 1}
         ).to_list(length=None)
 
+        def _in_scope(doc):
+            f = doc.get("firm_id")
+            if scoped_firm == "IE1":
+                return True  # owner-wide
+            return f in (None, "NJ")
+
         for entry in entries:
+            visible = _in_scope(entry)
             # Multi-voucher images (new format)
             if entry.get('voucher_images'):
                 for voucher_url in entry['voucher_images']:
                     key = voucher_url.split('/')[-1]
-                    referenced_keys.add(key)
-                    if key not in entry_map:
-                        entry_map[key] = []
-                    entry_map[key].append({
+                    _link(key, {
                         'entry_id': entry.get('id'),
                         'created_at': entry.get('created_at'),
                         'type': 'voucher'
-                    })
+                    }, visible)
             # Single voucher image (legacy format - backward compatibility)
             elif entry.get('voucher_image'):
                 key = entry['voucher_image'].split('/')[-1]
-                referenced_keys.add(key)
-                if key not in entry_map:
-                    entry_map[key] = []
-                entry_map[key].append({
+                _link(key, {
                     'entry_id': entry.get('id'),
                     'created_at': entry.get('created_at'),
                     'type': 'voucher'
-                })
+                }, visible)
 
             # Jewellery images from items
             if entry.get('items'):
                 for item in entry['items']:
                     if item.get('jewellery_image'):
                         key = item['jewellery_image'].split('/')[-1]
-                        referenced_keys.add(key)
-                        if key not in entry_map:
-                            entry_map[key] = []
-                        entry_map[key].append({
+                        _link(key, {
                             'entry_id': entry.get('id'),
                             'created_at': entry.get('created_at'),
                             'supplier_name': item.get('supplier_name'),
                             'type': 'jewellery'
-                        })
+                        }, visible)
 
         # Also check settlements for voucher images
         settlements = await database.db.settlements.find(
             {},
-            {"id": 1, "created_at": 1, "voucher_image": 1, "supplier_id": 1}
+            {"id": 1, "created_at": 1, "firm_id": 1, "voucher_image": 1, "supplier_id": 1}
         ).to_list(length=None)
 
         for settlement in settlements:
             if settlement.get('voucher_image'):
                 key = settlement['voucher_image'].split('/')[-1]
-                referenced_keys.add(key)
-                if key not in entry_map:
-                    entry_map[key] = []
-                entry_map[key].append({
+                _link(key, {
                     'entry_id': settlement.get('id'),
                     'created_at': settlement.get('created_at'),
                     'supplier_id': settlement.get('supplier_id'),
                     'type': 'settlement_voucher'
-                })
+                }, _in_scope(settlement))
 
         # Also check invoices for line-item jewellery photos.
         invoices = await database.db.invoices.find(
@@ -565,26 +584,24 @@ async def list_r2_images(
                 {"items.item_image": {"$exists": True, "$ne": None}},
                 {"items.item_images.0": {"$exists": True}},
             ]},
-            {"id": 1, "invoice_number": 1, "created_at": 1, "items.item_image": 1, "items.item_images": 1, "items.item_name": 1}
+            {"id": 1, "invoice_number": 1, "created_at": 1, "firm_id": 1, "items.item_image": 1, "items.item_images": 1, "items.item_name": 1}
         ).to_list(length=None)
 
         for invoice in invoices:
+            visible = _in_scope(invoice)
             for item in (invoice.get('items') or []):
                 item_images = list(item.get('item_images') or [])
                 if item.get('item_image'):
                     item_images.append(item['item_image'])
                 for image_url in dict.fromkeys(item_images):
                     key = image_url.split('/')[-1]
-                    referenced_keys.add(key)
-                    if key not in entry_map:
-                        entry_map[key] = []
-                    entry_map[key].append({
+                    _link(key, {
                         'entry_id': invoice.get('id'),
                         'created_at': invoice.get('created_at'),
                         'invoice_number': invoice.get('invoice_number'),
                         'item_name': item.get('item_name'),
                         'type': 'invoice_item'
-                    })
+                    }, visible)
 
         # Process R2 objects
         images = []
@@ -596,7 +613,9 @@ async def list_r2_images(
             size_mb = size_bytes / (1024 * 1024)
             total_size += size_bytes
 
-            # Check if image is referenced
+            # Check if image is referenced. Orphan = referenced by NOBODY in
+            # any firm (never expose IE1 linkage, but never call an IE1 bill
+            # photo an orphan either — that would invite deleting live data).
             is_orphaned = key not in referenced_keys
             linked_entries = entry_map.get(key, [])
 
@@ -735,6 +754,16 @@ async def delete_r2_image(
                 "success": False,
                 "message": "Image is still linked to entries. Use force=true to delete anyway.",
                 "linked_entries": list(set(linked_entries))
+            }
+
+        # L13 (isolation audit): the NJ linkage map hides IE1 invoice refs, so
+        # an IE1 bill photo can look unlinked here. Never hard-delete a photo
+        # an invoice (any firm) still references unless explicitly forced.
+        if not force and await _is_referenced_by_invoice(image_key):
+            return {
+                "success": False,
+                "message": "Image is still linked to entries. Use force=true to delete anyway.",
+                "linked_entries": []
             }
 
         # Delete from R2
