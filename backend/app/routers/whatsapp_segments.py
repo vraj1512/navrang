@@ -11,11 +11,11 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import require_admin, require_billing_view
+from app.dependencies import require_admin, require_billing_view, verify_firm_access
 from app.services.whatsapp_campaigns import audience_filter
 from app.services.whatsapp_segments import (
     RuleError,
@@ -62,10 +62,12 @@ async def list_segments(current_user: dict = Depends(require_billing_view)):
 
 @router.post("")
 async def create_segment(
+    request: Request,
     spec: SegmentSpec,
     current_user: dict = Depends(require_admin),
 ):
     """Save a rule set. Refuses rules that select nobody or everybody."""
+    spec.firm_id = verify_firm_access(spec.firm_id or "NJ", request)
     try:
         rules = validate_rules(spec.rules)
     except RuleError as exc:
@@ -98,13 +100,16 @@ async def create_segment(
 @router.get("/{segment_id}/count")
 async def segment_count(
     segment_id: str,
+    request: Request,
     current_user: dict = Depends(require_billing_view),
 ):
     """Recount now. Rules are re-evaluated, because customers move."""
     doc = await database.db.whatsapp_segments.find_one({"id": segment_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Segment not found.")
-    count = await count_segment(doc.get("firm_id") or "NJ", doc.get("rules") or {})
+    # An IE1-tagged segment must not leak its audience size to an NJ session.
+    segment_firm = verify_firm_access(doc.get("firm_id") or "NJ", request)
+    count = await count_segment(segment_firm, doc.get("rules") or {})
     await database.db.whatsapp_segments.update_one(
         {"id": segment_id}, {"$set": {"last_count": count, "last_counted_at": now_iso()}}
     )

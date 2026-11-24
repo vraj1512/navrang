@@ -127,6 +127,7 @@ async def get_all_notifications(
     _: dict = Depends(require_approvals_access)
 ):
     """Get all notifications: pending approvals + payment reminders"""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     try:
         # Build firm filter for payment reminders
         if firm_id == "NJ":
@@ -188,6 +189,8 @@ async def get_all_notifications(
 
         return notifications
 
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"Error fetching notifications: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch notifications")

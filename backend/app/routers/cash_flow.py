@@ -429,6 +429,7 @@ async def create_cash_flow_entry(
 
 @router.get("/cash-flow/entries")
 async def list_cash_flow_entries(
+    request: Request,
     user_id: Optional[str] = None,
     status: Optional[str] = None,
     entry_type: Optional[str] = None,
@@ -443,6 +444,7 @@ async def list_cash_flow_entries(
     if not await check_module_access(current_user):
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
 
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     query: dict = {"deleted_at": None}
 
     if user_id:
@@ -649,6 +651,7 @@ async def delete_cash_flow_entry(
 
 @router.get("/cash-flow/summary")
 async def get_cash_flow_summary(
+    request: Request,
     firm_id: Optional[str] = "NJ",
     current_user: dict = Depends(get_current_user)
 ):
@@ -660,6 +663,8 @@ async def get_cash_flow_summary(
     """
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Cash flow totals are admin-only")
+
+    firm_id = verify_firm_access(firm_id or "NJ", request)
 
     # Build firm filter for entries — NJ includes legacy records with no firm_id
     if firm_id and firm_id != "NJ":

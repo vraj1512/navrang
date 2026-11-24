@@ -24,11 +24,11 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import require_admin, require_billing_view
+from app.dependencies import require_admin, require_billing_view, verify_firm_access
 from app.routers.whatsapp_inbox import inbound_match
 from app.services.whatsapp_campaigns import audience_filter
 from app.services.whatsapp_inbox_service import thread_key
@@ -294,6 +294,7 @@ async def load_contacts(
 
 @router.get("")
 async def list_contacts(
+    request: Request,
     q: Optional[str] = Query(None, description="Free text over the name or phone digits."),
     firm_id: str = Query("NJ", description="NJ also owns the legacy untagged invoices; IE1 never sees them."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
@@ -305,6 +306,7 @@ async def list_contacts(
     The audience comes from INVOICES because the customers table has no
     firm_id, so it cannot say which firm a person belongs to.
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     return await load_contacts(firm_id, q, limit, filter)
 
 
