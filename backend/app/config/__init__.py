@@ -108,6 +108,13 @@ class Config:
     BIS_PORTAL_CML_NO: str = os.getenv('BIS_PORTAL_CML_NO', '7817084')
     BIS_PORTAL_OUTLET_ID: str = os.getenv('BIS_PORTAL_OUTLET_ID', '9703')
 
+    # ============ ANGEL ONE (SmartAPI) MULTI-ACCOUNT MONITOR ============
+    # Accounts (client code, api_key, PIN, TOTP seed) are stored encrypted in
+    # Mongo (angel_one_accounts). ANGEL_ONE_SECRET seeds that Fernet key; when
+    # empty it derives from JWT_SECRET_KEY (documented fallback in
+    # app/services/angel_one_service.py). Never reuses gallery or BIS keys.
+    ANGEL_ONE_SECRET: str = os.getenv('ANGEL_ONE_SECRET', '')
+
     # ============ CLOUDFLARE R2 STORAGE ============
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
     R2_ACCESS_KEY_ID: str = os.getenv('R2_ACCESS_KEY_ID', '')

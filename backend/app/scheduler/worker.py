@@ -23,6 +23,7 @@ from app.scheduler.jobs import (
     refresh_rag_index,
     radhika_market_snapshot_job,
     huid_nightly_recheck_job,
+    angel_one_refresh_job,
 )
 from app.scheduler.heartbeat import (
     WATCHDOG_ID,
@@ -184,6 +185,15 @@ async def setup_scheduler() -> AsyncIOScheduler:
         radhika_market_snapshot_job,
         CronTrigger(hour="9-23", minute="*/15", timezone="Asia/Kolkata"),
         id="radhika_market_snapshot",
+        replace_existing=True
+    )
+
+    # Angel One multi-account monitor: pre-open login + hourly market-hours
+    # snapshots + a closing snapshot. No-ops until accounts are configured.
+    scheduler.add_job(
+        angel_one_refresh_job,
+        CronTrigger(hour="8-16", minute="45", timezone="Asia/Kolkata"),
+        id="angel_one_refresh",
         replace_existing=True
     )
 

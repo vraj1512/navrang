@@ -129,6 +129,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const BusinessInsights = lazy(() => import('./pages/BusinessInsights'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 const ApiCredits = lazy(() => import("./pages/ApiCredits"));
+const AngelOneMonitor = lazy(() => import("./pages/AngelOneMonitor"));
 const AISafetyPage = lazy(() => import("./pages/AISafetyPage"));
 
 // 💰 Cash Flow Module
@@ -337,6 +338,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <ApiCredits />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/angel-one"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <AngelOneMonitor />
                           </ProtectedRoute>
                         }
                       />
