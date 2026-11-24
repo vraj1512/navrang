@@ -394,6 +394,19 @@ def test_summarize_handles_nulls_and_garbage():
     assert summary["holdings_count"] == 1
 
 
+def test_position_avgs_carryforward_fallback():
+    from app.services.angel_one_service import position_avgs
+    # intraday averages win when present
+    assert position_avgs({"buyavgprice": "100", "cfbuyavgprice": "90",
+                          "sellavgprice": "105"}) == (100.0, 105.0)
+    # MCX carryforward: zeros fall back to cf fields
+    assert position_avgs({"buyavgprice": "0.0", "cfbuyavgprice": "180287.54",
+                          "sellavgprice": "0.0", "cfsellavgprice": "0.0"}) == (180287.54, 0.0)
+    # missing/garbage stays 0
+    assert position_avgs({}) == (0.0, 0.0)
+    assert position_avgs({"buyavgprice": "abc"}) == (0.0, 0.0)
+
+
 def test_aggregate_summaries():
     s = summarize_snapshot(FUNDS, HOLDINGS["holdings"], POSITIONS, ORDERS)
     totals = aggregate_summaries([s, s])

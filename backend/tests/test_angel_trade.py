@@ -276,6 +276,12 @@ def test_build_context_shape_staleness_and_secrets():
     snapshot["positions"] = [
         {"tradingsymbol": "CRUDEOILFUT", "netqty": "1", "unrealised": "50"},
         {"tradingsymbol": "SILVERMICFUT", "netqty": "0", "unrealised": "0"},
+        {"tradingsymbol": "SILVERMIC26FEB27FUT", "netqty": "14",
+         "buyavgprice": "0.0", "cfbuyavgprice": "180287.54",
+         "sellavgprice": "0.0", "cfsellavgprice": "0.0",
+         "ltp": "157003.0", "expirydate": "26FEB2027",
+         "producttype": "CARRYFORWARD", "lotsize": "1",
+         "unrealised": "-325983.56", "exchange": "MCX"},
     ]
     summary = {"accounts": [{"account": ACCOUNT, "snapshot": {}}],
                "totals": {"net": 25000.0}}
@@ -289,7 +295,14 @@ def test_build_context_shape_staleness_and_secrets():
     assert account["snapshot_stale"] is False
     assert account["holdings"][0]["exchange"] == "MCX"
     # zero-qty positions are dropped
-    assert [p["tradingsymbol"] for p in account["positions"]] == ["CRUDEOILFUT"]
+    assert [p["tradingsymbol"] for p in account["positions"]] == [
+        "CRUDEOILFUT", "SILVERMIC26FEB27FUT"]
+    # carryforward basis + market context reach the AI
+    cf = account["positions"][1]
+    assert cf["buyavgprice"] == 180287.54
+    assert cf["ltp"] == "157003.0"
+    assert cf["expirydate"] == "26FEB2027"
+    assert cf["producttype"] == "CARRYFORWARD"
     # stale snapshot flagged
     snapshot["fetched_at_epoch"] = time.time() - 3 * 3600
     stale = ai.build_context(summary, {"acc1": snapshot}, [])
