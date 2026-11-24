@@ -52,6 +52,10 @@ services:
       # into ./data once (SETUP.md step 2). Hermes writes state, so the home
       # must be writable — templates in ./config stay untouched.
       - ./data:/opt/data
+      # Vendored tradermonty/claude-trading-skills (MIT, see skills/ATTRIBUTION.md).
+      # Read-only mount + skills.external_dirs in config/config.yaml keeps the
+      # vendored copies pristine; agent-created skills still go to /opt/data/skills.
+      - ./skills:/opt/hermes-trade/skills:ro
       - ./healthcheck.sh:/opt/hermes-trade/healthcheck.sh:ro
 
     # 512 MB as requested. If the gateway OOMs during model turns, raise to

@@ -113,6 +113,90 @@ docker exec hermes-trade hermes cron status
 Jobs persist in `data/cron/jobs.json`. `hermes cron doctor` inside the
 container reports misconfigurations without spending tokens.
 
+## 6. Vendored discipline skills
+
+`skills/` holds eight **unmodified** skills from
+[tradermonty/claude-trading-skills](https://github.com/tradermonty/claude-trading-skills)
+(MIT, pinned commit `4080042a`, integrity-verified; see
+`skills/ATTRIBUTION.md`): position-sizer, futures-position-sizer,
+drawdown-circuit-breaker, pre-trade-discipline-gate, trader-memory-core,
+signal-postmortem, trade-performance-coach, weekly-performance-digest.
+
+Wiring (already committed, nothing to copy):
+
+- Compose mounts `./skills` read-only at **`/opt/hermes-trade/skills`**.
+- `config/config.yaml` sets `skills.external_dirs: [/opt/hermes-trade/skills]`
+  — Hermes' documented mechanism for external skill folders
+  (<https://hermes-agent.nousresearch.com/docs/user-guide/features/skills>,
+  "External Skill Directories"). They show up in `skills_list`, `skill_view`
+  and as `/skill-name` slash commands. The profile-local dir
+  (`/opt/data/skills`) stays the place for agent-created skills; the
+  read-only mount keeps vendored files pristine (external dirs are not a
+  write-protection boundary by themselves).
+- If you created `data/config.yaml` before this change, re-copy the
+  template or add the `skills.external_dirs` block by hand.
+
+Runtime dependencies (one-time; a venv under `/opt/data` survives container
+recreation):
+
+```bash
+docker exec hermes-trade python3 -m venv /opt/data/skills-venv
+docker exec hermes-trade /opt/data/skills-venv/bin/pip install \
+  pyyaml jsonschema requests pandas-market-calendars
+```
+
+Run skill scripts with `/opt/data/skills-venv/bin/python` (SOUL.md tells
+the agent this). `pyyaml` + `jsonschema` cover the journal/gate/coach/
+digest; `requests` is only needed by signal-postmortem's optional FMP
+auto-lookup (not used here); `pandas-market-calendars` is only needed by
+drawdown-circuit-breaker's release-date math (empty/allowed states work
+without it). position-sizer and futures-position-sizer are stdlib-only.
+No FMP/Alpaca/Finviz keys are needed for any path used here.
+
+Verify from inside the container:
+
+```bash
+docker exec hermes-trade hermes skills list   # vendored skills should appear
+```
+
+### India adaptation (MCX + NSE, INR)
+
+These skills were written for US markets. They are used here as
+**advisory reasoning discipline only — never order execution** (SOUL.md
+hard rule 1 still governs). Adaptations, applied at invocation time so the
+vendored files stay unmodified:
+
+- **INR, not USD.** Account sizes, risk budgets and P&L are rupees. The
+  calculators are currency-agnostic arithmetic; their "$" output labels
+  mean ₹ in our usage. The agent must present ₹.
+- **MCX lot sizes.** futures-position-sizer's built-in contract table is
+  CME/USD only. For MCX (GOLD, GOLDM, SILVER, CRUDEOIL, NATURALGAS, ...)
+  pass the verified lot size via `--multiplier`, the tick via
+  `--tick-size`, plus `--contract-currency INR --fx-rate 1`. Example
+  (GOLDM, lot 10 g, tick ₹1, ₹10 lakh account, 1% risk):
+
+  ```bash
+  /opt/data/skills-venv/bin/python \
+    /opt/hermes-trade/skills/futures-position-sizer/scripts/futures_position_sizer.py \
+    --symbol GOLDM --direction LONG --entry 72000 --stop 71500 \
+    --account-size 1000000 --risk-pct 1 \
+    --multiplier 10 --tick-size 1 --contract-currency INR --fx-rate 1
+  ```
+
+  Never guess a lot size — MCX revises them; take the current spec from
+  the feed or the owner.
+- **Drawdown monitoring is already server-side.** The navrang backend's
+  alert rules (delivered in agent-feed `alerts`) are the authoritative
+  drawdown monitor. drawdown-circuit-breaker is a second advisory opinion
+  over the local journal only; its day/week/month boundaries and release
+  dates use America/New_York (XNYS calendar), so treat its timing as
+  approximate in IST and defer to the server alerts.
+- **No US data fetches.** signal-postmortem is used in manual/offline
+  recording mode; trader-memory-core's optional FMP MAE/MFE fetch is not
+  used. Do not configure FMP/Alpaca/Finviz keys in this container.
+- **Journal state** lives in `/opt/data/state/theses` (persistent via the
+  `./data` mount), not inside the read-only skills mount.
+
 ## Safety recap
 
 - Hermes never sees Angel One credentials; the navrang backend is the only
