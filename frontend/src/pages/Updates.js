@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import CHANGELOG from '../CHANGELOG_FRONTEND';
 import GIT_UPDATES from '../git_updates';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 // ─── Changelog Data (auto-generated from all git commits) ─────────────────
-// Each commit becomes a timeline entry. Entries matching IE1/BIS hallmark
-// initiative are excluded. Regenerate with the script in git_updates.js.
+// Each commit becomes a timeline entry. The header of git_updates.js claims
+// IE1 commits are skipped, but the generator let ~24 through; L11 (isolation
+// audit) filters them here at render time for non-IE1 sessions. The bundle
+// still contains the titles (static import), so this is UI hygiene, not a
+// data gate — the real isolation is server-side.
 
 const UPDATES = GIT_UPDATES;
 
@@ -66,6 +70,14 @@ const EXPLAINED_UPDATES = normalizeUpdates(UPDATES)
   .reverse()
   .map((day) => ({ ...day, updates: [...day.updates].reverse() }));
 
+export function filterIE1Updates(groups, canSeeIE1) {
+  if (canSeeIE1) return groups;
+  const mentionsIE1 = (u) => /\bIE1\b/i.test(`${u.title || ''} ${u.desc || ''} ${u.eli5 || ''} ${u.example || ''}`);
+  return groups
+    .map((day) => ({ ...day, updates: day.updates.filter((u) => !mentionsIE1(u)) }))
+    .filter((day) => day.updates.length > 0);
+}
+
 function formatDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
   const today = new Date(); today.setHours(0,0,0,0);
@@ -79,6 +91,12 @@ function formatDate(dateStr) {
 
 export default function Updates() {
   const navigate = useNavigate();
+  const { isSecondFirmMode, ie1Aware } = useSecondFirm();
+  const canSeeIE1 = isSecondFirmMode || ie1Aware;
+  const explainedUpdates = React.useMemo(
+    () => filterIE1Updates(EXPLAINED_UPDATES, canSeeIE1),
+    [canSeeIE1],
+  );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
@@ -87,7 +105,7 @@ export default function Updates() {
 
   const toggleDay = (date) => setExpanded(p => ({ ...p, [date]: !p[date] }));
 
-  const allUpdates = EXPLAINED_UPDATES.map(day => ({
+  const allUpdates = explainedUpdates.map(day => ({
     ...day,
     updates: day.updates.filter(u => {
       const searchable = `${u.title} ${u.desc} ${u.eli5} ${u.example}`.toLowerCase();
@@ -97,9 +115,9 @@ export default function Updates() {
     })
   })).filter(day => day.updates.length > 0);
 
-  const totalCount = EXPLAINED_UPDATES.reduce((s, d) => s + d.updates.length, 0);
-  const featCount = EXPLAINED_UPDATES.flatMap(d => d.updates).filter(u => u.type === 'feat').length;
-  const fixCount = EXPLAINED_UPDATES.flatMap(d => d.updates).filter(u => u.type === 'fix').length;
+  const totalCount = explainedUpdates.reduce((s, d) => s + d.updates.length, 0);
+  const featCount = explainedUpdates.flatMap(d => d.updates).filter(u => u.type === 'feat').length;
+  const fixCount = explainedUpdates.flatMap(d => d.updates).filter(u => u.type === 'fix').length;
 
   return (
     <div className="min-h-screen bg-muted">
