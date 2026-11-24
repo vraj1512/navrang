@@ -504,6 +504,13 @@ def test_overview_shape(client):
     assert body["rules"]["day_loss_limit"] == 5000.0
 
 
+def test_auth_verify_is_cheap_admin_check(client):
+    """nginx auth_request front door: 200 + {ok} for admins, no data leak."""
+    resp = client.http.get("/api/angel-trade/auth-verify")
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True}
+
+
 def test_rules_update_and_validation(client):
     saved = client.http.put("/api/angel-trade/rules", json={"day_loss_limit": 2500})
     assert saved.status_code == 200
@@ -564,6 +571,7 @@ def test_trade_routes_require_admin(ai_env):
     with TestClient(app) as test_client:
         assert test_client.get("/api/angel-trade/overview").status_code == 403
         assert test_client.get("/api/angel-trade/agent-feed").status_code == 403
+        assert test_client.get("/api/angel-trade/auth-verify").status_code == 403
         assert test_client.post("/api/angel-trade/ai/chat", json={
             "messages": [{"role": "user", "content": "hi"}]}).status_code == 403
 

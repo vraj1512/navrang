@@ -78,6 +78,17 @@ class MacroContext(BaseModel):
     note: Optional[str] = Field(default=None, max_length=500)
 
 
+@router.get("/auth-verify")
+async def auth_verify(_: dict = Depends(_admin)):
+    """Cheap admin-session check for the Godview nginx front door.
+
+    nginx `auth_request` calls this with the browser's access_token cookie;
+    200 means the caller is an active ERP admin, anything else denies the
+    Godview request before it is ever proxied. No portfolio data is returned.
+    """
+    return {"ok": True}
+
+
 @router.get("/overview")
 async def overview(_: dict = Depends(_admin)):
     """One call for the portal: accounts + totals + alert feed + briefs."""
