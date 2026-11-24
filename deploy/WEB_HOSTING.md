@@ -72,14 +72,17 @@ up -d --build backend frontend scheduler`.
    Unset = falls back to the ERP's shared AI provider.
 ## trade.zexus.co — dedicated trade domain (owner decision 2026-11-24)
 
-Status: **code + installer ready, WAITING ON DNS.** `trade.zexus.co` does not
-resolve yet; zexus.co is on Cloudflare and no API credentials exist locally
-or on the VPS. Everything below runs only after the owner adds the record.
+Status: **DEPLOYED 2026-11-24 11:31 UTC (VERIFIED).** Owner added the DNS
+record (A trade → 140.245.215.236); installer ran clean on the VPS.
+Verified live: LE cert CN=trade.zexus.co (expires 2027-02-22), /trade 200
+serving main.13c5f963.js (redesign + History tab), CORS preflight from
+https://trade.zexus.co accepted by api.nj.zexus.co, /api/angel-trade/history
+401 unauthenticated, nj.zexus.co alias still 200, backend logs zero
+tracebacks. History recording proven with a real refresh: 3 account points
+in angel_trade_history (Vraj/Vivek/Krish), AI digest returns today's roll-up.
+MongoDB/Redis untouched; `up -d` only, never down, no volume ops.
 
-**Owner action (one step):** Cloudflare dashboard → zexus.co → DNS → add
-`A  trade  →  140.245.215.236`, DNS-only (grey cloud) recommended.
-
-Then on the VPS:
+Re-run / future installs on the VPS:
 
 ```bash
 cd ~/navrang && sudo bash deploy/trade/install-trade-domain.sh
