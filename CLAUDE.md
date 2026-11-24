@@ -384,8 +384,8 @@ every request. `localStorage._ie1` persists it.
   for ledger and settlements.
 
 Firm-scoped collections (carry `firm_id`): `invoices`, `orders`, `advances`, `customer_debits`,
-`cash_flow_entries`. Shared: `customers`, `suppliers`, `installment_plans`, `stock_items`,
-`gold_rates`, `notifications`.
+`cash_flow_entries`, `installment_plans` (reads firm-scoped since L6; IE1 owner-wide).
+Shared: `customers`, `suppliers`, `stock_items`, `gold_rates`, `notifications`.
 
 **Advances are usable ACROSS firms** (owner decision 2026-09-29). An advance carries its
 own `firm_id` as its source, but it may settle an invoice of either firm. The caller must
@@ -860,7 +860,9 @@ The verified open decisions live in `MASTER.md`. This section intentionally does
 4. **Drafts must not store `invoice_number: null`.** Pop the field before insert.
 5. **The finalize lock must use `$nin: [Finalized, Finalizing]`.** `$ne: Finalized` lets a
    stuck `Finalizing` record re-increment the counter.
-6. **Installments are not firm-scoped at query level.** `firm_id` is create-source metadata only.
+6. **Installment reads ARE firm-scoped** (isolation fix L6, 2026-11-24): NJ sees NJ+legacy
+   plans, IE1 is owner-wide. `firm_id` is create-source metadata, but visibility and
+   mutations follow the session firm. Do not revert to "silently ignored" queries.
 7. **Advances are usable across firms** (owner decision 2026-09-29). Do not re-add a firm
    filter to advance settlement or finalize allocation. Single-advance reads stay
    firm-scoped to protect the hidden IE1 firm. See `BUSINESS_RULES.md` §5.7 and §5.8 -
