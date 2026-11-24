@@ -10,7 +10,7 @@ At <https://smartapi.angelbroking.com> → your profile → **Create an App**:
 | Field | What to enter | Why |
 | --- | --- | --- |
 | App Name | `NavrangTrade` (any name) | Just a label |
-| Redirect URL | `https://navrangjewellers.co.in/trade` | Required field; our server-side TOTP login never uses OAuth redirect, but it must be a valid HTTPS URL |
+| Redirect URL | `https://nj.zexus.co/trade` | Required field; our server-side TOTP login never uses OAuth redirect, but it must be a valid HTTPS URL. The portal lives ONLY on nj.zexus.co, never the public jewellery site |
 | Post back URL | leave empty | Optional, unused |
 | Primary Static IP | `140.245.215.236` | Your production VPS public IPv4 (VERIFIED 2026-11-24). SmartAPI checks the IP that API calls come from — the backend runs on the VPS |
 | Secondary Static IP | leave empty, or your home/office IPv4 if you'll also run from there | Optional |
@@ -35,7 +35,7 @@ For EACH family member's Angel One account:
 
 ## Step 2 — Add in the portal
 
-`/trade` → **Settings** tab → **Add account**:
+`https://nj.zexus.co/trade` → **Settings** tab → **Add account**:
 label (e.g. "Papa MCX"), client code, API key (same one from Step 0), PIN,
 TOTP secret → Save. Then hit **Refresh** — a green login pill means live.
 

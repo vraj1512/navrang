@@ -187,7 +187,7 @@ const HealthPill = ({ account }) => {
   const h = loginHealth(account);
   return (
     <span className={`tp-pill ${h.tone}`}>
-      {h.tone === 'ok' ? <CheckCircle2 size={12} /> : h.tone === 'err' ? <AlertTriangle size={12} /> : null}
+      {h.tone === 'ok' ? <CheckCircle2 size={14} /> : h.tone === 'err' ? <AlertTriangle size={14} /> : null}
       {h.label}
     </span>
   );
@@ -198,10 +198,10 @@ const Table = ({ rows, cols, empty = 'Nothing here yet.' }) => {
   return (
     <div className="tp-table-wrap">
       <table className="tp-table">
-        <thead><tr>{cols.map(([label]) => <th key={label}>{label}</th>)}</tr></thead>
+        <thead><tr>{cols.map(([label, , numeric]) => <th key={label} className={numeric ? 'tp-num' : undefined}>{label}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i}>{cols.map(([label, render]) => <td key={label} className="tp-num">{render(row)}</td>)}</tr>
+            <tr key={i}>{cols.map(([label, render, numeric]) => <td key={label} className={numeric ? 'tp-num' : undefined}>{render(row)}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -505,26 +505,26 @@ export default function TradePortal() {
     ['Account', (h) => h.accountLabel],
     ['Symbol', (h) => h.tradingsymbol],
     ['Exch', (h) => h.exchange || '—'],
-    ['Qty', (h) => h.quantity],
-    ['Avg', (h) => inr(h.averageprice, 2)],
-    ['LTP', (h) => inr(h.ltp, 2)],
-    ['P&L', (h) => <span className={pnlClass(h.profitandloss)}>{inr(h.profitandloss)}</span>],
+    ['Qty', (h) => h.quantity, true],
+    ['Avg', (h) => inr(h.averageprice, 2), true],
+    ['LTP', (h) => inr(h.ltp, 2), true],
+    ['P&L', (h) => <span className={pnlClass(h.profitandloss)}>{inr(h.profitandloss)}</span>, true],
   ];
   const positionCols = [
     ['Account', (p) => p.accountLabel],
     ['Symbol', (p) => p.tradingsymbol],
     ['Exch', (p) => p.exchange || '—'],
-    ['Net qty', (p) => p.netqty],
-    ['Buy avg', (p) => inr(p.buyavgprice, 2)],
-    ['Sell avg', (p) => inr(p.sellavgprice, 2)],
-    ['Unrealised', (p) => <span className={pnlClass(p.unrealised)}>{inr(p.unrealised)}</span>],
-    ['Realised', (p) => <span className={pnlClass(p.realised)}>{inr(p.realised)}</span>],
+    ['Net qty', (p) => p.netqty, true],
+    ['Buy avg', (p) => inr(p.buyavgprice, 2), true],
+    ['Sell avg', (p) => inr(p.sellavgprice, 2), true],
+    ['Unrealised', (p) => <span className={pnlClass(p.unrealised)}>{inr(p.unrealised)}</span>, true],
+    ['Realised', (p) => <span className={pnlClass(p.realised)}>{inr(p.realised)}</span>, true],
   ];
 
   const worldCols = [
     ['Symbol', (r) => <>{r.symbol} <span className="tp-world-kind">{r.kind === 'equity' ? 'share' : r.kind}</span></>],
-    ['Market value', (r) => inr(r.market_value)],
-    ['Unrealised', (r) => <span className={pnlClass(r.unrealised)}>{inr(r.unrealised)}</span>],
+    ['Market value', (r) => inr(r.market_value), true],
+    ['Unrealised', (r) => <span className={pnlClass(r.unrealised)}>{inr(r.unrealised)}</span>, true],
     ['Accounts', (r) => (r.accounts || []).join(', ') || '—'],
     ['World signal', (r) => {
       const sig = signalForSymbol(r.symbol, worldData?.links);
@@ -546,7 +546,7 @@ export default function TradePortal() {
               <HealthPill account={account} />
             </div>
             {account.last_error && account.last_login_status === 'error' && (
-              <div className="tp-banner error" style={{ marginTop: 8, marginBottom: 0 }}>{account.last_error}</div>
+              <div className="tp-banner error">{account.last_error}</div>
             )}
             <div className="tp-kv tp-num">
               <div><span>Net:</span> <b>{inr(s.net)}</b></div>
@@ -559,18 +559,18 @@ export default function TradePortal() {
               <div><span>Open orders:</span> <b>{s.open_orders_count ?? 0}</b></div>
             </div>
             {snapshot?.fetched_at && (
-              <div className="tp-card-sub" style={{ marginTop: 8 }}>Updated {fmtTime(snapshot.fetched_at)} IST</div>
+              <div className="tp-card-sub">Updated {fmtTime(snapshot.fetched_at)} IST</div>
             )}
             {withActions && (
               <div className="tp-card-actions">
                 <button className="tp-btn small" onClick={() => refreshOne(account.id)} disabled={busyId === account.id}>
-                  <RefreshCw size={12} className={busyId === account.id ? 'tp-spin' : ''} /> Refresh
+                  <RefreshCw size={14} className={busyId === account.id ? 'tp-spin' : ''} /> Refresh
                 </button>
                 <button className="tp-btn small" onClick={() => toggleEnabled(account)} disabled={busyId === account.id}>
                   {account.enabled ? 'Pause' : 'Resume'}
                 </button>
                 <button className="tp-btn small danger" onClick={() => removeAccount(account)} disabled={busyId === account.id}>
-                  <Trash2 size={12} /> Remove
+                  <Trash2 size={14} /> Remove
                 </button>
               </div>
             )}
@@ -582,13 +582,13 @@ export default function TradePortal() {
 
   const instrumentsView = (holdings, positions, label) => (
     <>
-      {detailsError && <div className="tp-banner error"><AlertTriangle size={15} /> {detailsError}</div>}
-      <div className="tp-panel" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 12, color: 'var(--tp-dim)' }}>
+      {detailsError && <div className="tp-banner error"><AlertTriangle size={14} /> {detailsError}</div>}
+      <div className="tp-panel tp-toolbar">
+        <span className="tp-hint">
           {detailsLoading ? 'Loading account snapshots…' : `${label} across ${Object.keys(details).length} account(s). Read-only — orders can never be placed from here.`}
         </span>
-        <button className="tp-btn small" style={{ marginLeft: 'auto' }} onClick={() => loadDetails(cards)} disabled={detailsLoading || !cards.length}>
-          <RefreshCw size={12} className={detailsLoading ? 'tp-spin' : ''} /> Reload details
+        <button className="tp-btn small tp-push" onClick={() => loadDetails(cards)} disabled={detailsLoading || !cards.length}>
+          <RefreshCw size={14} className={detailsLoading ? 'tp-spin' : ''} /> Reload details
         </button>
       </div>
       <div className="tp-panel">
@@ -618,10 +618,10 @@ export default function TradePortal() {
         </span>
         <div className="tp-top-actions">
           <button className="tp-btn" onClick={refreshAll} disabled={refreshingAll || !cards.length}>
-            <RefreshCw size={13} className={refreshingAll ? 'tp-spin' : ''} />
+            <RefreshCw size={14} className={refreshingAll ? 'tp-spin' : ''} />
             {refreshingAll ? 'Refreshing…' : 'Refresh all'}
           </button>
-          <Link className="tp-link" to="/"><ArrowLeft size={12} style={{ verticalAlign: '-2px' }} /> Back to ERP</Link>
+          <Link className="tp-link" to="/"><ArrowLeft size={14} /> Back to ERP</Link>
         </div>
       </header>
 
@@ -637,14 +637,14 @@ export default function TradePortal() {
       <main className="tp-body">
         {error && (
           <div className="tp-banner error">
-            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} /> <span>{error}</span>
-            <button className="tp-btn small" style={{ marginLeft: 'auto' }} onClick={() => setError('')}><X size={12} /></button>
+            <AlertTriangle size={14} /> <span>{error}</span>
+            <button className="tp-btn small tp-push" onClick={() => setError('')}><X size={14} /></button>
           </div>
         )}
         {notice && (
           <div className="tp-banner notice">
-            <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 2 }} /> <span>{notice}</span>
-            <button className="tp-btn small" style={{ marginLeft: 'auto' }} onClick={() => setNotice('')}><X size={12} /></button>
+            <CheckCircle2 size={14} /> <span>{notice}</span>
+            <button className="tp-btn small tp-push" onClick={() => setNotice('')}><X size={14} /></button>
           </div>
         )}
 
@@ -662,9 +662,9 @@ export default function TradePortal() {
                   <Metric label="Holdings P&L" value={inr(totals.holdings_pnl)} valueClass={pnlClass(totals.holdings_pnl)} />
                 </div>
                 {!cards.length ? (
-                  <div className="tp-panel" style={{ textAlign: 'center', padding: 32 }}>
-                    <p style={{ fontWeight: 700 }}>No Angel One accounts yet</p>
-                    <p style={{ color: 'var(--tp-dim)', fontSize: 13 }}>
+                  <div className="tp-panel tp-empty-state">
+                    <p className="tp-empty-title">No Angel One accounts yet</p>
+                    <p className="tp-hint">
                       Add each family account (client code, 4-digit PIN, TOTP secret, SmartAPI key) in Settings.
                     </p>
                     <button className="tp-btn primary" onClick={() => { setTab('settings'); setShowAdd(true); }}>
@@ -673,7 +673,7 @@ export default function TradePortal() {
                   </div>
                 ) : accountCards(false)}
                 {alerts.length > 0 && (
-                  <div className="tp-panel" style={{ marginTop: 12 }}>
+                  <div className="tp-panel">
                     <h3>Latest alerts</h3>
                     {alerts.slice(0, 3).map((a) => (
                       <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
@@ -694,20 +694,20 @@ export default function TradePortal() {
 
             {tab === 'world' && (
               <>
-                <div className="tp-panel" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, color: 'var(--tp-dim)' }}>
+                <div className="tp-panel tp-toolbar">
+                  <span className="tp-hint">
                     {worldLoading ? 'Loading world signals…' : 'World signals vs the family book: MCX commodities and shares. Read-only.'}
                   </span>
-                  <button className="tp-btn small" style={{ marginLeft: 'auto' }} onClick={loadWorld} disabled={worldLoading}>
-                    <RefreshCw size={12} className={worldLoading ? 'tp-spin' : ''} /> Refresh
+                  <button className="tp-btn small tp-push" onClick={loadWorld} disabled={worldLoading}>
+                    <RefreshCw size={14} className={worldLoading ? 'tp-spin' : ''} /> Refresh
                   </button>
                 </div>
-                {worldError && <div className="tp-banner error"><AlertTriangle size={15} /> {worldError}</div>}
+                {worldError && <div className="tp-banner error"><AlertTriangle size={14} /> {worldError}</div>}
                 {worldData && !worldData.macro && (
                   <div className="tp-panel tp-world-empty">
                     <p>World feeds not fetched yet — the watch cycle fills this every 30 minutes</p>
                     <button className="tp-btn primary" onClick={fetchWorldNow} disabled={watchBusy || worldLoading}>
-                      <RefreshCw size={13} className={watchBusy ? 'tp-spin' : ''} />
+                      <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
                       {watchBusy ? 'Running watch cycle…' : 'Fetch world feeds now'}
                     </button>
                   </div>
@@ -757,7 +757,7 @@ export default function TradePortal() {
                 {!alerts.length && <div className="tp-empty">No alerts. Thresholds are configured in Settings.</div>}
                 {alerts.map((a) => (
                   <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
-                    <div style={{ flex: 1 }}>
+                    <div className="tp-alert-main">
                       <div className="tp-alert-title">{a.title}</div>
                       <div className="tp-alert-body">{a.body}</div>
                       <div className="tp-alert-meta">
@@ -773,7 +773,7 @@ export default function TradePortal() {
               <>
                 <div className="tp-briefs">
                   {[['morning', morning, 'Morning brief'], ['closing', closing, 'Closing brief']].map(([kind, brief, title]) => (
-                    <div key={kind} className="tp-panel" style={{ marginBottom: 0 }}>
+                    <div key={kind} className="tp-panel">
                       <h3>{title}</h3>
                       {brief ? (
                         <>
@@ -781,8 +781,8 @@ export default function TradePortal() {
                           <div className="tp-alert-meta">Generated {fmtTime(brief.generated_at)} IST</div>
                         </>
                       ) : <div className="tp-empty">No {kind} brief yet.</div>}
-                      <button className="tp-btn small" style={{ marginTop: 8 }} onClick={() => generateBrief(kind)} disabled={!!briefBusy}>
-                        <Bot size={12} className={briefBusy === kind ? 'tp-spin' : ''} />
+                      <button className="tp-btn small" onClick={() => generateBrief(kind)} disabled={!!briefBusy}>
+                        <Bot size={14} className={briefBusy === kind ? 'tp-spin' : ''} />
                         {briefBusy === kind ? 'Generating…' : `Generate ${kind} brief`}
                       </button>
                     </div>
@@ -805,7 +805,7 @@ export default function TradePortal() {
                           )}
                         </div>
                       ))}
-                      {chatBusy && <div className="tp-msg assistant" style={{ color: 'var(--tp-dim)' }}>Thinking…</div>}
+                      {chatBusy && <div className="tp-msg assistant tp-thinking">Thinking…</div>}
                     </div>
                     <div className="tp-suggestions">
                       {SUGGESTED_PROMPTS.map((p) => (
@@ -816,17 +816,17 @@ export default function TradePortal() {
                       <input className="tp-input" value={chatInput} onChange={(e) => setChatInput(e.target.value)}
                         placeholder="Ask the AI manager…" maxLength={4000} disabled={chatBusy} />
                       <button className="tp-btn primary" type="submit" disabled={chatBusy || !chatInput.trim()}>
-                        <Send size={13} /> Send
+                        <Send size={14} /> Send
                       </button>
                     </form>
                   </div>
                 </div>
-                <div className="tp-panel" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, color: 'var(--tp-dim)' }}>
+                <div className="tp-panel tp-toolbar">
+                  <span className="tp-hint">
                     Run the full watch cycle now: refresh every account, sweep alert rules, AI suggestion if anything fired.
                   </span>
-                  <button className="tp-btn" style={{ marginLeft: 'auto' }} onClick={runWatch} disabled={watchBusy}>
-                    <RefreshCw size={13} className={watchBusy ? 'tp-spin' : ''} />
+                  <button className="tp-btn tp-push" onClick={runWatch} disabled={watchBusy}>
+                    <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
                     {watchBusy ? 'Running watch cycle…' : 'Run watch cycle'}
                   </button>
                 </div>
@@ -847,7 +847,7 @@ export default function TradePortal() {
                       </label>
                     ))}
                   </div>
-                  <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 12 }}>
+                  <div className="tp-toggles">
                     {RULE_TOGGLES.map(([key, label]) => (
                       <label key={key} className="tp-toggle">
                         <input type="checkbox" checked={!!rulesForm?.[key]}
@@ -856,19 +856,19 @@ export default function TradePortal() {
                       </label>
                     ))}
                   </div>
-                  <button className="tp-btn primary" type="submit" style={{ marginTop: 12 }} disabled={rulesSaving || !rulesForm}>
+                  <button className="tp-btn primary tp-form-actions" type="submit" disabled={rulesSaving || !rulesForm}>
                     {rulesSaving ? 'Saving…' : 'Save rules'}
                   </button>
                 </form>
                 <div className="tp-panel">
-                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-                    <h3 style={{ margin: 0 }}>Accounts ({cards.length})</h3>
-                    <button className="tp-btn primary small" style={{ marginLeft: 'auto' }} onClick={() => setShowAdd(true)}>
-                      <Plus size={12} /> Add account
+                  <div className="tp-panel-head">
+                    <h3>Accounts ({cards.length})</h3>
+                    <button className="tp-btn primary small tp-push" onClick={() => setShowAdd(true)}>
+                      <Plus size={14} /> Add account
                     </button>
                   </div>
                   {cards.length ? accountCards(true) : <div className="tp-empty">No accounts configured.</div>}
-                  <p style={{ fontSize: 11, color: 'var(--tp-faint)', marginTop: 10 }}>
+                  <p className="tp-footnote">
                     Credentials are write-only: encrypted server-side, never displayed again. The portal is strictly read-only.
                   </p>
                 </div>
@@ -881,11 +881,11 @@ export default function TradePortal() {
       {showAdd && (
         <div className="tp-modal-backdrop" onClick={() => !saving && setShowAdd(false)}>
           <form className="tp-modal" onSubmit={addAccount} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="tp-modal-head">
               <h2>Add Angel One account</h2>
               <button type="button" className="tp-btn small" onClick={() => setShowAdd(false)}><X size={14} /></button>
             </div>
-            <p style={{ fontSize: 11, color: 'var(--tp-dim)' }}>
+            <p className="tp-hint">
               PIN and TOTP secret are encrypted on the server and never shown again. The portal only reads
               your portfolio — it cannot place, modify or cancel any order.
             </p>
@@ -895,24 +895,24 @@ export default function TradePortal() {
               ['api_key', 'SmartAPI API key (from smartapi.angelbroking.com)', true],
               ['totp_secret', 'TOTP secret (base32, from Angel One app SmartAPI TOTP setup)', true],
             ].map(([key, label, required]) => (
-              <label key={key} className="tp-field" style={{ display: 'block' }}>
+              <label key={key} className="tp-field">
                 <span className="tp-label">{label}</span>
                 <input className="tp-input" type="text" required={required} value={form[key]}
                   onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
               </label>
             ))}
-            <label className="tp-field" style={{ display: 'block' }}>
+            <label className="tp-field">
               <span className="tp-label">Trading PIN (4 digits)</span>
-              <div style={{ position: 'relative' }}>
+              <div className="tp-pin-wrap">
                 <input className="tp-input" type={showPin ? 'text' : 'password'} required inputMode="numeric" pattern="\d{4,6}"
-                  value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} style={{ paddingRight: 34 }} />
+                  value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} />
                 <button type="button" onClick={() => setShowPin(!showPin)}
-                  style={{ position: 'absolute', right: 8, top: 8, background: 'none', border: 'none', color: 'var(--tp-dim)', cursor: 'pointer' }}>
-                  {showPin ? <EyeOff size={15} /> : <Eye size={15} />}
+                  className="tp-pin-toggle">
+                  {showPin ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
               </div>
             </label>
-            <button className="tp-btn primary" type="submit" disabled={saving} style={{ width: '100%', marginTop: 14, justifyContent: 'center' }}>
+            <button className="tp-btn primary tp-modal-submit" type="submit" disabled={saving}>
               {saving ? 'Saving & testing login…' : 'Save & test login'}
             </button>
           </form>

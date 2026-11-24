@@ -84,6 +84,11 @@ services:
       - IE1_FIRM_HASH=${IE1_FIRM_HASH}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      # Family trade AI: Alibaba token-plan endpoint (same base URL jcode
+      # uses). Values live in .env; unset = fall back to the shared provider.
+      - TRADE_AI_BASE_URL=${TRADE_AI_BASE_URL:-}
+      - TRADE_AI_API_KEY=${TRADE_AI_API_KEY:-}
+      - TRADE_AI_MODEL=${TRADE_AI_MODEL:-qwen3.7-plus}
       - OPENAI_RAG_FAST_MODEL=${OPENAI_RAG_FAST_MODEL:-gpt-5.5}
       - OPENAI_RAG_MODEL=${OPENAI_RAG_MODEL:-gpt-5.5}
       - RAG_ENABLED=${RAG_ENABLED:-true}

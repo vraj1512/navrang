@@ -2,8 +2,14 @@
 
 Status 2026-11-24 (VERIFIED): production VPS `~/navrang` is at `b0ad6b5e`
 and does NOT contain the trade portal (v2.13.0), GEV bridge (v2.14.0) or
-World tab (v2.15.0). `https://navrangjewellers.co.in/trade` returns 404.
-Local main is 34 commits ahead, including all trade features.
+World tab (v2.15.0). Local main is 34 commits ahead.
+
+**Owner decision 2026-11-24: the whole trade stack lives ONLY on
+`https://nj.zexus.co` (private ERP domain), NOT on the public jewellery
+site.** Nginx already routes nj.zexus.co → the same frontend (3000) and
+backend (8000), so no server config change is needed. The frontend
+`/trade` route hard-redirects public-site hosts to nj.zexus.co
+(`TradePortalGate` in App.js).
 
 ## Blockers before deploy
 
@@ -36,7 +42,8 @@ up -d --build backend frontend scheduler`.
 
 ## After deploy
 
-1. `https://navrangjewellers.co.in/trade` loads (admin login required).
+1. `https://nj.zexus.co/trade` loads (admin login required); the public
+   site's `/trade` redirects there.
 2. Owner creates the SmartAPI app (see `deploy/LINK_ACCOUNTS.md` —
    Primary Static IP `140.245.215.236` matches this VPS).
 3. Add accounts one by one in Settings; watch cycle starts automatically
@@ -44,8 +51,9 @@ up -d --build backend frontend scheduler`.
    GEV Node app optional, and inside Docker use the direct tier only
    (see `deploy/gev/SETUP.md`).
 4. Optional: meta-agent container per `deploy/meta-agent/SETUP.md`.
-5. Backend AI provider: the trade AI uses the ERP's shared AI provider
-   (Settings → AI provider). Set base URL
-   `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` with a
-   DashScope **PAYG** key. Without it the AI chat says "not configured"
-   but all monitoring/alerts still run.
+5. Backend trade AI (owner decision): uses the Alibaba token-plan
+   endpoint jcode uses. Set in the VPS root `.env`:
+   `TRADE_AI_BASE_URL=https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`,
+   `TRADE_AI_API_KEY=<token-plan key>`, `TRADE_AI_MODEL=qwen3.7-plus`.
+   Live-verified 2026-11-24 (models list + qwen3.7-plus chat completion).
+   Unset = falls back to the ERP's shared AI provider.
