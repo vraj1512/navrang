@@ -17,11 +17,13 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import require_admin, require_billing_view
+from app.dependencies import (
+    require_admin, require_billing_view, session_firm, firm_scope_filter, and_query,
+)
 from app.services.meta_whatsapp_service import (
     meta_configured,
     send,
@@ -313,6 +315,8 @@ async def get_thread(
 @router.get("/{phone}/context")
 async def get_context(
     phone: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_billing_view),
 ):
     """Who is this number, in the shop's own books?
@@ -320,7 +324,13 @@ async def get_context(
     Invoices are the only durable record of a customer across firms, so the
     panel reads them directly. A number with no history returns zeroes rather
     than an error: an unknown caller is a normal state, not a fault.
+
+    Firm-scoped (audit L5): NJ sessions see only NJ+legacy invoices and no
+    firm_ids list — the shared WhatsApp number must not disclose that a
+    caller also buys at IE1, nor their IE1 spend. IE1 owner view keeps the
+    cross-firm picture including firm_ids.
     """
+    firm = session_firm(firm_id, request)
     key = _clean_phone(phone)
     empty = {
         "customer": {
@@ -329,17 +339,22 @@ async def get_context(
             "invoice_count": 0,
             "total_spend": 0,
             "last_invoice_at": None,
-            "firm_ids": [],
+            "firm_ids": [] if firm == "IE1" else None,
         }
     }
+    if firm != "IE1":
+        empty["customer"].pop("firm_ids")
 
     variants = phone_variants(key)
-    query = {
-        "$or": [
-            {"customer_whatsapp": {"$in": variants}},
-            {"customer_phone": {"$in": variants}},
-        ]
-    }
+    query = and_query(
+        {
+            "$or": [
+                {"customer_whatsapp": {"$in": variants}},
+                {"customer_phone": {"$in": variants}},
+            ]
+        },
+        firm_scope_filter(firm),
+    )
     projection = {
         "_id": 0,
         "customer_name": 1,
@@ -388,7 +403,9 @@ async def get_context(
             "invoice_count": len(docs),
             "total_spend": round(total, 2),
             "last_invoice_at": last_at,
-            "firm_ids": firm_ids,
+            # firm_ids only in the IE1 owner view (L5): in NJ the key itself
+            # would disclose the second firm's existence for shared callers.
+            **({"firm_ids": firm_ids} if firm == "IE1" else {}),
         }
     }
 

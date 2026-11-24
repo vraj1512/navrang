@@ -323,13 +323,60 @@ class _FakeCursor:
 def _patch_invoices(monkeypatch, wbox, docs):
     import types
 
+    def _match(doc, query):
+        for key, cond in query.items():
+            if key == "$and":
+                if not all(_match(doc, sub) for sub in cond):
+                    return False
+            elif key == "$or":
+                if not any(_match(doc, sub) for sub in cond):
+                    return False
+            elif isinstance(cond, dict):
+                for op, val in cond.items():
+                    if op == "$in":
+                        if doc.get(key) not in val:
+                            return False
+                    elif op == "$exists":
+                        if (key in doc) != bool(val):
+                            return False
+                    elif op == "$ne":
+                        if doc.get(key) == val:
+                            return False
+                    else:
+                        raise AssertionError(f"unsupported op {op}")
+            else:
+                if doc.get(key) != cond:
+                    return False
+        return True
+
     class FakeInvoices:
-        def find(self, *a, **k):
-            return _FakeCursor(docs)
+        def find(self, query=None, *a, **k):
+            docs_hit = [d for d in docs if query is None or _match(d, query)]
+            return _FakeCursor(docs_hit)
 
     monkeypatch.setattr(
         wbox, "database", types.SimpleNamespace(db=types.SimpleNamespace(invoices=FakeInvoices()))
     )
+
+
+def _ctx_request(firm_token=None):
+    """L5: get_context resolves the session firm from the request."""
+    from types import SimpleNamespace
+    headers = {"X-Firm-Token": firm_token} if firm_token else {}
+    cookies = {}
+    if firm_token:
+        from app.utils.security import create_access_token
+        cookies["access_token"] = create_access_token({"sub": "owner"})
+    return SimpleNamespace(headers=headers, cookies=cookies, query_params={})
+
+
+def _ie1_ctx_request():
+    from app.utils.security import create_access_token
+    token = create_access_token({
+        "sub": "firm_access", "type": "firm_access",
+        "firm_id": "IE1", "firm_username": "owner",
+    })
+    return _ctx_request(firm_token=token)
 
 
 def test_context_zeroes_for_an_unknown_number(monkeypatch):
@@ -337,27 +384,52 @@ def test_context_zeroes_for_an_unknown_number(monkeypatch):
 
     _patch_invoices(monkeypatch, wbox, [])
 
-    result = _run(wbox.get_context("9429159819", {"username": "t"}))
+    result = _run(wbox.get_context("9429159819", request=_ctx_request(), firm_id="NJ",
+                                   current_user={"username": "t"}))
     customer = result["customer"]
     assert customer["invoice_count"] == 0
     assert customer["total_spend"] == 0
-    assert customer["firm_ids"] == []
+    # L5: NJ responses carry no firm_ids key at all.
+    assert "firm_ids" not in customer
     assert customer["last_invoice_at"] is None
     assert customer["name"] == ""
     assert customer["city"] == ""
 
 
-def test_context_sums_invoices_across_firms(monkeypatch):
+def test_context_nj_sees_only_nj_and_legacy_invoices(monkeypatch):
+    """L5: the shared WhatsApp number must not disclose IE1 spend."""
     from app.routers import whatsapp_inbox as wbox
 
     _patch_invoices(monkeypatch, wbox, [
-        {"customer_name": "Ramesh", "customer_city": "Rajkot", "grand_total": 1200.5,
-         "created_at": "2026-10-20T10:00:00+05:30", "firm_id": "NJ"},
-        {"customer_name": "Ramesh", "customer_city": "Rajkot", "grand_total": 800,
-         "created_at": "2026-10-24T10:00:00+05:30", "firm_id": "IE1"},
+        {"customer_whatsapp": "9429159819", "customer_name": "Ramesh", "customer_city": "Rajkot",
+         "grand_total": 1200.5, "created_at": "2026-10-20T10:00:00+05:30", "firm_id": "NJ"},
+        {"customer_whatsapp": "9429159819", "customer_name": "Ramesh", "customer_city": "Rajkot",
+         "grand_total": 800, "created_at": "2026-10-24T10:00:00+05:30", "firm_id": "IE1"},
+        {"customer_whatsapp": "9429159819", "customer_name": "Ramesh", "customer_city": "Rajkot",
+         "grand_total": 100, "created_at": "2026-09-01T10:00:00+05:30"},
     ])
 
-    customer = _run(wbox.get_context("9429159819", {"username": "t"}))["customer"]
+    customer = _run(wbox.get_context("9429159819", request=_ctx_request(), firm_id="NJ",
+                                     current_user={"username": "t"}))["customer"]
+    assert customer["invoice_count"] == 2  # NJ + legacy untagged
+    assert customer["total_spend"] == 1300.5
+    assert customer["last_invoice_at"] == "2026-10-20T10:00:00+05:30"
+    assert "firm_ids" not in customer
+    assert customer["name"] == "Ramesh"
+
+
+def test_context_ie1_owner_view_sums_invoices_across_firms(monkeypatch):
+    from app.routers import whatsapp_inbox as wbox
+
+    _patch_invoices(monkeypatch, wbox, [
+        {"customer_whatsapp": "9429159819", "customer_name": "Ramesh", "customer_city": "Rajkot",
+         "grand_total": 1200.5, "created_at": "2026-10-20T10:00:00+05:30", "firm_id": "NJ"},
+        {"customer_whatsapp": "9429159819", "customer_name": "Ramesh", "customer_city": "Rajkot",
+         "grand_total": 800, "created_at": "2026-10-24T10:00:00+05:30", "firm_id": "IE1"},
+    ])
+
+    customer = _run(wbox.get_context("9429159819", request=_ie1_ctx_request(), firm_id="IE1",
+                                     current_user={"username": "t"}))["customer"]
     assert customer["invoice_count"] == 2
     assert customer["total_spend"] == 2000.5
     assert customer["last_invoice_at"] == "2026-10-24T10:00:00+05:30"
@@ -378,7 +450,8 @@ def test_context_never_raises_when_the_query_fails(monkeypatch):
         wbox, "database", types.SimpleNamespace(db=types.SimpleNamespace(invoices=ExplodingInvoices()))
     )
 
-    customer = _run(wbox.get_context("9429159819", {"username": "t"}))["customer"]
+    customer = _run(wbox.get_context("9429159819", request=_ctx_request(), firm_id="NJ",
+                                     current_user={"username": "t"}))["customer"]
     assert customer["invoice_count"] == 0
     assert customer["total_spend"] == 0
 
