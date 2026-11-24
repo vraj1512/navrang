@@ -1,0 +1,12 @@
+# Trishul scan config — exclude vendored/decompiled/generated trees (2026-11-23 audit noise lesson)
+exclude:
+  - "**/venv/**"
+  - "**/.venv/**"
+  - "**/node_modules/**"
+  - "**/build/**"
+  - "**/dist/**"
+  - "**/site-packages/**"
+  - "**/print_bridge/**"
+  - ".backboard/**"
+  - "graphify-out/**"
+  - "zaveri-re/**"
