@@ -1231,6 +1231,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.18.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: a real memory, a Meta-style redesign, and its own address',
+    changes: [
+      {
+        emoji: '🧠',
+        what: 'The trading desk now remembers everything — the AI learns from your history',
+        eli5: 'Before, the portal only knew "right now": the last snapshot replaced the previous one, so yesterday was gone. Now every 30-minute reading, every order and every executed trade is written into the database and kept for two years. The AI manager reads a daily summary of that history — family profit per day, what was bought and sold, which orders got rejected — so its advice can say "this keeps happening on MCX evenings" instead of guessing from one glance. Removing an account still erases all of its history.',
+      },
+      {
+        emoji: '📈',
+        what: 'New History tab: family trend lines, order log, and every fill',
+        eli5: 'A new tab shows two small trend lines (the family\u2019s day profit and holdings value over time), the full order book with status badges, and every executed trade with time and price. You can filter to one family member. All read-only — nothing here can place a trade.',
+      },
+      {
+        emoji: '🎨',
+        what: 'The portal got a Meta-style redesign',
+        eli5: 'The whole trading desk was redrawn using Meta\u2019s design language adapted to a dark trading terminal: calm deep-blue surfaces, one confident blue for primary buttons, pill-shaped tabs and chips, tidy hairline tables where every money number lines up, and bigger tap targets on phones. Same features, same data — it just looks like a designed product now, not a dashboard template.',
+      },
+      {
+        emoji: '🏠',
+        what: 'New dedicated address: trade.zexus.co',
+        eli5: 'The family trading room is moving to its own front door: trade.zexus.co. Your existing nj.zexus.co link keeps working as an alias, and one login covers both because they share the same secure cookie. On the new address you sign in with your password (Face ID device-lock stays on nj.zexus.co, where your passkeys were created). The switch flips on once the owner adds the DNS record — until then everything works exactly as before.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

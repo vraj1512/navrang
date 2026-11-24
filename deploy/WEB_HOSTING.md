@@ -70,3 +70,39 @@ up -d --build backend frontend scheduler`.
    `TRADE_AI_API_KEY=<token-plan key>`, `TRADE_AI_MODEL=qwen3.7-plus`.
    Live-verified 2026-11-24 (models list + qwen3.7-plus chat completion).
    Unset = falls back to the ERP's shared AI provider.
+## trade.zexus.co — dedicated trade domain (owner decision 2026-11-24)
+
+Status: **code + installer ready, WAITING ON DNS.** `trade.zexus.co` does not
+resolve yet; zexus.co is on Cloudflare and no API credentials exist locally
+or on the VPS. Everything below runs only after the owner adds the record.
+
+**Owner action (one step):** Cloudflare dashboard → zexus.co → DNS → add
+`A  trade  →  140.245.215.236`, DNS-only (grey cloud) recommended.
+
+Then on the VPS:
+
+```bash
+cd ~/navrang && sudo bash deploy/trade/install-trade-domain.sh
+```
+
+The installer: bootstraps a port-80 ACME vhost → certbot HTTP-01 cert →
+installs the full vhost (`deploy/trade/trade.zexus.co.nginx.conf`, same
+frontend 3000 / backend 8000 as nj) → appends `https://trade.zexus.co` to
+`CORS_ORIGINS` in `.env` (backup kept) → `docker compose up -d backend
+scheduler` (never down, never volume ops) → curls health.
+
+What already works without any server change:
+- `COOKIE_DOMAIN=.zexus.co` — one login covers nj + trade.
+- Frontend `TRADE_PORTAL_ORIGIN` points at trade.zexus.co; nj stays an alias
+  (`TRADE_PORTAL_ALIAS_ORIGINS`). Public-site `/trade` redirect follows.
+- `/login?next=https://trade.zexus.co/trade` bounce is implemented and
+  allowlisted to our own https hosts (`utils/loginRedirect.js`, tested).
+- Passkeys: RP ID stays `nj.zexus.co` (WebAuthn forbids sibling domains), so
+  the trade domain is password-only; the UI hides device-lock there
+  (`isWebAuthnRpHost`). To get passkeys ON trade.zexus.co later, the RP ID
+  would have to move to `zexus.co` and every device re-enroll — deliberately
+  NOT done silently.
+- GEV front door (8443) still on nj.zexus.co: `GEV_TRADE_PUBLIC_ORIGIN` is
+  single-origin, so moving it is a separate GEV-repo change.
+
+Cert reminder: nj.zexus.co cert expires **2026-12-18**; certbot auto-renews.

@@ -3,9 +3,11 @@ const PUBLIC_PAYMENT_HOSTS = new Set([
   'www.navrangjewellers.co.in',
 ]);
 
-// The family trade portal lives ONLY on the private ERP domain, never on
-// the public jewellery site (owner decision 2026-11-24).
-export const TRADE_PORTAL_ORIGIN = 'https://nj.zexus.co';
+// The family trade portal lives ONLY on its dedicated private domain
+// trade.zexus.co (owner decision 2026-11-24), never on the public jewellery
+// site. nj.zexus.co stays a working alias so old bookmarks keep opening it.
+export const TRADE_PORTAL_ORIGIN = 'https://trade.zexus.co';
+export const TRADE_PORTAL_ALIAS_ORIGINS = ['https://nj.zexus.co'];
 
 export function isPublicSiteHost(hostname) {
   const host = String(hostname || '').trim().toLowerCase();

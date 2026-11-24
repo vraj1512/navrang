@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Fingerprint, Loader2, MapPin, RefreshCw } from 'lucide-react';
+import { safeNextUrl } from '../utils/loginRedirect';
 import {
   registerBiometric,
   getBiometricName,
@@ -13,6 +14,13 @@ import { fetchLoginPolicy, requestPosition } from '../utils/loginLocation';
 
 const Login = () => {
   const { login, loginWithBiometric, isAuthenticated } = useAuth();
+  const routerLocation = useLocation();
+
+  // Cross-domain bounce target: /login?next=https://trade.zexus.co/trade
+  // (or the Godview :8443 door). Validated against our own https hosts only.
+  const nextUrl = safeNextUrl(
+    new URLSearchParams(routerLocation.search).get('next')
+  );
 
   // Form state
   const [formData, setFormData] = useState({ username: '', password: '', rememberMe: false });
@@ -125,6 +133,12 @@ const Login = () => {
 
   // Redirect if already authenticated
   if (isAuthenticated && !showEnrollPrompt) {
+    if (nextUrl) {
+      // Full navigation: the target is a different origin (trade.zexus.co or
+      // the :8443 front door); the httpOnly cookie is shared via .zexus.co.
+      window.location.replace(nextUrl);
+      return null;
+    }
     return <Navigate to="/" replace />;
   }
 
