@@ -15,7 +15,12 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app import database
-from app.dependencies import require_customer_finance_access, verify_firm_access
+from app.dependencies import (
+    require_customer_finance_access,
+    verify_firm_access,
+    firm_scope_filter,
+    session_firm,
+)
 from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
@@ -221,6 +226,7 @@ async def create_advance(
 # ── List Advances ────────────────────────────────────────────────────────────
 @router.get("/advances")
 async def list_advances(
+    request: Request,
     customer_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     firm_id: Optional[str] = Query("NJ"),
@@ -229,15 +235,18 @@ async def list_advances(
     page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_customer_finance_access),
 ):
-    """List all advances, optionally filtered by customer_id or status.
+    """List advances scoped to the session's firm.
 
-    FIRM-AGNOSTIC on purpose (owner decision): advances are cross-firm money,
-    and filtering this list by the currently active firm made fresh advances
-    vanish whenever the owner toggled NJ↔IE1. Each record carries firm_id so
-    the UI can label it. Single-advance reads keep firm checks for security.
+    Advances are cross-firm money for *usage* (owner decision) — the apply
+    flow keeps its own guards. But NJ *visibility* must stay NJ: an unscoped
+    list showed every IE1 advance (amounts, customers) to NJ finance users.
+    IE1 remains the owner-wide view (IE1 + NJ + legacy), so the owner still
+    sees fresh advances after toggling firms.
     """
+    scoped_firm = session_firm(firm_id, request)
     conditions: list = [
         {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        firm_scope_filter(scoped_firm),
     ]
     if not include_archived:
         conditions.append({"archived_at": {"$exists": False}})
@@ -260,6 +269,7 @@ async def list_advances(
 @router.get("/advances/customer/{customer_id}")
 async def get_customer_advances(
     customer_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_customer_finance_access),
 ):
@@ -268,6 +278,7 @@ async def get_customer_advances(
     CRITICAL: Only returns advances belonging to the requested firm.
     An NJ advance must never appear when billing under IE1.
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     # Build firm-scoped query
     if firm_id and firm_id != "NJ":
         firm_filter: dict = {"firm_id": firm_id}
@@ -290,6 +301,7 @@ async def get_customer_advances(
 @router.get("/advances/{advance_id}")
 async def get_advance(
     advance_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_customer_finance_access),
 ):
@@ -297,6 +309,7 @@ async def get_advance(
 
     FIRM SEPARATION: firm_id filter prevents NJ user from reading an IE1 advance by UUID.
     """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     # Build firm filter — NJ includes legacy records with no firm_id
     if firm_id and firm_id != "NJ":
         firm_filter: dict = {"firm_id": firm_id}

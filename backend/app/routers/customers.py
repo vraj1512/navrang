@@ -15,7 +15,7 @@ from app.models.customer import Customer, CustomerCreate, SalesEntry, SalesEntry
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import require_role, require_customer_access
+from app.dependencies import require_role, require_customer_access, session_firm, firm_scope_filter
 from app.utils.security import sanitize_mongodb_input
 from app.services.customer_families import family_suggestions, normalize_phone, surname_of
 from app.services import merge_undo
@@ -1412,10 +1412,12 @@ async def delete_sales_entry(
 @router.get("/customers/{customer_id}/360")
 async def get_customer_360(
     customer_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_customer_access)
 ):
     """Customer 360° view — all data in one call"""
+    firm_id = session_firm(firm_id, request)
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
@@ -1460,10 +1462,12 @@ async def get_customer_360(
 
     # Get advances (bounded — no real customer has 200+ advance entries; guards
     # against an unbounded cursor scan on this hot Customer-360 endpoint).
-    # NOT firm-scoped on purpose: advances are usable across both firms (decided
-    # at billing time), so Customer-360 shows the customer's full advance picture.
+    # Firm-scoped like the rest of the 360: cross-firm advance *usage* stays
+    # allowed at billing time, but NJ must not read IE1 advance money here.
     advances = []
-    async for doc in database.db.advances.find({"customer_id": customer_id, "archived_at": {"$exists": False}}).sort("created_at", -1).limit(200):
+    async for doc in database.db.advances.find(
+        {"$and": [{"customer_id": customer_id, "archived_at": {"$exists": False}}, firm_scope_filter(firm_id)]}
+    ).sort("created_at", -1).limit(200):
         advances.append({
             "id": doc.get("id", ""),
             "amount": doc.get("amount", 0),
