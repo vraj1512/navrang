@@ -147,6 +147,44 @@
 @media (min-width: 768px) { .trade-portal .tp-briefs { grid-template-columns: 1fr 1fr; } }
 .trade-portal .tp-brief-text { font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: var(--tp-text); }
 
+/* ---- world (macro signals vs family exposure) ---- */
+.trade-portal .tp-world-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .trade-portal .tp-world-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .trade-portal .tp-world-grid { grid-template-columns: repeat(3, 1fr); } }
+.trade-portal .tp-world-card {
+  background: var(--tp-panel-2); border: 1px solid var(--tp-border);
+  border-left-width: 3px; border-radius: 8px; padding: 10px 12px;
+}
+.trade-portal .tp-world-card.sev-high { border-left-color: var(--tp-red); }
+.trade-portal .tp-world-card.sev-medium { border-left-color: var(--tp-amber); }
+.trade-portal .tp-world-card.sev-info, .trade-portal .tp-world-card.sev-low { border-left-color: var(--tp-blue); }
+.trade-portal .tp-world-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.trade-portal .tp-world-symbol {
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--tp-border); border-radius: 999px;
+  padding: 1px 9px; font-size: 11px; font-weight: 800;
+  color: var(--tp-accent); background: var(--tp-panel);
+}
+.trade-portal .tp-world-kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tp-faint); }
+.trade-portal .tp-world-headline { font-weight: 700; font-size: 13px; margin-top: 6px; line-height: 1.45; }
+.trade-portal .tp-world-metric { font-size: 12px; color: var(--tp-dim); margin-top: 4px; }
+.trade-portal .tp-world-meta { font-size: 10px; color: var(--tp-faint); margin-top: 6px; }
+.trade-portal .tp-world-note { font-size: 11px; color: var(--tp-faint); margin-top: 8px; }
+.trade-portal .tp-world-nosignal { color: var(--tp-faint); font-style: italic; }
+.trade-portal .tp-world-kind {
+  font-size: 10px;
+  color: var(--tp-faint);
+  border: 1px solid var(--tp-line);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.trade-portal .tp-world-empty { text-align: center; padding: 28px 14px; }
+.trade-portal .tp-world-empty p { color: var(--tp-dim); font-size: 13px; margin: 0 0 12px; }
+.trade-portal .tp-world-exposure .tp-table td { white-space: normal; }
+
 /* ---- settings ---- */
 .trade-portal .tp-rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (min-width: 768px) { .trade-portal .tp-rules-grid { grid-template-columns: repeat(3, 1fr); } }

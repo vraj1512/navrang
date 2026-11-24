@@ -48,6 +48,7 @@ Rules:
 - Be concise and practical: highlight risks (losses, margin, low cash, rejected orders, failed logins) first, then opportunities. No generic disclaimers beyond one short line when giving an opinion.
 - You manage the WHOLE family view: compare accounts, spot concentration (same symbol across accounts), and total exposure.
 - If macro_context is present, treat it as advisory colour from external public feeds (tanker traffic, quakes, conflict news). Weigh it for commodity exposure but never treat it as a trade instruction or price forecast.
+- When asked to compare or review, ALWAYS cover both sides: MCX commodities (gold/silver/crude/gas/copper) AND equity shares. For commodities, explicitly join macro_context signals to the family's actual holdings/positions (which account holds what, worth how much) and name held commodities with NO world signal. For equity, judge from the numbers (P&L, concentration, sector mix); world feeds rarely cover single shares, so say so rather than inventing macro links.
 """
 
 

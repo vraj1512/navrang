@@ -22,6 +22,7 @@ from app.models.user import UserRole
 from app.services import angel_one_service as broker
 from app.services import angel_trade_ai as ai
 from app.services import angel_trade_alerts as alerts_svc
+from app.services import angel_trade_compare as compare_svc
 
 router = APIRouter(prefix="/angel-trade", tags=["Family Trade Portal"])
 log = logging.getLogger(__name__)
@@ -141,6 +142,14 @@ async def post_macro_context(body: MacroContext, _: dict = Depends(_admin)):
             "signals": len(body.signals)}
 
 
+@router.get("/macro-compare")
+async def macro_compare(_: dict = Depends(_admin)):
+    """World signals joined to actual family exposure — MCX commodities
+    and shares (World tab + external agents). Cached snapshots only;
+    advisory colour."""
+    return await compare_svc.macro_compare()
+
+
 @router.get("/agent-feed")
 async def agent_feed(_: dict = Depends(_admin)):
     """Stable contract for external monitoring agents (pi/Hermes/GEV MCP).
@@ -157,5 +166,6 @@ async def agent_feed(_: dict = Depends(_admin)):
             "refresh_endpoint": "/api/angel-one/refresh-all",
             "chat_endpoint": "/api/angel-trade/ai/chat",
             "macro_ingest_endpoint": "/api/angel-trade/macro-context",
+            "macro_compare_endpoint": "/api/angel-trade/macro-compare",
         },
     }

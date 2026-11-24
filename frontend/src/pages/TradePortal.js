@@ -124,6 +124,14 @@ export const collectInstruments = (details, kind) => {
   return rows;
 };
 
+// Match an exposure symbol to the world signal that covers it (macro-compare
+// links carry the backend's own symbol mapping; never re-derive it here).
+export const signalForSymbol = (symbol, links) => {
+  const link = (links || []).find((l) => l && l.signal
+    && (l.exposed || []).some((e) => e && e.symbol === symbol));
+  return link ? link.signal : null;
+};
+
 export const latestBrief = (briefs, kind) => {
   const list = (briefs || []).filter((b) => b && b.kind === kind && b.generated_at);
   if (!list.length) return null;
@@ -141,6 +149,7 @@ const TABS = [
   ['overview', 'Overview'],
   ['commodities', 'Commodities'],
   ['equity', 'Equity'],
+  ['world', 'World'],
   ['alerts', 'Alerts'],
   ['ai', 'AI Manager'],
   ['settings', 'Settings'],
@@ -216,6 +225,12 @@ export default function TradePortal() {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
 
+  // World tab — macro signals vs the family commodity book, fetched lazily.
+  const [worldData, setWorldData] = useState(null);
+  const [worldLoading, setWorldLoading] = useState(false);
+  const [worldError, setWorldError] = useState('');
+  const worldFetchedRef = useRef(false);
+
   // AI manager state — chat history lives in component state only.
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -284,6 +299,27 @@ export default function TradePortal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, cards.length]);
 
+  const loadWorld = useCallback(async () => {
+    setWorldLoading(true);
+    setWorldError('');
+    try {
+      const res = await get('/angel-trade/macro-compare', { timeout: 20000 });
+      setWorldData(res.data);
+    } catch (err) {
+      setWorldError(err.sanitizedMessage || err.message || 'Could not load world signals');
+    } finally {
+      setWorldLoading(false);
+    }
+  }, []);
+
+  // Fetch world signals the first time the World tab opens.
+  useEffect(() => {
+    if (tab === 'world' && !worldFetchedRef.current) {
+      worldFetchedRef.current = true;
+      loadWorld();
+    }
+  }, [tab, loadWorld]);
+
   useEffect(() => {
     if (tab === 'settings' && overview && !rulesForm) setRulesForm({ ...rules });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -341,6 +377,13 @@ export default function TradePortal() {
     } finally {
       setWatchBusy(false);
     }
+  };
+
+  // Empty-state action: run the watch cycle (which fills the macro feeds),
+  // then pull the comparison again.
+  const fetchWorldNow = async () => {
+    await runWatch();
+    await loadWorld();
   };
 
   const sendChat = async (text) => {
@@ -476,6 +519,17 @@ export default function TradePortal() {
     ['Sell avg', (p) => inr(p.sellavgprice, 2)],
     ['Unrealised', (p) => <span className={pnlClass(p.unrealised)}>{inr(p.unrealised)}</span>],
     ['Realised', (p) => <span className={pnlClass(p.realised)}>{inr(p.realised)}</span>],
+  ];
+
+  const worldCols = [
+    ['Symbol', (r) => <>{r.symbol} <span className="tp-world-kind">{r.kind === 'equity' ? 'share' : r.kind}</span></>],
+    ['Market value', (r) => inr(r.market_value)],
+    ['Unrealised', (r) => <span className={pnlClass(r.unrealised)}>{inr(r.unrealised)}</span>],
+    ['Accounts', (r) => (r.accounts || []).join(', ') || '—'],
+    ['World signal', (r) => {
+      const sig = signalForSymbol(r.symbol, worldData?.links);
+      return sig ? sig.headline : <span className="tp-world-nosignal">No world signal</span>;
+    }],
   ];
 
   const accountCards = (withActions) => (
@@ -637,6 +691,65 @@ export default function TradePortal() {
 
             {tab === 'commodities' && instrumentsView(mcxHoldings, mcxPositions, 'MCX commodities')}
             {tab === 'equity' && instrumentsView(eqHoldings, eqPositions, 'Equity')}
+
+            {tab === 'world' && (
+              <>
+                <div className="tp-panel" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, color: 'var(--tp-dim)' }}>
+                    {worldLoading ? 'Loading world signals…' : 'World signals vs the family book: MCX commodities and shares. Read-only.'}
+                  </span>
+                  <button className="tp-btn small" style={{ marginLeft: 'auto' }} onClick={loadWorld} disabled={worldLoading}>
+                    <RefreshCw size={12} className={worldLoading ? 'tp-spin' : ''} /> Refresh
+                  </button>
+                </div>
+                {worldError && <div className="tp-banner error"><AlertTriangle size={15} /> {worldError}</div>}
+                {worldData && !worldData.macro && (
+                  <div className="tp-panel tp-world-empty">
+                    <p>World feeds not fetched yet — the watch cycle fills this every 30 minutes</p>
+                    <button className="tp-btn primary" onClick={fetchWorldNow} disabled={watchBusy || worldLoading}>
+                      <RefreshCw size={13} className={watchBusy ? 'tp-spin' : ''} />
+                      {watchBusy ? 'Running watch cycle…' : 'Fetch world feeds now'}
+                    </button>
+                  </div>
+                )}
+                {worldData?.macro && (
+                  <div className="tp-panel">
+                    <h3>World signals ({(worldData.macro.signals || []).length})</h3>
+                    {!(worldData.macro.signals || []).length && <div className="tp-empty">No world signals in the latest feed.</div>}
+                    <div className="tp-world-grid">
+                      {(worldData.macro.signals || []).map((sig, i) => (
+                        <div key={i} className={`tp-world-card ${severityClass(sig.severity)}`}>
+                          <div className="tp-world-head">
+                            <span className="tp-world-symbol">{sig.symbol}</span>
+                            {sig.kind && <span className="tp-world-kind">{sig.kind}</span>}
+                          </div>
+                          <div className="tp-world-headline">{sig.headline}</div>
+                          {sig.metric && <div className="tp-world-metric tp-num">{sig.metric}</div>}
+                          <div className="tp-world-meta">
+                            {worldData.macro.source} · {fmtTime(worldData.macro.received_at)} IST
+                            {sig.url && <> · <a className="tp-link" href={sig.url} target="_blank" rel="noreferrer">Source</a></>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {worldData.macro.note && <div className="tp-world-note">{worldData.macro.note}</div>}
+                  </div>
+                )}
+                {worldData && (
+                  <div className="tp-panel tp-world-exposure">
+                    <h3>Your exposure vs world</h3>
+                    <Table rows={worldData.exposure || []} cols={worldCols} empty="No holdings or open positions right now." />
+                    {(worldData.uncovered_symbols || []).length > 0 && (
+                      <div className="tp-world-note">No world signal coverage for: {worldData.uncovered_symbols.join(', ')}</div>
+                    )}
+                    {worldData.generated_at && (
+                      <div className="tp-world-note">Generated {fmtTime(worldData.generated_at)} IST</div>
+                    )}
+                  </div>
+                )}
+                {worldLoading && !worldData && <div className="tp-empty">Loading world signals…</div>}
+              </>
+            )}
 
             {tab === 'alerts' && (
               <div className="tp-panel">
