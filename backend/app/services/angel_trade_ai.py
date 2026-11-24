@@ -163,24 +163,30 @@ async def _trade_provider() -> dict:
         if not base_url.endswith("/v1"):
             base_url = f"{base_url}/v1"
         return {"api_key": api_key, "base_url": base_url,
-                "model": (os.getenv("TRADE_AI_MODEL") or "qwen3.7-plus").strip(),
+                "model": (os.getenv("TRADE_AI_MODEL") or "deepseek-v4.1-flash").strip(),
                 "source": "trade-env", "configured": True}
     from app.services.ai_provider_service import effective_provider
     return await effective_provider()
 
 
-async def _complete(messages: list, *, max_tokens: int = 900,
+async def _complete(messages: list, *, max_tokens: int = 2400,
                     transport: Optional[httpx.AsyncBaseTransport] = None) -> str:
     provider = await _trade_provider()
     if not provider.get("configured"):
         raise RuntimeError("AI provider not configured. Set it in ERP Settings → AI provider.")
+    # Reasoning models (deepseek v4.1) spend completion tokens on
+    # reasoning_content before the visible answer; a tight cap returns an
+    # empty reply. Give them headroom — callers' caps describe the ANSWER.
+    request_cap = max_tokens
+    if "deepseek" in provider["model"].lower():
+        request_cap = max_tokens + 1500
     async with httpx.AsyncClient(timeout=CHAT_TIMEOUT, transport=transport) as client:
         response = await client.post(
             f"{provider['base_url']}/chat/completions",
             headers={"Authorization": f"Bearer {provider['api_key']}",
                      "Content-Type": "application/json"},
             json={"model": provider["model"], "messages": messages,
-                  "max_tokens": max_tokens, "temperature": 0.3},
+                  "max_tokens": request_cap, "temperature": 0.3},
         )
     if response.is_error:
         raise RuntimeError(f"AI provider error {response.status_code}: {response.text[:200]}")

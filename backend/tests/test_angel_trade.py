@@ -732,11 +732,12 @@ def test_trade_provider_env_override(monkeypatch):
     monkeypatch.setenv("TRADE_AI_BASE_URL",
                        "https://token-plan.example.com/compatible-mode/v1/")
     monkeypatch.setenv("TRADE_AI_API_KEY", "tp-key")
+    monkeypatch.delenv("TRADE_AI_MODEL", raising=False)  # local .env may pin one
     provider = run(ai._trade_provider())
     assert provider["source"] == "trade-env"
     assert provider["base_url"] == "https://token-plan.example.com/compatible-mode/v1"
     assert provider["api_key"] == "tp-key"
-    assert provider["model"] == "qwen3.7-plus"  # default
+    assert provider["model"] == "deepseek-v4.1-flash"  # default (owner 2026-11-24)
     monkeypatch.setenv("TRADE_AI_MODEL", "glm-5.2")
     assert run(ai._trade_provider())["model"] == "glm-5.2"
     # bare host gets /v1 appended
@@ -773,3 +774,29 @@ def test_chat_uses_trade_env_provider(ai_env, monkeypatch):
                          transport=httpx.MockTransport(handler)))
     assert result["reply"] == "ok"
     assert capture
+
+
+def test_deepseek_reasoning_headroom(ai_env, monkeypatch):
+    """deepseek v4.1 burns completion tokens on reasoning_content first;
+    _complete must add headroom so the visible answer is not cut to ''."""
+    monkeypatch.setenv("TRADE_AI_BASE_URL", "https://token-plan.example.com/compatible-mode/v1")
+    monkeypatch.setenv("TRADE_AI_API_KEY", "tp-key")
+    monkeypatch.setenv("TRADE_AI_MODEL", "deepseek-v4.1-flash")
+    caps = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        caps.append(body["max_tokens"])
+        return httpx.Response(200, json={"choices": [{"message": {
+            "reasoning_content": "thinking...", "content": "advice"}}]})
+
+    result = run(ai.chat([{"role": "user", "content": "how are we"}],
+                         transport=httpx.MockTransport(handler)))
+    assert result["reply"] == "advice"
+    assert caps[0] == 2400 + 1500  # default answer cap + reasoning headroom
+
+    # Non-reasoning models keep the exact caller cap.
+    monkeypatch.setenv("TRADE_AI_MODEL", "qwen3.7-plus")
+    run(ai.chat([{"role": "user", "content": "hi"}],
+                transport=httpx.MockTransport(handler)))
+    assert caps[1] == 2400
