@@ -1,17 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, Bot, CheckCircle2, Eye, EyeOff, Plus,
-  RefreshCw, Send, Trash2, X,
+  AlertTriangle, ArrowLeft, Bell, Bot, CheckCircle2, Coins, Eye, EyeOff,
+  Globe, History, LayoutDashboard, Plus, RefreshCw, Send, Settings,
+  Trash2, TrendingUp, X,
 } from 'lucide-react';
 import { del, get, patch, post, put } from '../utils/api';
 import './TradePortal.css';
 
 // Navrang Trade — standalone family trading portal (/trade).
-// Full-screen dark terminal, NO ERP chrome. Admin-only, read-only against
+// Full-screen dark night-desk, NO ERP chrome. Admin-only, read-only against
 // the broker: nothing here can place, modify or cancel an order.
+// Design: near-black green-tinted neutrals, ONE lime accent (primary action,
+// active nav, hero chart). Token reference: repo-root DESIGN.md (2026-11-24).
 // Data: GET /angel-trade/overview (cards carry snapshot.summary; full
-// holdings/positions come lazily from GET /angel-one/accounts/{id}).
+// holdings/positions/funds come lazily from GET /angel-one/accounts/{id}).
 
 export const inr = (value, digits = 0) => {
   const n = Number(value);
@@ -52,8 +55,8 @@ export const istParts = (now = new Date()) => {
   };
 };
 
-// Market status for the top-bar chips. Equity 09:15–15:30, MCX 09:00–23:30,
-// Mon–Fri only (exchange holidays are not modelled).
+// Market status for the sidebar session chips. Equity 09:15–15:30, MCX
+// 09:00–23:30, Mon–Fri only (exchange holidays are not modelled).
 export const marketStatus = (now = new Date()) => {
   const { weekday, hour, minute } = istParts(now);
   const weekend = weekday === 'Sat' || weekday === 'Sun';
@@ -151,10 +154,11 @@ const toFinite = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-// Snapshots -> FAMILY trend points, oldest first, for the sparklines. One
-// point per fetch cycle: accounts refreshed in the same cycle share an epoch
-// bucket (30s tolerance), and their summary values are summed. Rows with an
-// unparseable fetched_at or a non-numeric requested field are skipped.
+// Snapshots -> FAMILY trend points, oldest first, for the sparklines and the
+// overview hero chart. One point per fetch cycle: accounts refreshed in the
+// same cycle share an epoch bucket (30s tolerance), and their summary values
+// are summed. Rows with an unparseable fetched_at or a non-numeric requested
+// field are skipped.
 export const historySeries = (snapshots, field) => {
   const buckets = new Map();
   (Array.isArray(snapshots) ? snapshots : []).forEach((s) => {
@@ -231,22 +235,81 @@ export const historyAccountOptions = (data) => {
   return Array.from(byId.values()).sort((a, b) => a.label.localeCompare(b.label));
 };
 
+// ---- Data completeness (owner: "the UI drops broker fields") --------------
+
+// MCX carryforward positions carry buyavgprice/sellavgprice "0.0"; the real
+// cost basis lives in cfbuyavgprice/cfsellavgprice. Pick the first NON-ZERO
+// value across the given broker fields; null when every candidate is zero
+// or unparseable (rendered as a dash, never a misleading ₹0).
+export const positionAvg = (row, fields) => {
+  for (const f of (Array.isArray(fields) ? fields : [])) {
+    const n = toFinite(row?.[f]);
+    if (n !== null && n !== 0) return n;
+  }
+  return null;
+};
+
+// Broker percentage strings (h.pnlpercentage e.g. "-21.24") -> "+1.24%" /
+// "−21.24%"; dash when missing or unparseable.
+export const pctText = (value, digits = 2) => {
+  const n = toFinite(value);
+  if (n === null) return '—';
+  const abs = Math.abs(n).toFixed(digits);
+  if (n > 0) return `+${abs}%`;
+  if (n < 0) return `−${abs}%`;
+  return `${abs}%`;
+};
+
+// snapshot.errors is a per-section map ({} when clean). Non-empty entries
+// become section names for the card warning chip ("funds, holdings").
+export const snapshotErrorSections = (errors) => {
+  if (!errors || typeof errors !== 'object' || Array.isArray(errors)) return [];
+  return Object.entries(errors)
+    .filter(([, v]) => v !== null && v !== undefined && v !== false && String(v).trim() !== '')
+    .map(([k]) => k);
+};
+
+// snapshot.funds carries 14 broker string fields; the card shows the ones
+// that explain where the money sits. availablelimitmargin can be negative
+// (a shortfall) and must read in the negative colour, not muted.
+export const FUNDS_FIELDS = [
+  ['availablecash', 'Available cash'],
+  ['net', 'Net'],
+  ['utiliseddebits', 'Margin utilised'],
+  ['utilisedpayout', 'Payout utilised'],
+  ['collateral', 'Collateral'],
+  ['m2munrealized', 'M2M unrealised'],
+  ['m2mrealized', 'M2M realised'],
+  ['availablelimitmargin', 'Available limit margin'],
+  ['availableintradaypayin', 'Intraday payin available'],
+];
+export const NEGATIVE_FUNDS_FIELDS = new Set(['availablecash', 'net', 'availablelimitmargin']);
+
 const fmtTime = (iso) => {
   if (!iso) return '';
   try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }); } catch { return String(iso); }
 };
 
+// Compact IST label for chart axes/tooltips ("24 Nov, 15:15").
+const fmtShort = (ms) => {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date(ms));
+  } catch { return ''; }
+};
+
 const EMPTY_FORM = { label: '', client_code: '', api_key: '', pin: '', totp_secret: '' };
 
 const TABS = [
-  ['overview', 'Overview'],
-  ['commodities', 'Commodities'],
-  ['equity', 'Equity'],
-  ['world', 'World'],
-  ['history', 'History'],
-  ['alerts', 'Alerts'],
-  ['ai', 'AI Manager'],
-  ['settings', 'Settings'],
+  ['overview', 'Overview', LayoutDashboard],
+  ['commodities', 'Commodities', Coins],
+  ['equity', 'Equity', TrendingUp],
+  ['world', 'World', Globe],
+  ['history', 'History', History],
+  ['alerts', 'Alerts', Bell],
+  ['ai', 'AI Manager', Bot],
+  ['settings', 'Settings', Settings],
 ];
 
 const SUGGESTED_PROMPTS = [
@@ -277,18 +340,21 @@ const Metric = ({ label, value, valueClass = '', hero = false }) => (
   </div>
 );
 
+// Signature detail: a live status dot wherever a connection or session has
+// a real state. No dots anywhere else.
 const HealthPill = ({ account }) => {
   const h = loginHealth(account);
   return (
     <span className={`tp-pill ${h.tone}`}>
-      {h.tone === 'ok' ? <CheckCircle2 size={14} /> : h.tone === 'err' ? <AlertTriangle size={14} /> : null}
+      {h.tone === 'err' ? <AlertTriangle size={14} /> : <span className="tp-health-dot" aria-hidden="true" />}
       {h.label}
     </span>
   );
 };
 
-// Pure-SVG trend sparkline (no chart library). Coloured by the latest value
-// for P&L series; holdings value stays cobalt. Zero baseline when it crosses.
+// Pure-SVG trend sparkline (no chart library). Quiet neutral line; P&L
+// series take the semantic tone of their latest value. Zero baseline when
+// the series crosses it.
 const Sparkline = ({ title, values, latest, colorBySign = false }) => {
   const { points, min, max } = sparklinePoints(values);
   const latestNum = toFinite(latest);
@@ -311,10 +377,90 @@ const Sparkline = ({ title, values, latest, colorBySign = false }) => {
       ) : <div className="tp-spark-empty">Not enough snapshots yet.</div>}
       {min !== null && (
         <div className="tp-spark-range tp-num">
-          <span>low {inr(min)}</span>
-          <span>high {inr(max)}</span>
+          <span>Low {inr(min)}</span>
+          <span>High {inr(max)}</span>
         </div>
       )}
+    </div>
+  );
+};
+
+// The single rich moment: family-net area chart on Overview. Pure SVG,
+// 1000x300 viewBox stretched to ~300px; lime line, quiet vertical-bar
+// texture and a soft green glow behind the plot ONLY. Dashed crosshair +
+// floating value tooltip on hover. Same sparklinePoints geometry as the
+// small sparklines, so behaviour stays consistent across the portal.
+const HERO_W = 1000;
+const HERO_H = 300;
+const HeroChart = ({ series, fallbackNet }) => {
+  const [hover, setHover] = useState(null);
+  const wrapRef = useRef(null);
+  const values = useMemo(() => series.map((p) => p.v), [series]);
+  const { points, min, max } = useMemo(() => sparklinePoints(values, HERO_W, HERO_H, 14), [values]);
+  const pts = useMemo(() => points.split(' ').filter(Boolean).map((p) => p.split(',').map(Number)), [points]);
+  if (!pts.length) {
+    return (
+      <div className="tp-hero-empty">
+        <span className="tp-hero-figure tp-num">{inr(fallbackNet)}</span>
+        <span>No trend snapshots yet — the desk records the family net every 30 minutes.</span>
+      </div>
+    );
+  }
+  const gridYs = [14, 82, 150, 218, 286];
+  const gridValue = (y) => (min !== null && max > min ? max - ((y - 14) / (HERO_H - 28)) * (max - min) : min);
+  const areaPath = `M ${pts[0][0]} ${HERO_H} L ${points.split(' ').join(' L ')} L ${pts[pts.length - 1][0]} ${HERO_H} Z`;
+  const last = pts[pts.length - 1];
+  const hoverPt = hover !== null ? pts[hover] : null;
+  const hoverLeftPct = hoverPt ? (hoverPt[0] / HERO_W) * 100 : 0;
+  const hoverTopPct = hoverPt ? (hoverPt[1] / HERO_H) * 100 : 0;
+  const onMove = (e) => {
+    const el = wrapRef.current;
+    if (!el || pts.length < 2) return;
+    const rect = el.getBoundingClientRect();
+    const fx = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+    setHover(Math.round(fx * (pts.length - 1)));
+  };
+  return (
+    <div className="tp-hero-plot">
+      <div className="tp-hero-axis tp-num" aria-hidden="true">
+        {gridYs.map((y) => <span key={y} style={{ top: `${(y / HERO_H) * 100}%` }}>{inr(gridValue(y))}</span>)}
+      </div>
+      <div className="tp-hero-canvas" ref={wrapRef} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        <svg className="tp-hero-svg" viewBox={`0 0 ${HERO_W} ${HERO_H}`} preserveAspectRatio="none" role="img"
+          aria-label={`Family net trend, ${values.length} snapshot(s)`}>
+          <defs>
+            <linearGradient id="tp-hero-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(201,242,79,0.16)" />
+              <stop offset="100%" stopColor="rgba(201,242,79,0)" />
+            </linearGradient>
+          </defs>
+          {gridYs.map((y) => <line key={y} className="tp-hero-grid" x1="0" x2={HERO_W} y1={y} y2={y} />)}
+          <path className="tp-hero-area" d={areaPath} fill="url(#tp-hero-fill)" />
+          {/* Quiet vertical-bar texture under the line, one bar per snapshot. */}
+          {pts.map(([x, y], i) => (
+            <line key={i} className="tp-hero-bar" x1={x} x2={x} y1={y + 3} y2={HERO_H} />
+          ))}
+          <polyline className="tp-hero-line" points={points} />
+          {hoverPt && (
+            <line className="tp-hero-crosshair" x1={hoverPt[0]} x2={hoverPt[0]} y1="0" y2={HERO_H} />
+          )}
+          <circle className="tp-hero-dot" cx={hoverPt ? hoverPt[0] : last[0]} cy={hoverPt ? hoverPt[1] : last[1]} r="4" />
+        </svg>
+        {hoverPt && (
+          <div className="tp-hero-tip" style={{
+            left: `${hoverLeftPct}%`,
+            top: `${hoverTopPct}%`,
+            transform: `translate(${hoverLeftPct > 62 ? 'calc(-100% - 12px)' : '12px'}, calc(-100% - 8px))`,
+          }}>
+            <span className="tp-hero-tip-value tp-num">{inr(series[hover].v)}</span>
+            <span className="tp-hero-tip-time tp-num">{fmtShort(series[hover].t)} IST</span>
+          </div>
+        )}
+      </div>
+      <div className="tp-hero-times tp-num" aria-hidden="true">
+        <span>{fmtShort(series[0].t)}</span>
+        <span>{fmtShort(series[series.length - 1].t)} IST</span>
+      </div>
     </div>
   );
 };
@@ -346,7 +492,8 @@ export default function TradePortal() {
   const [watchBusy, setWatchBusy] = useState(false);
   const [busyId, setBusyId] = useState('');
 
-  // Lazy per-account detail cache for the Commodities/Equity tables.
+  // Lazy per-account detail cache for the Commodities/Equity tables and the
+  // Overview funds breakdown (full funds only exist in the detail payload).
   const [details, setDetails] = useState({});
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
@@ -364,6 +511,11 @@ export default function TradePortal() {
   const [historyAccount, setHistoryAccount] = useState('');
   const [historyAccounts, setHistoryAccounts] = useState([]); // known labels, kept across filtered fetches
   const historyFetchedRef = useRef(false);
+
+  // Overview hero chart — family net trend from the same history endpoint,
+  // fetched once when the overview first has accounts (silent, no spinner).
+  const [heroSeries, setHeroSeries] = useState([]);
+  const heroFetchedRef = useRef(false);
 
   // AI manager state — chat history lives in component state only.
   const [messages, setMessages] = useState([]);
@@ -432,6 +584,19 @@ export default function TradePortal() {
     }
     // eslint-disable-next-line
   }, [tab, cards.length]);
+
+  // Hero trend: one silent history fetch once accounts exist. A failure just
+  // leaves the calm empty state under the figure — never an error banner.
+  useEffect(() => {
+    if (!cards.length || heroFetchedRef.current) return;
+    heroFetchedRef.current = true;
+    let alive = true;
+    get('/angel-trade/history', { timeout: 20000 })
+      .then((res) => { if (alive) setHeroSeries(historySeries(res.data?.snapshots, 'net')); })
+      .catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line
+  }, [cards.length]);
 
   const loadWorld = useCallback(async () => {
     setWorldLoading(true);
@@ -504,9 +669,12 @@ export default function TradePortal() {
       const failed = results.filter((r) => !r.ok);
       setNotice(failed.length
         ? `Refreshed ${results.length - failed.length}/${results.length} accounts. Failed: ${failed.map((f) => f.client_code).join(', ')}`
-        : `All ${results.length} account(s) refreshed.`);
+        : `All ${results.length} accounts refreshed.`);
       await load({ silent: true });
       if (Object.keys(details).length) await loadDetails(cards);
+      get('/angel-trade/history', { timeout: 20000 })
+        .then((r) => setHeroSeries(historySeries(r.data?.snapshots, 'net')))
+        .catch(() => {});
     } catch (err) {
       setError(err.sanitizedMessage || err.message || 'Refresh failed');
     } finally {
@@ -616,7 +784,7 @@ export default function TradePortal() {
       const res = await post('/angel-one/accounts', form, { timeout: 60000 });
       const test = res.data.login_test;
       if (test && test.ok) {
-        setNotice(`Account ${res.data.client_code} added and login verified ✓`);
+        setNotice(`Account ${res.data.client_code} added and login verified.`);
       } else {
         setError(`Account saved, but login test failed: ${test ? test.error : 'unknown error'}. Fix the PIN/API key/TOTP by removing and re-adding the account, then Refresh.`);
       }
@@ -672,17 +840,32 @@ export default function TradePortal() {
     ['Symbol', (h) => h.tradingsymbol],
     ['Exch', (h) => h.exchange || '—'],
     ['Qty', (h) => h.quantity, true],
+    ['T1 qty', (h) => { const n = toFinite(h.t1quantity); return n ? n : '—'; }, true],
     ['Avg', (h) => inr(h.averageprice, 2), true],
     ['LTP', (h) => inr(h.ltp, 2), true],
+    ['Value', (h) => {
+      const q = toFinite(h.quantity); const l = toFinite(h.ltp);
+      return q !== null && l !== null ? inr(q * l) : '—';
+    }, true],
     ['P&L', (h) => <span className={pnlClass(h.profitandloss)}>{inr(h.profitandloss)}</span>, true],
+    ['P&L %', (h) => <span className={pnlClass(h.pnlpercentage)}>{pctText(h.pnlpercentage)}</span>, true],
   ];
+  // Carryforward-aware averages: buyavgprice || cfbuyavgprice (first non-zero).
   const positionCols = [
     ['Account', (p) => p.accountLabel],
-    ['Symbol', (p) => p.tradingsymbol],
+    ['Symbol', (p) => (
+      <>
+        {p.tradingsymbol}
+        {p.producttype && <span className="tp-tag">{String(p.producttype).toLowerCase()}</span>}
+      </>
+    )],
     ['Exch', (p) => p.exchange || '—'],
     ['Net qty', (p) => p.netqty, true],
-    ['Buy avg', (p) => inr(p.buyavgprice, 2), true],
-    ['Sell avg', (p) => inr(p.sellavgprice, 2), true],
+    ['Lot', (p) => p.lotsize ?? '—', true],
+    ['Buy avg', (p) => inr(positionAvg(p, ['buyavgprice', 'cfbuyavgprice']), 2), true],
+    ['Sell avg', (p) => inr(positionAvg(p, ['sellavgprice', 'cfsellavgprice']), 2), true],
+    ['LTP', (p) => inr(p.ltp, 2), true],
+    ['Expiry', (p) => p.expirydate || '—'],
     ['Unrealised', (p) => <span className={pnlClass(p.unrealised)}>{inr(p.unrealised)}</span>, true],
     ['Realised', (p) => <span className={pnlClass(p.realised)}>{inr(p.realised)}</span>, true],
   ];
@@ -739,10 +922,38 @@ export default function TradePortal() {
     ['Order id', (t) => <span className="tp-num">{t.orderid || '—'}</span>],
   ];
 
+  // Expandable broker funds breakdown on the account cards. Overview cards
+  // only carry snapshot.summary; full funds live in the lazily loaded
+  // detail payload, so offer a Load affordance when they are not here yet.
+  const fundsBlock = (id, snapshot) => {
+    const funds = details[id]?.snapshot?.funds || snapshot?.funds;
+    if (!funds || !Object.keys(funds).length) {
+      return (
+        <div className="tp-funds-empty">
+          <span>Full funds come from the account snapshot.</span>
+          <button className="tp-btn small" onClick={() => loadDetails(cards)} disabled={detailsLoading || !cards.length}>
+            <RefreshCw size={14} className={detailsLoading ? 'tp-spin' : ''} />
+            {detailsLoading ? 'Loading…' : 'Load'}
+          </button>
+        </div>
+      );
+    }
+    return (
+      <div className="tp-kv tp-num tp-funds-kv">
+        {FUNDS_FIELDS.map(([key, label]) => {
+          const n = toFinite(funds[key]);
+          const tone = NEGATIVE_FUNDS_FIELDS.has(key) ? pnlClass(n) : '';
+          return <div key={key}><span>{label}</span> <b className={tone}>{inr(n)}</b></div>;
+        })}
+      </div>
+    );
+  };
+
   const accountCards = (withActions) => (
     <div className="tp-cards">
       {cards.map(({ account, snapshot }) => {
         const s = snapshot?.summary || {};
+        const errSections = snapshotErrorSections(snapshot?.errors);
         return (
           <div key={account.id} className="tp-card">
             <div className="tp-card-head">
@@ -755,16 +966,25 @@ export default function TradePortal() {
             {account.last_error && account.last_login_status === 'error' && (
               <div className="tp-banner error">{account.last_error}</div>
             )}
+            {errSections.length > 0 && (
+              <span className="tp-pill warn" title={`Snapshot sections failed: ${errSections.join(', ')}`}>
+                <AlertTriangle size={14} /> {errSections.join(', ')} fetch failed
+              </span>
+            )}
             <div className="tp-kv tp-num">
-              <div><span>Net:</span> <b>{inr(s.net)}</b></div>
-              <div><span>Cash:</span> <b>{inr(s.available_cash)}</b></div>
-              <div><span>Day P&L:</span> <b className={pnlClass(s.day_pnl)}>{inr(s.day_pnl)}</b></div>
-              <div><span>Holdings:</span> <b>{inr(s.holdings_value)}</b></div>
-              <div><span>Holdings P&L:</span> <b className={pnlClass(s.holdings_pnl)}>{inr(s.holdings_pnl)}</b></div>
-              <div><span>Margin used:</span> <b>{inr(s.used_margin)}</b></div>
-              <div><span>Positions:</span> <b>{s.positions_count ?? 0}</b></div>
-              <div><span>Open orders:</span> <b>{s.open_orders_count ?? 0}</b></div>
+              <div><span>Net</span> <b className={pnlClass(s.net)}>{inr(s.net)}</b></div>
+              <div><span>Cash</span> <b className={pnlClass(s.available_cash)}>{inr(s.available_cash)}</b></div>
+              <div><span>Day P&L</span> <b className={pnlClass(s.day_pnl)}>{inr(s.day_pnl)}</b></div>
+              <div><span>Holdings</span> <b>{inr(s.holdings_value)}</b></div>
+              <div><span>Holdings P&L</span> <b className={pnlClass(s.holdings_pnl)}>{inr(s.holdings_pnl)}</b></div>
+              <div><span>Margin used</span> <b>{inr(s.used_margin)}</b></div>
+              <div><span>Positions</span> <b>{s.positions_count ?? 0}</b></div>
+              <div><span>Open orders</span> <b>{s.open_orders_count ?? 0}</b></div>
             </div>
+            <details className="tp-funds">
+              <summary>Funds detail</summary>
+              {fundsBlock(account.id, snapshot)}
+            </details>
             {snapshot?.fetched_at && (
               <div className="tp-card-sub">Updated {fmtTime(snapshot.fetched_at)} IST</div>
             )}
@@ -792,18 +1012,18 @@ export default function TradePortal() {
       {detailsError && <div className="tp-banner error"><AlertTriangle size={14} /> {detailsError}</div>}
       <div className="tp-panel tp-toolbar">
         <span className="tp-hint">
-          {detailsLoading ? 'Loading account snapshots…' : `${label} across ${Object.keys(details).length} account(s). Read-only — orders can never be placed from here.`}
+          {detailsLoading ? 'Loading account snapshots…' : `${label} across ${Object.keys(details).length} accounts. Read-only — orders can never be placed from here.`}
         </span>
         <button className="tp-btn small tp-push" onClick={() => loadDetails(cards)} disabled={detailsLoading || !cards.length}>
           <RefreshCw size={14} className={detailsLoading ? 'tp-spin' : ''} /> Reload details
         </button>
       </div>
       <div className="tp-panel">
-        <h3>Positions ({positions.length} open)</h3>
+        <h3>Positions <span className="tp-count-note tp-num">{positions.length} open</span></h3>
         <Table rows={positions} cols={positionCols} empty={detailsLoading ? 'Loading…' : `No open ${label.toLowerCase()} positions.`} />
       </div>
       <div className="tp-panel">
-        <h3>Holdings ({holdings.length})</h3>
+        <h3>Holdings <span className="tp-count-note tp-num">{holdings.length}</span></h3>
         <Table rows={holdings} cols={holdingCols} empty={detailsLoading ? 'Loading…' : `No ${label.toLowerCase()} holdings.`} />
       </div>
     </>
@@ -812,347 +1032,386 @@ export default function TradePortal() {
   const morning = latestBrief(briefs, 'morning');
   const closing = latestBrief(briefs, 'closing');
 
+  const marketChip = (name, m) => (
+    <span className={`tp-chip ${m.open ? 'open' : 'closed'} ${m.reason === 'weekend' ? 'weekend' : ''}`}>
+      <span className="tp-dot" /> {name} {m.open ? 'open' : m.reason === 'weekend' ? 'weekend' : 'closed'}
+    </span>
+  );
+
   return (
     <div className="trade-portal">
-      <header className="tp-topbar">
-        <div className="tp-brand">Navrang Trade <small>— Family Desk</small></div>
-        <span className="tp-clock tp-num">{clock.clock} IST</span>
-        <span className={`tp-chip ${markets.equity.open ? 'open' : 'closed'} ${markets.equity.reason === 'weekend' ? 'weekend' : ''}`}>
-          <span className="tp-dot" /> Equity {markets.equity.open ? 'OPEN' : markets.equity.reason === 'weekend' ? 'WEEKEND' : 'CLOSED'}
-        </span>
-        <span className={`tp-chip ${markets.mcx.open ? 'open' : 'closed'} ${markets.mcx.reason === 'weekend' ? 'weekend' : ''}`}>
-          <span className="tp-dot" /> MCX {markets.mcx.open ? 'OPEN' : markets.mcx.reason === 'weekend' ? 'WEEKEND' : 'CLOSED'}
-        </span>
-        <div className="tp-top-actions">
-          <button className="tp-btn" onClick={refreshAll} disabled={refreshingAll || !cards.length}>
-            <RefreshCw size={14} className={refreshingAll ? 'tp-spin' : ''} />
+      <aside className="tp-sidebar">
+        <div className="tp-brand">
+          <span className="tp-brand-mark" aria-hidden="true" />
+          Navrang Trade
+        </div>
+        <nav className="tp-tabs" aria-label="Trade portal sections">
+          {TABS.map(([key, label, Icon]) => (
+            <button key={key} className={`tp-tab ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}
+              aria-current={tab === key ? 'page' : undefined}>
+              <Icon size={16} aria-hidden="true" />
+              {label}
+              {key === 'alerts' && alerts.length > 0 && <span className="tp-count tp-num">{alerts.length}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="tp-side-foot">
+          <span className="tp-clock tp-num">{clock.clock} IST</span>
+          <div className="tp-side-markets">
+            {marketChip('Equity', markets.equity)}
+            {marketChip('MCX', markets.mcx)}
+          </div>
+          <Link className="tp-link" to="/"><ArrowLeft size={14} /> Back to ERP</Link>
+          <span className="tp-side-note">Read-only broker view</span>
+        </div>
+      </aside>
+
+      <div className="tp-main">
+        <header className="tp-topbar">
+          <div className="tp-stats" aria-label="Family totals">
+            <div className="tp-stat">
+              <span className="tp-stat-label">Net</span>
+              <span className={`tp-stat-value tp-num ${pnlClass(totals.net)}`}>{inr(totals.net)}</span>
+            </div>
+            <div className="tp-stat">
+              <span className="tp-stat-label">Day P&L</span>
+              <span className={`tp-stat-value tp-num ${pnlClass(totals.day_pnl)}`}>{inr(totals.day_pnl)}</span>
+            </div>
+            <div className="tp-stat">
+              <span className="tp-stat-label">Holdings</span>
+              <span className="tp-stat-value tp-num">{inr(totals.holdings_value)}</span>
+            </div>
+          </div>
+          <button className="tp-btn primary tp-push" onClick={refreshAll} disabled={refreshingAll || !cards.length}>
+            <RefreshCw size={16} className={refreshingAll ? 'tp-spin' : ''} />
             {refreshingAll ? 'Refreshing…' : 'Refresh all'}
           </button>
-          <Link className="tp-link" to="/"><ArrowLeft size={14} /> Back to ERP</Link>
-        </div>
-      </header>
+        </header>
 
-      <nav className="tp-tabs">
-        {TABS.map(([key, label]) => (
-          <button key={key} className={`tp-tab ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>
-            {label}
-            {key === 'alerts' && alerts.length > 0 && <span className="tp-count">{alerts.length}</span>}
-          </button>
-        ))}
-      </nav>
+        <main className="tp-body">
+          {error && (
+            <div className="tp-banner error">
+              <AlertTriangle size={14} /> <span>{error}</span>
+              <button className="tp-btn small tp-push" onClick={() => setError('')} aria-label="Dismiss error"><X size={14} /></button>
+            </div>
+          )}
+          {notice && (
+            <div className="tp-banner notice">
+              <CheckCircle2 size={14} /> <span>{notice}</span>
+              <button className="tp-btn small tp-push" onClick={() => setNotice('')} aria-label="Dismiss notice"><X size={14} /></button>
+            </div>
+          )}
 
-      <main className="tp-body">
-        {error && (
-          <div className="tp-banner error">
-            <AlertTriangle size={14} /> <span>{error}</span>
-            <button className="tp-btn small tp-push" onClick={() => setError('')}><X size={14} /></button>
-          </div>
-        )}
-        {notice && (
-          <div className="tp-banner notice">
-            <CheckCircle2 size={14} /> <span>{notice}</span>
-            <button className="tp-btn small tp-push" onClick={() => setNotice('')}><X size={14} /></button>
-          </div>
-        )}
-
-        {loading && !overview ? (
-          <div className="tp-empty">Loading family desk…</div>
-        ) : (
-          <>
-            {tab === 'overview' && (
-              <>
-                <div className="tp-totals">
-                  <Metric label="Family net" value={inr(totals.net)} hero />
-                  <Metric label="Available cash" value={inr(totals.available_cash)} />
-                  <Metric label="Day P&L" value={inr(totals.day_pnl)} valueClass={pnlClass(totals.day_pnl)} />
-                  <Metric label="Holdings value" value={inr(totals.holdings_value)} />
-                  <Metric label="Holdings P&L" value={inr(totals.holdings_pnl)} valueClass={pnlClass(totals.holdings_pnl)} />
-                </div>
-                {!cards.length ? (
-                  <div className="tp-panel tp-empty-state">
-                    <p className="tp-empty-title">No Angel One accounts yet</p>
-                    <p className="tp-hint">
-                      Add each family account (client code, 4-digit PIN, TOTP secret, SmartAPI key) in Settings.
-                    </p>
-                    <button className="tp-btn primary" onClick={() => { setTab('settings'); setShowAdd(true); }}>
-                      <Plus size={14} /> Add your first account
-                    </button>
-                  </div>
-                ) : accountCards(false)}
-                {alerts.length > 0 && (
-                  <div className="tp-panel">
-                    <h3>Latest alerts</h3>
-                    {alerts.slice(0, 3).map((a) => (
-                      <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
-                        <div>
-                          <div className="tp-alert-title">{a.title}</div>
-                          <div className="tp-alert-meta">{a.account_label || a.client_code} · {fmtTime(a.created_at)}</div>
-                        </div>
+          {loading && !overview ? (
+            <div className="tp-empty">Loading family desk…</div>
+          ) : (
+            <>
+              {tab === 'overview' && (
+                <>
+                  <div className="tp-hero">
+                    <div className="tp-hero-head">
+                      <div>
+                        <div className="tp-hero-label">Family net</div>
+                        <div className={`tp-hero-figure tp-num ${pnlClass(totals.net)}`}>{inr(totals.net)}</div>
                       </div>
-                    ))}
-                    <button className="tp-btn small" onClick={() => setTab('alerts')}>View all {alerts.length} alerts</button>
+                      <div className={`tp-hero-delta tp-num ${pnlClass(totals.day_pnl)}`}>
+                        {inr(totals.day_pnl)} today
+                      </div>
+                    </div>
+                    <HeroChart series={heroSeries} fallbackNet={totals.net} />
                   </div>
-                )}
-              </>
-            )}
-
-            {tab === 'commodities' && instrumentsView(mcxHoldings, mcxPositions, 'MCX commodities')}
-            {tab === 'equity' && instrumentsView(eqHoldings, eqPositions, 'Equity')}
-
-            {tab === 'world' && (
-              <>
-                <div className="tp-panel tp-toolbar">
-                  <span className="tp-hint">
-                    {worldLoading ? 'Loading world signals…' : 'World signals vs the family book: MCX commodities and shares. Read-only.'}
-                  </span>
-                  <button className="tp-btn small tp-push" onClick={loadWorld} disabled={worldLoading}>
-                    <RefreshCw size={14} className={worldLoading ? 'tp-spin' : ''} /> Refresh
-                  </button>
-                </div>
-                {worldError && <div className="tp-banner error"><AlertTriangle size={14} /> {worldError}</div>}
-                {worldData && !worldData.macro && (
-                  <div className="tp-panel tp-world-empty">
-                    <p>World feeds not fetched yet — the watch cycle fills this every 30 minutes</p>
-                    <button className="tp-btn primary" onClick={fetchWorldNow} disabled={watchBusy || worldLoading}>
-                      <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
-                      {watchBusy ? 'Running watch cycle…' : 'Fetch world feeds now'}
-                    </button>
+                  <div className="tp-totals">
+                    <Metric label="Available cash" value={inr(totals.available_cash)} valueClass={pnlClass(totals.available_cash)} />
+                    <Metric label="Day P&L" value={inr(totals.day_pnl)} valueClass={pnlClass(totals.day_pnl)} />
+                    <Metric label="Holdings value" value={inr(totals.holdings_value)} />
+                    <Metric label="Holdings P&L" value={inr(totals.holdings_pnl)} valueClass={pnlClass(totals.holdings_pnl)} />
                   </div>
-                )}
-                {worldData?.macro && (
-                  <div className="tp-panel">
-                    <h3>World signals ({(worldData.macro.signals || []).length})</h3>
-                    {!(worldData.macro.signals || []).length && <div className="tp-empty">No world signals in the latest feed.</div>}
-                    <div className="tp-world-grid">
-                      {(worldData.macro.signals || []).map((sig, i) => (
-                        <div key={i} className={`tp-world-card ${severityClass(sig.severity)}`}>
-                          <div className="tp-world-head">
-                            <span className="tp-world-symbol">{sig.symbol}</span>
-                            {sig.kind && <span className="tp-world-kind">{sig.kind}</span>}
-                          </div>
-                          <div className="tp-world-headline">{sig.headline}</div>
-                          {sig.metric && <div className="tp-world-metric tp-num">{sig.metric}</div>}
-                          <div className="tp-world-meta">
-                            {worldData.macro.source} · {fmtTime(worldData.macro.received_at)} IST
-                            {sig.url && <> · <a className="tp-link" href={sig.url} target="_blank" rel="noreferrer">Source</a></>}
+                  {!cards.length ? (
+                    <div className="tp-panel tp-empty-state">
+                      <p className="tp-empty-title">No Angel One accounts yet</p>
+                      <p className="tp-hint">
+                        Add each family account (client code, 4-digit PIN, TOTP secret, SmartAPI key) in Settings.
+                      </p>
+                      <button className="tp-btn" onClick={() => { setTab('settings'); setShowAdd(true); }}>
+                        <Plus size={14} /> Add your first account
+                      </button>
+                    </div>
+                  ) : accountCards(false)}
+                  {alerts.length > 0 && (
+                    <div className="tp-panel">
+                      <h3>Latest alerts</h3>
+                      {alerts.slice(0, 3).map((a) => (
+                        <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
+                          <div>
+                            <div className="tp-alert-title">{a.title}</div>
+                            <div className="tp-alert-meta">{a.account_label || a.client_code} · {fmtTime(a.created_at)}</div>
                           </div>
                         </div>
                       ))}
+                      <button className="tp-btn small" onClick={() => setTab('alerts')}>View all {alerts.length} alerts</button>
                     </div>
-                    {worldData.macro.note && <div className="tp-world-note">{worldData.macro.note}</div>}
-                  </div>
-                )}
-                {worldData && (
-                  <div className="tp-panel tp-world-exposure">
-                    <h3>Your exposure vs world</h3>
-                    <Table rows={worldData.exposure || []} cols={worldCols} empty="No holdings or open positions right now." />
-                    {(worldData.uncovered_symbols || []).length > 0 && (
-                      <div className="tp-world-note">No world signal coverage for: {worldData.uncovered_symbols.join(', ')}</div>
-                    )}
-                    {worldData.generated_at && (
-                      <div className="tp-world-note">Generated {fmtTime(worldData.generated_at)} IST</div>
-                    )}
-                  </div>
-                )}
-                {worldLoading && !worldData && <div className="tp-empty">Loading world signals…</div>}
-              </>
-            )}
+                  )}
+                </>
+              )}
 
-            {tab === 'history' && (
-              <>
-                <div className="tp-panel tp-toolbar">
-                  <span className="tp-hint">
-                    {historyLoading ? 'Loading trade history…' : 'Family trade history: snapshot trend, orders and fills. Read-only.'}
-                  </span>
-                  <div className="tp-history-controls tp-push">
-                    <label className="tp-history-filter">
-                      <span className="tp-label">Account</span>
-                      <select className="tp-select" value={historyAccount}
-                        onChange={(e) => { setHistoryAccount(e.target.value); loadHistory(e.target.value); }}
-                        disabled={historyLoading}>
-                        <option value="">All accounts</option>
-                        {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-                        {historyAccount && !accountOptions.some((a) => a.id === historyAccount) && (
-                          <option value={historyAccount}>{historyAccount}</option>
-                        )}
-                      </select>
-                    </label>
-                    <button className="tp-btn small" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>
-                      <RefreshCw size={14} className={historyLoading ? 'tp-spin' : ''} /> Refresh
+              {tab === 'commodities' && instrumentsView(mcxHoldings, mcxPositions, 'MCX commodities')}
+              {tab === 'equity' && instrumentsView(eqHoldings, eqPositions, 'Equity')}
+
+              {tab === 'world' && (
+                <>
+                  <div className="tp-panel tp-toolbar">
+                    <span className="tp-hint">
+                      {worldLoading ? 'Loading world signals…' : 'World signals vs the family book: MCX commodities and shares. Read-only.'}
+                    </span>
+                    <button className="tp-btn small tp-push" onClick={loadWorld} disabled={worldLoading}>
+                      <RefreshCw size={14} className={worldLoading ? 'tp-spin' : ''} /> Refresh
                     </button>
                   </div>
-                </div>
-                {historyError && (
-                  <div className="tp-banner error">
-                    <AlertTriangle size={14} /> <span>{historyError}</span>
-                    <button className="tp-btn small tp-push" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>Retry</button>
-                  </div>
-                )}
-                {historyLoading && !historyData && <div className="tp-empty">Loading trade history…</div>}
-                {historyData && (
-                  <>
+                  {worldError && <div className="tp-banner error"><AlertTriangle size={14} /> {worldError}</div>}
+                  {worldData && !worldData.macro && (
+                    <div className="tp-panel tp-world-empty">
+                      <p>World feeds not fetched yet — the watch cycle fills this every 30 minutes</p>
+                      <button className="tp-btn" onClick={fetchWorldNow} disabled={watchBusy || worldLoading}>
+                        <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
+                        {watchBusy ? 'Running watch cycle…' : 'Fetch world feeds now'}
+                      </button>
+                    </div>
+                  )}
+                  {worldData?.macro && (
                     <div className="tp-panel">
-                      <h3>Family trend ({historySnapshots.length} snapshot{historySnapshots.length === 1 ? '' : 's'})</h3>
-                      <div className="tp-spark-grid">
-                        <Sparkline title="Day P&L" values={dayPnlSeries.map((p) => p.v)}
-                          latest={dayPnlSeries.length ? dayPnlSeries[dayPnlSeries.length - 1].v : null} colorBySign />
-                        <Sparkline title="Holdings value" values={holdingsSeries.map((p) => p.v)}
-                          latest={holdingsSeries.length ? holdingsSeries[holdingsSeries.length - 1].v : null} />
+                      <h3>World signals <span className="tp-count-note tp-num">{(worldData.macro.signals || []).length}</span></h3>
+                      {!(worldData.macro.signals || []).length && <div className="tp-empty">No world signals in the latest feed.</div>}
+                      <div className="tp-world-grid">
+                        {(worldData.macro.signals || []).map((sig, i) => (
+                          <div key={i} className={`tp-world-card ${severityClass(sig.severity)}`}>
+                            <div className="tp-world-head">
+                              <span className="tp-world-symbol">{sig.symbol}</span>
+                              {sig.kind && <span className="tp-world-kind">{sig.kind}</span>}
+                            </div>
+                            <div className="tp-world-headline">{sig.headline}</div>
+                            {sig.metric && <div className="tp-world-metric tp-num">{sig.metric}</div>}
+                            <div className="tp-world-meta">
+                              {worldData.macro.source} · {fmtTime(worldData.macro.received_at)} IST
+                              {sig.url && <> · <a className="tp-link" href={sig.url} target="_blank" rel="noreferrer">Source</a></>}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      {dayPnlSeries.length > 0 && (
-                        <div className="tp-world-note">
-                          {fmtTime(new Date(dayPnlSeries[0].t).toISOString())} — {fmtTime(new Date(dayPnlSeries[dayPnlSeries.length - 1].t).toISOString())} IST
-                        </div>
+                      {worldData.macro.note && <div className="tp-world-note">{worldData.macro.note}</div>}
+                    </div>
+                  )}
+                  {worldData && (
+                    <div className="tp-panel tp-world-exposure">
+                      <h3>Your exposure vs world</h3>
+                      <Table rows={worldData.exposure || []} cols={worldCols} empty="No holdings or open positions right now." />
+                      {(worldData.uncovered_symbols || []).length > 0 && (
+                        <div className="tp-world-note">No world signal coverage for: {worldData.uncovered_symbols.join(', ')}</div>
+                      )}
+                      {worldData.generated_at && (
+                        <div className="tp-world-note">Generated {fmtTime(worldData.generated_at)} IST</div>
                       )}
                     </div>
-                    <div className="tp-panel">
-                      <h3>Orders ({historyOrders.length})</h3>
-                      <Table rows={historyOrders} cols={orderCols}
-                        empty={historyLoading ? 'Loading…' : 'No orders recorded yet.'} />
-                    </div>
-                    <div className="tp-panel">
-                      <h3>Trades ({historyTrades.length})</h3>
-                      <Table rows={historyTrades} cols={tradeCols}
-                        empty={historyLoading ? 'Loading…' : 'No fills recorded yet.'} />
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+                  )}
+                  {worldLoading && !worldData && <div className="tp-empty">Loading world signals…</div>}
+                </>
+              )}
 
-            {tab === 'alerts' && (
-              <div className="tp-panel">
-                <h3>Alert feed ({alerts.length})</h3>
-                {!alerts.length && <div className="tp-empty">No alerts. Thresholds are configured in Settings.</div>}
-                {alerts.map((a) => (
-                  <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
-                    <div className="tp-alert-main">
-                      <div className="tp-alert-title">{a.title}</div>
-                      <div className="tp-alert-body">{a.body}</div>
-                      <div className="tp-alert-meta">
-                        {String(a.severity || 'info').toUpperCase()} · {a.account_label || a.client_code || 'family'} · {fmtTime(a.created_at)} IST
-                      </div>
+              {tab === 'history' && (
+                <>
+                  <div className="tp-panel tp-toolbar">
+                    <span className="tp-hint">
+                      {historyLoading ? 'Loading trade history…' : 'Family trade history: snapshot trend, orders and fills. Read-only.'}
+                    </span>
+                    <div className="tp-history-controls tp-push">
+                      <label className="tp-history-filter">
+                        <span className="tp-label">Account</span>
+                        <select className="tp-select" value={historyAccount}
+                          onChange={(e) => { setHistoryAccount(e.target.value); loadHistory(e.target.value); }}
+                          disabled={historyLoading}>
+                          <option value="">All accounts</option>
+                          {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                          {historyAccount && !accountOptions.some((a) => a.id === historyAccount) && (
+                            <option value={historyAccount}>{historyAccount}</option>
+                          )}
+                        </select>
+                      </label>
+                      <button className="tp-btn small" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>
+                        <RefreshCw size={14} className={historyLoading ? 'tp-spin' : ''} /> Refresh
+                      </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                  {historyError && (
+                    <div className="tp-banner error">
+                      <AlertTriangle size={14} /> <span>{historyError}</span>
+                      <button className="tp-btn small tp-push" onClick={() => loadHistory(historyAccount)} disabled={historyLoading}>Retry</button>
+                    </div>
+                  )}
+                  {historyLoading && !historyData && <div className="tp-empty">Loading trade history…</div>}
+                  {historyData && (
+                    <>
+                      <div className="tp-panel">
+                        <h3>Family trend <span className="tp-count-note tp-num">{historySnapshots.length} snapshot{historySnapshots.length === 1 ? '' : 's'}</span></h3>
+                        <div className="tp-spark-grid">
+                          <Sparkline title="Day P&L" values={dayPnlSeries.map((p) => p.v)}
+                            latest={dayPnlSeries.length ? dayPnlSeries[dayPnlSeries.length - 1].v : null} colorBySign />
+                          <Sparkline title="Holdings value" values={holdingsSeries.map((p) => p.v)}
+                            latest={holdingsSeries.length ? holdingsSeries[holdingsSeries.length - 1].v : null} />
+                        </div>
+                        {dayPnlSeries.length > 0 && (
+                          <div className="tp-world-note">
+                            {fmtTime(new Date(dayPnlSeries[0].t).toISOString())} — {fmtTime(new Date(dayPnlSeries[dayPnlSeries.length - 1].t).toISOString())} IST
+                          </div>
+                        )}
+                      </div>
+                      <div className="tp-panel">
+                        <h3>Orders <span className="tp-count-note tp-num">{historyOrders.length}</span></h3>
+                        <Table rows={historyOrders} cols={orderCols}
+                          empty={historyLoading ? 'Loading…' : 'No orders recorded yet.'} />
+                      </div>
+                      <div className="tp-panel">
+                        <h3>Trades <span className="tp-count-note tp-num">{historyTrades.length}</span></h3>
+                        <Table rows={historyTrades} cols={tradeCols}
+                          empty={historyLoading ? 'Loading…' : 'No fills recorded yet.'} />
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
 
-            {tab === 'ai' && (
-              <>
-                <div className="tp-briefs">
-                  {[['morning', morning, 'Morning brief'], ['closing', closing, 'Closing brief']].map(([kind, brief, title]) => (
-                    <div key={kind} className="tp-panel">
-                      <h3>{title}</h3>
-                      {brief ? (
-                        <>
-                          <div className="tp-brief-text">{brief.brief}</div>
-                          <div className="tp-alert-meta">Generated {fmtTime(brief.generated_at)} IST</div>
-                        </>
-                      ) : <div className="tp-empty">No {kind} brief yet.</div>}
-                      <button className="tp-btn small" onClick={() => generateBrief(kind)} disabled={!!briefBusy}>
-                        <Bot size={14} className={briefBusy === kind ? 'tp-spin' : ''} />
-                        {briefBusy === kind ? 'Generating…' : `Generate ${kind} brief`}
-                      </button>
+              {tab === 'alerts' && (
+                <div className="tp-panel">
+                  <h3>Alert feed <span className="tp-count-note tp-num">{alerts.length}</span></h3>
+                  {!alerts.length && <div className="tp-empty">No alerts. Thresholds are configured in Settings.</div>}
+                  {alerts.map((a) => (
+                    <div key={a._id} className={`tp-alert ${severityClass(a.severity)}`}>
+                      <div className="tp-alert-main">
+                        <div className="tp-alert-title">{a.title}</div>
+                        <div className="tp-alert-body">{a.body}</div>
+                        <div className="tp-alert-meta">
+                          {String(a.severity || 'info')} · {a.account_label || a.client_code || 'family'} · {fmtTime(a.created_at)} IST
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
-                <div className="tp-panel">
-                  <h3>AI Manager · advisory only, read-only</h3>
-                  <div className="tp-chat">
-                    <div className="tp-chat-log" ref={chatLogRef}>
-                      {!messages.length && (
-                        <div className="tp-empty">
-                          Ask about the family portfolio — the AI sees live funds, holdings, positions and alerts for every account.
-                        </div>
-                      )}
-                      {messages.map((m, i) => (
-                        <div key={i} className={`tp-msg ${m.role}`}>
-                          {m.content}
-                          {m.role === 'assistant' && m.contextAt && (
-                            <div className="tp-msg-meta">Context: {m.accountsInContext} account(s) · {fmtTime(m.contextAt)} IST</div>
-                          )}
-                        </div>
-                      ))}
-                      {chatBusy && <div className="tp-msg assistant tp-thinking">Thinking…</div>}
-                    </div>
-                    <div className="tp-suggestions">
-                      {SUGGESTED_PROMPTS.map((p) => (
-                        <button key={p} className="tp-suggest" onClick={() => sendChat(p)} disabled={chatBusy}>{p}</button>
-                      ))}
-                    </div>
-                    <form className="tp-chat-form" onSubmit={(e) => { e.preventDefault(); sendChat(chatInput); }}>
-                      <input className="tp-input" value={chatInput} onChange={(e) => setChatInput(e.target.value)}
-                        placeholder="Ask the AI manager…" maxLength={4000} disabled={chatBusy} />
-                      <button className="tp-btn primary" type="submit" disabled={chatBusy || !chatInput.trim()}>
-                        <Send size={14} /> Send
-                      </button>
-                    </form>
-                  </div>
-                </div>
-                <div className="tp-panel tp-toolbar">
-                  <span className="tp-hint">
-                    Run the full watch cycle now: refresh every account, sweep alert rules, AI suggestion if anything fired.
-                  </span>
-                  <button className="tp-btn tp-push" onClick={runWatch} disabled={watchBusy}>
-                    <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
-                    {watchBusy ? 'Running watch cycle…' : 'Run watch cycle'}
-                  </button>
-                </div>
-              </>
-            )}
+              )}
 
-            {tab === 'settings' && (
-              <>
-                <form className="tp-panel" onSubmit={saveRules}>
-                  <h3>Alert rules</h3>
-                  <div className="tp-rules-grid">
-                    {RULE_FIELDS.map(([key, label]) => (
-                      <label key={key}>
-                        <span className="tp-label">{label}</span>
-                        <input className="tp-input tp-num" type="number" min="0" step="any"
-                          value={rulesForm?.[key] ?? ''}
-                          onChange={(e) => setRulesForm({ ...rulesForm, [key]: e.target.value })} />
-                      </label>
+              {tab === 'ai' && (
+                <>
+                  <div className="tp-briefs">
+                    {[['morning', morning, 'Morning brief'], ['closing', closing, 'Closing brief']].map(([kind, brief, title]) => (
+                      <div key={kind} className="tp-panel">
+                        <h3>{title}</h3>
+                        {brief ? (
+                          <>
+                            <div className="tp-brief-text">{brief.brief}</div>
+                            <div className="tp-alert-meta">Generated {fmtTime(brief.generated_at)} IST</div>
+                          </>
+                        ) : <div className="tp-empty">No {kind} brief yet.</div>}
+                        <button className="tp-btn small" onClick={() => generateBrief(kind)} disabled={!!briefBusy}>
+                          <Bot size={14} className={briefBusy === kind ? 'tp-spin' : ''} />
+                          {briefBusy === kind ? 'Generating…' : `Generate ${kind} brief`}
+                        </button>
+                      </div>
                     ))}
                   </div>
-                  <div className="tp-toggles">
-                    {RULE_TOGGLES.map(([key, label]) => (
-                      <label key={key} className="tp-toggle">
-                        <input type="checkbox" checked={!!rulesForm?.[key]}
-                          onChange={(e) => setRulesForm({ ...rulesForm, [key]: e.target.checked })} />
-                        {label}
-                      </label>
-                    ))}
+                  <div className="tp-panel">
+                    <h3>AI Manager <span className="tp-count-note">advisory only, read-only</span></h3>
+                    <div className="tp-chat">
+                      <div className="tp-chat-log" ref={chatLogRef}>
+                        {!messages.length && (
+                          <div className="tp-empty">
+                            Ask about the family portfolio — the AI sees live funds, holdings, positions and alerts for every account.
+                          </div>
+                        )}
+                        {messages.map((m, i) => (
+                          <div key={i} className={`tp-msg ${m.role}`}>
+                            {m.content}
+                            {m.role === 'assistant' && m.contextAt && (
+                              <div className="tp-msg-meta">Context: {m.accountsInContext} account(s) · {fmtTime(m.contextAt)} IST</div>
+                            )}
+                          </div>
+                        ))}
+                        {chatBusy && <div className="tp-msg assistant tp-thinking">Thinking…</div>}
+                      </div>
+                      <div className="tp-suggestions">
+                        {SUGGESTED_PROMPTS.map((p) => (
+                          <button key={p} className="tp-suggest" onClick={() => sendChat(p)} disabled={chatBusy}>{p}</button>
+                        ))}
+                      </div>
+                      <form className="tp-chat-form" onSubmit={(e) => { e.preventDefault(); sendChat(chatInput); }}>
+                        <input className="tp-input" value={chatInput} onChange={(e) => setChatInput(e.target.value)}
+                          placeholder="Ask the AI manager…" maxLength={4000} disabled={chatBusy} aria-label="Message to the AI manager" />
+                        <button className="tp-btn" type="submit" disabled={chatBusy || !chatInput.trim()}>
+                          <Send size={14} /> Send
+                        </button>
+                      </form>
+                    </div>
                   </div>
-                  <button className="tp-btn primary tp-form-actions" type="submit" disabled={rulesSaving || !rulesForm}>
-                    {rulesSaving ? 'Saving…' : 'Save rules'}
-                  </button>
-                </form>
-                <div className="tp-panel">
-                  <div className="tp-panel-head">
-                    <h3>Accounts ({cards.length})</h3>
-                    <button className="tp-btn primary small tp-push" onClick={() => setShowAdd(true)}>
-                      <Plus size={14} /> Add account
+                  <div className="tp-panel tp-toolbar">
+                    <span className="tp-hint">
+                      Run the full watch cycle now: refresh every account, sweep alert rules, AI suggestion if anything fired.
+                    </span>
+                    <button className="tp-btn tp-push" onClick={runWatch} disabled={watchBusy}>
+                      <RefreshCw size={14} className={watchBusy ? 'tp-spin' : ''} />
+                      {watchBusy ? 'Running watch cycle…' : 'Run watch cycle'}
                     </button>
                   </div>
-                  {cards.length ? accountCards(true) : <div className="tp-empty">No accounts configured.</div>}
-                  <p className="tp-footnote">
-                    Credentials are write-only: encrypted server-side, never displayed again. The portal is strictly read-only.
-                  </p>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </main>
+                </>
+              )}
+
+              {tab === 'settings' && (
+                <>
+                  <form className="tp-panel" onSubmit={saveRules}>
+                    <h3>Alert rules</h3>
+                    <div className="tp-rules-grid">
+                      {RULE_FIELDS.map(([key, label]) => (
+                        <label key={key}>
+                          <span className="tp-label">{label}</span>
+                          <input className="tp-input tp-num" type="number" min="0" step="any"
+                            value={rulesForm?.[key] ?? ''}
+                            onChange={(e) => setRulesForm({ ...rulesForm, [key]: e.target.value })} />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="tp-toggles">
+                      {RULE_TOGGLES.map(([key, label]) => (
+                        <label key={key} className="tp-toggle">
+                          <input type="checkbox" checked={!!rulesForm?.[key]}
+                            onChange={(e) => setRulesForm({ ...rulesForm, [key]: e.target.checked })} />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    <button className="tp-btn tp-form-actions" type="submit" disabled={rulesSaving || !rulesForm}>
+                      {rulesSaving ? 'Saving…' : 'Save rules'}
+                    </button>
+                  </form>
+                  <div className="tp-panel">
+                    <div className="tp-panel-head">
+                      <h3>Accounts <span className="tp-count-note tp-num">{cards.length}</span></h3>
+                      <button className="tp-btn small tp-push" onClick={() => setShowAdd(true)}>
+                        <Plus size={14} /> Add account
+                      </button>
+                    </div>
+                    {cards.length ? accountCards(true) : <div className="tp-empty">No accounts configured.</div>}
+                    <p className="tp-footnote">
+                      Credentials are write-only: encrypted server-side, never displayed again. The portal is strictly read-only.
+                    </p>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </main>
+      </div>
 
       {showAdd && (
         <div className="tp-modal-backdrop" onClick={() => !saving && setShowAdd(false)}>
           <form className="tp-modal" onSubmit={addAccount} onClick={(e) => e.stopPropagation()}>
             <div className="tp-modal-head">
               <h2>Add Angel One account</h2>
-              <button type="button" className="tp-btn small" onClick={() => setShowAdd(false)}><X size={14} /></button>
+              <button type="button" className="tp-btn small" onClick={() => setShowAdd(false)} aria-label="Close"><X size={14} /></button>
             </div>
             <p className="tp-hint">
               PIN and TOTP secret are encrypted on the server and never shown again. The portal only reads
@@ -1183,7 +1442,7 @@ export default function TradePortal() {
                 <input className="tp-input" type={showPin ? 'text' : 'password'} required inputMode="numeric" pattern="\d{4,6}"
                   value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} />
                 <button type="button" onClick={() => setShowPin(!showPin)}
-                  className="tp-pin-toggle">
+                  className="tp-pin-toggle" aria-label={showPin ? 'Hide PIN' : 'Show PIN'}>
                   {showPin ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
               </div>

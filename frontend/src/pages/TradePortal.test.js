@@ -2,14 +2,21 @@ jest.mock('react-router-dom', () => ({ Link: ({ children }) => children }), { vi
 jest.mock('lucide-react', () => ({
   AlertTriangle: () => null,
   ArrowLeft: () => null,
+  Bell: () => null,
   Bot: () => null,
   CheckCircle2: () => null,
+  Coins: () => null,
   Eye: () => null,
   EyeOff: () => null,
+  Globe: () => null,
+  History: () => null,
+  LayoutDashboard: () => null,
   Plus: () => null,
   RefreshCw: () => null,
   Send: () => null,
+  Settings: () => null,
   Trash2: () => null,
+  TrendingUp: () => null,
   X: () => null,
 }), { virtual: true });
 jest.mock('../utils/api', () => ({
@@ -24,7 +31,8 @@ import TradePortal, {
   inr, pnlClass, isMcx, marketStatus, istParts, formatChatError,
   sanitizeChatHistory, loginHealth, severityClass, collectInstruments, latestBrief,
   signalForSymbol, historySeries, sparklinePoints, orderStatusClass, sideClass,
-  historyAccountOptions,
+  historyAccountOptions, positionAvg, pctText, snapshotErrorSections,
+  FUNDS_FIELDS, NEGATIVE_FUNDS_FIELDS,
 } from './TradePortal';
 
 // Build a Date at a specific IST wall-clock time (IST = UTC+5:30, no DST).
@@ -693,5 +701,223 @@ describe('History tab', () => {
     expect(container.textContent).toContain('No orders recorded yet.');
     expect(container.textContent).toContain('No fills recorded yet.');
     expect(container.textContent).toContain('Not enough snapshots yet.');
+  });
+});
+
+describe('positionAvg (carryforward-aware average picker)', () => {
+  test('prefers the primary field when non-zero', () => {
+    expect(positionAvg({ buyavgprice: '64950.5', cfbuyavgprice: '64000' }, ['buyavgprice', 'cfbuyavgprice']))
+      .toBe(64950.5);
+  });
+  test('MCX carryforward: zero primary falls through to cf field', () => {
+    expect(positionAvg({ buyavgprice: '0.00', cfbuyavgprice: '64000.25' }, ['buyavgprice', 'cfbuyavgprice']))
+      .toBe(64000.25);
+    expect(positionAvg({ sellavgprice: 0, cfsellavgprice: '65100' }, ['sellavgprice', 'cfsellavgprice']))
+      .toBe(65100);
+  });
+  test('all-zero or missing candidates yield null (rendered as dash, never ₹0)', () => {
+    expect(positionAvg({ buyavgprice: '0.0', cfbuyavgprice: '0.00' }, ['buyavgprice', 'cfbuyavgprice'])).toBeNull();
+    expect(positionAvg({}, ['buyavgprice', 'cfbuyavgprice'])).toBeNull();
+    expect(positionAvg({ buyavgprice: 'abc', cfbuyavgprice: '' }, ['buyavgprice', 'cfbuyavgprice'])).toBeNull();
+    expect(positionAvg(null, ['buyavgprice'])).toBeNull();
+  });
+  test('negative averages are real values and kept', () => {
+    expect(positionAvg({ buyavgprice: '-12.5' }, ['buyavgprice'])).toBe(-12.5);
+  });
+  test('garbage field lists never crash', () => {
+    expect(positionAvg({ a: 1 }, null)).toBeNull();
+    expect(positionAvg({ a: 1 }, 'nope')).toBeNull();
+  });
+});
+
+describe('pctText (broker percentage strings)', () => {
+  test('signs are explicit, magnitudes to 2 decimals', () => {
+    expect(pctText('1.235')).toBe('+1.24%');
+    expect(pctText('-21.24')).toBe('−21.24%');
+    expect(pctText(0)).toBe('0.00%');
+    expect(pctText('0.00')).toBe('0.00%');
+  });
+  test('missing or unparseable values render a dash', () => {
+    expect(pctText(null)).toBe('—');
+    expect(pctText(undefined)).toBe('—');
+    expect(pctText('')).toBe('—');
+    expect(pctText('abc')).toBe('—');
+  });
+});
+
+describe('snapshotErrorSections (per-section fetch warnings)', () => {
+  test('non-empty entries become section names', () => {
+    expect(snapshotErrorSections({ funds: 'timeout', holdings: 'HTTP 500' })).toEqual(['funds', 'holdings']);
+  });
+  test('empty map / falsy entries mean a clean snapshot', () => {
+    expect(snapshotErrorSections({})).toEqual([]);
+    expect(snapshotErrorSections({ funds: '', holdings: null, positions: false })).toEqual([]);
+    expect(snapshotErrorSections(null)).toEqual([]);
+    expect(snapshotErrorSections(undefined)).toEqual([]);
+    expect(snapshotErrorSections(['funds'])).toEqual([]);
+  });
+});
+
+test('FUNDS_FIELDS covers the owner-requested broker fields; shortfall fields colour negatives', () => {
+  const keys = FUNDS_FIELDS.map(([k]) => k);
+  ['availablecash', 'net', 'utiliseddebits', 'utilisedpayout', 'collateral',
+    'm2munrealized', 'm2mrealized', 'availablelimitmargin', 'availableintradaypayin']
+    .forEach((k) => expect(keys).toContain(k));
+  expect(NEGATIVE_FUNDS_FIELDS.has('availablelimitmargin')).toBe(true);
+  expect(NEGATIVE_FUNDS_FIELDS.has('availablecash')).toBe(true);
+  expect(NEGATIVE_FUNDS_FIELDS.has('net')).toBe(true);
+});
+
+describe('Data completeness UI (funds detail, CF averages, negatives)', () => {
+  let container;
+  let root;
+
+  const ACCOUNT = { id: 'a1', label: 'Krish', client_code: 'K1', enabled: true, last_login_status: 'ok' };
+  const SUMMARY = { net: -49467, available_cash: -1000, day_pnl: 0, holdings_value: 0, holdings_pnl: 0, used_margin: 0, positions_count: 1, open_orders_count: 0 };
+  const OVERVIEW = {
+    portfolio: {
+      accounts: [{ account: ACCOUNT, snapshot: { summary: SUMMARY, errors: { funds: 'timeout' }, fetched_at: '2026-11-24T10:00:00+05:30' } }],
+      totals: { net: -49467, day_pnl: 0, holdings_value: 0 },
+    },
+    alerts: [], briefs: [], rules: {},
+  };
+  const DETAIL = {
+    account: ACCOUNT,
+    snapshot: {
+      funds: {
+        availablecash: '-49467.25', net: '-49467.25', utiliseddebits: '0.00', utilisedpayout: '0.00',
+        collateral: '0.00', m2munrealized: '150.00', m2mrealized: '0.00',
+        availablelimitmargin: '-1200.00', availableintradaypayin: '0.00',
+      },
+      positions: [{
+        tradingsymbol: 'GOLDM26NOVFUT', exchange: 'MCX', netqty: '1', lotsize: '10',
+        buyavgprice: '0.00', cfbuyavgprice: '64000.25', sellavgprice: '0.00', cfsellavgprice: '0.00',
+        ltp: '65100.50', expirydate: '05NOV2026', producttype: 'CARRYFORWARD',
+        unrealised: '1100.25', realised: '0.00',
+      }],
+      holdings: [{
+        tradingsymbol: 'GOLDBEES-EQ', exchange: 'NSE', quantity: '10', t1quantity: '2',
+        averageprice: '60.00', ltp: '47.26', profitandloss: '-127.40', pnlpercentage: '-21.24',
+      }],
+    },
+  };
+
+  const findButton = (label) => Array.from(container.querySelectorAll('button'))
+    .find((b) => b.textContent.trim() === label);
+
+  beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
+  afterAll(() => { delete globalThis.IS_REACT_ACT_ENVIRONMENT; });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    get.mockImplementation((url) => {
+      if (url === '/angel-trade/overview') return Promise.resolve({ data: OVERVIEW });
+      if (url === '/angel-one/accounts/a1') return Promise.resolve({ data: DETAIL });
+      return Promise.resolve({ data: {} });
+    });
+    post.mockResolvedValue({ data: {} });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    get.mockReset();
+    post.mockReset();
+  });
+
+  test('negative family net and card cash are neg-coloured; failed sections get a warning chip', async () => {
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    // Top-bar stat chip and hero figure both flag the negative net.
+    const negTexts = Array.from(container.querySelectorAll('.tp-neg')).map((n) => n.textContent);
+    expect(negTexts.filter((t) => t.includes('49,467')).length).toBeGreaterThanOrEqual(2);
+    // Card cash -₹1,000 is negative-coloured too.
+    expect(negTexts.some((t) => t.includes('1,000'))).toBe(true);
+    // snapshot.errors {funds} -> warning chip naming the section.
+    const warn = container.querySelector('.tp-pill.warn');
+    expect(warn).toBeTruthy();
+    expect(warn.textContent).toContain('funds fetch failed');
+  });
+
+  test('funds detail is expandable with a Load affordance and colours the shortfall', async () => {
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    const funds = container.querySelector('details.tp-funds');
+    expect(funds).toBeTruthy();
+    expect(funds.querySelector('summary').textContent).toContain('Funds detail');
+    // No detail payload yet -> Load button instead of invented numbers.
+    expect(funds.textContent).toContain('Full funds come from the account snapshot.');
+    await act(async () => {
+      findButton('Load').click();
+      await Promise.resolve();
+    });
+    expect(get).toHaveBeenCalledWith('/angel-one/accounts/a1', { timeout: 20000 });
+    const kv = funds.querySelector('.tp-funds-kv');
+    expect(kv.textContent).toContain('Available limit margin');
+    expect(kv.textContent).toContain('Intraday payin available');
+    // Negative availablecash and availablelimitmargin render in the neg colour.
+    const negs = Array.from(kv.querySelectorAll('.tp-neg')).map((n) => n.textContent);
+    expect(negs.some((t) => t.includes('49,467'))).toBe(true);
+    expect(negs.some((t) => t.includes('1,200'))).toBe(true);
+    // Positive M2M unrealised stays neutral (not a P&L claim on the card).
+    expect(kv.textContent).toContain('150');
+  });
+
+  test('Commodities: carryforward buy avg uses cf field, LTP/expiry/lot/product shown', async () => {
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      findButton('Commodities').click();
+      await Promise.resolve();
+    });
+    // cf average picked over the zero primary; never a misleading ₹0.00 buy avg.
+    expect(container.textContent).toContain(inr(64000.25, 2));
+    expect(container.textContent).toContain(inr(65100.5, 2));
+    expect(container.textContent).toContain('05NOV2026');
+    expect(container.textContent).toContain('carryforward');
+    // All-zero sell side renders a dash.
+    const rows = Array.from(container.querySelectorAll('.tp-table tbody tr'));
+    const posRow = rows.find((r) => r.textContent.includes('GOLDM26NOVFUT'));
+    expect(posRow).toBeTruthy();
+    const cells = Array.from(posRow.querySelectorAll('td')).map((c) => c.textContent);
+    expect(cells).toContain('—'); // sell avg all-zero
+    expect(cells).toContain('10'); // lot size
+    expect(posRow.querySelector('.tp-pos').textContent).toContain('1,100');
+    // Holdings: percentage, T1 qty and current value are present.
+    expect(container.textContent).toContain('−21.24%');
+    const holdRow = rows.find((r) => r.textContent.includes('GOLDBEES-EQ'));
+    const holdCells = Array.from(holdRow.querySelectorAll('td')).map((c) => c.textContent);
+    expect(holdCells).toContain('2'); // t1quantity
+    expect(holdCells).toContain(inr(472.6)); // qty * ltp current value
+  });
+
+  test('overview hero renders the family-net area chart from history snapshots', async () => {
+    get.mockImplementation((url) => {
+      if (url === '/angel-trade/overview') return Promise.resolve({ data: OVERVIEW });
+      if (url === '/angel-trade/history') {
+        return Promise.resolve({ data: { snapshots: [
+          { account_id: 'a1', fetched_at: '2026-11-24T09:00:00+05:30', summary: { net: -60000 } },
+          { account_id: 'a1', fetched_at: '2026-11-24T10:00:00+05:30', summary: { net: -49467 } },
+        ] } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    const hero = container.querySelector('.tp-hero');
+    expect(hero).toBeTruthy();
+    expect(hero.querySelector('.tp-hero-figure').textContent).toContain('49,467');
+    expect(hero.querySelector('polyline.tp-hero-line')).toBeTruthy();
+    expect(hero.querySelector('path.tp-hero-area')).toBeTruthy();
   });
 });

@@ -258,3 +258,102 @@ carry the text. Every body-text token is ≥4.5:1 against its surface.
 - History data comes from `GET /angel-trade/history`
   (`{snapshots, orders, trades, account?}`); empty/error states must be
   graceful (backend may lag the frontend).
+
+---
+
+# Navrang Trade Portal — Night Desk Redesign (2026-11-24)
+
+> Supersedes the Meta-language section above for `TradePortal.{js,css}` only.
+> The ERP sections and every other page are untouched. Owner mandate: the
+> Meta-dark portal "looks AI-generated"; redesign the whole portal to the
+> reference dark trading-dashboard image (near-black green-tinted surfaces,
+> ONE lime accent, left sidebar, glowing hero area chart).
+
+## 1. Character
+
+Nocturnal, exact, quietly confident. The world is a night trading desk:
+one family, three Angel One accounts, read-only INR figures. Everything is
+quiet chrome except ONE rich moment — the family-net area chart on Overview.
+
+## 2. Tokens (all scoped under `.trade-portal`, CSS custom properties)
+
+Neutral ramp — near-black with the faintest green cast, never green paint:
+
+| Token | Value | Use |
+|---|---|---|
+| `--tp-deep` | `#0a0f0b` | deepest — sidebar, inputs |
+| `--tp-bg` | `#0d120e` | page canvas |
+| `--tp-panel` | `#121813` | card surface |
+| `--tp-panel-2` | `#161d17` | inset / hover |
+| `--tp-panel-3` | `#1a231b` | raised — active rows, user chat bubble |
+| `--tp-border` | `rgba(235,245,235,0.08)` | hairline |
+| `--tp-border-strong` | `rgba(235,245,235,0.14)` | control borders |
+| `--tp-text` | `#ecf2ec` | primary (~16:1) |
+| `--tp-dim` | `#a8b3a8` | secondary (~8.7:1) |
+| `--tp-faint` | `#7d887d` | muted (~5:1, AA floor kept) |
+
+ONE accent: lime `#c9f24f` with dark ink `#101505` on it (~13:1, AA).
+Used ONLY on: the Refresh-all primary button, the active nav indicator, and
+the hero chart line/fill/texture. Semantic colours: pos `#4cc38a`,
+neg `#ec5d62` (toned from #e5484d to keep ≥4.5:1 on panels), amber `#d9a13c`.
+No purple, no gradient text, no chrome glows, no uppercase tracked labels.
+
+Type: labels 12, dense 13, body 14, titles 16, stat figures 28 (w500),
+hero figure 32 (w500). All figures `.tp-num` = tabular-nums monospace.
+Spacing on a 4px grid. Geometry: cards/panels radius 14, controls 10,
+nested surfaces = outer − padding (min 4). 44px touch targets,
+focus-visible outlines, aria labels preserved.
+
+## 3. Layout
+
+- Left sidebar 240px (sticky, deepest surface): brand mark (three bullion
+  bars = three family accounts), 8 nav rows 36px with lucide 16px icons
+  (stroke 1.5), alert count pill, then clock + market session chips +
+  Back-to-ERP link + read-only note pinned at the foot.
+- Top bar 60px: compact Net / Day P&L / Holdings stat chips (neg-coloured
+  when negative) + the single lime "Refresh all" button.
+- Content fluid, max 1560, padding 24–32. Mobile (≤900px): sidebar becomes
+  a sticky horizontal scroll pill nav (44px pills), sidebar foot hidden.
+
+## 4. The rich moment: hero family-net chart (Overview)
+
+Pure SVG (no chart library), 1000×300 viewBox stretched to ~300px, reusing
+`sparklinePoints` geometry so behaviour matches the small sparklines.
+Lime line (2px non-scaling), lime-to-transparent area fill, quiet
+vertical-bar texture (one bar per snapshot, lime @ 7% alpha), soft green
+radial glow behind the plot ONLY (`.tp-hero::before`). Left axis labels +
+bottom IST time range; hover gives a dashed crosshair and a floating
+value/time tooltip. Data: one silent `GET /angel-trade/history` fetch when
+accounts first exist; family net = `historySeries(snapshots, 'net')`
+(same-cycle accounts summed, 30s epoch buckets). Empty state stays calm.
+Everything else (history sparklines) uses quiet neutral lines; P&L series
+take the semantic tone of their latest value.
+
+## 5. Data completeness (2026-11-24, owner request)
+
+- Positions: Buy/Sell avg = `positionAvg(row, [buyavgprice, cfbuyavgprice])`
+  — first NON-ZERO across primary then carryforward field (MCX CARRYFORWARD
+  reports "0.0" primaries); all-zero renders "—", never a misleading ₹0.
+  Added LTP, Expiry (`expirydate`), Lot (`lotsize`), producttype tag.
+- Holdings: added P&L % (`pctText(pnlpercentage)`), T1 qty (only when
+  non-zero), current Value (qty × ltp).
+- Account cards: expandable "Funds detail" (`<details class="tp-funds">`)
+  showing availablecash, net, utiliseddebits, utilisedpayout, collateral,
+  m2munrealized, m2mrealized, availablelimitmargin, availableintradaypayin.
+  Full funds only exist in `GET /angel-one/accounts/{id}` — the block offers
+  a Load button reusing `loadDetails` when the detail payload is absent.
+  `availablecash`/`net`/`availablelimitmargin` negatives (shortfalls) are
+  neg-coloured (`NEGATIVE_FUNDS_FIELDS`).
+- Negative net/cash (e.g. Krish −₹49,467) is neg-coloured everywhere:
+  top-bar chips, hero figure, card kv.
+- `snapshot.errors` per-section map → warning chip naming the failed
+  sections ("funds fetch failed"), via `snapshotErrorSections`.
+
+## 6. Contracts (unchanged)
+
+All exported helpers keep exact signatures/behaviour; new pure exports:
+`positionAvg`, `pctText`, `snapshotErrorSections`, `FUNDS_FIELDS`,
+`NEGATIVE_FUNDS_FIELDS`. API calls identical (`/angel-trade/overview`,
+`/angel-one/accounts/{id}`, `/angel-trade/history?account_id=`,
+macro-compare, AI endpoints). Tab keys unchanged. `tp-*` class names kept
+where tests assert them. Read-only broker — no order-placement affordance.
