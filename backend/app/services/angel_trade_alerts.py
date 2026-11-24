@@ -225,6 +225,7 @@ async def process_alerts(accounts_with_snapshots: list, rules: Optional[dict] = 
                     **alert,
                     "created_at": get_ist_now_isoformat(),
                     "created_at_epoch": time.time(),
+                    "delivery": None,
                 }
                 # Upsert on dedupe_key: the newest alert replaces the old one
                 # so the feed shows the latest state, not a growing pile.
@@ -232,10 +233,16 @@ async def process_alerts(accounts_with_snapshots: list, rules: Optional[dict] = 
                     {"dedupe_key": key},
                     {"$set": doc, "$setOnInsert": {"_id": uuid.uuid4().hex}},
                     upsert=True)
-                await notify_admins(
+                delivery = await notify_admins(
                     alert["title"], alert["body"], url="/trade",
                     ntype="angel_trade", tag=key,
                 )
+                if isinstance(delivery, dict):
+                    await getattr(_db(), ALERTS_COLLECTION).update_one(
+                        {"dedupe_key": key}, {"$set": {"delivery": delivery}})
+                    if not delivery.get("push_accepted"):
+                        logger.warning("[AngelTrade] no push service accepted alert %s (admins=%s, in_app=%s)",
+                                       key, delivery.get("admins", 0), delivery.get("in_app", 0))
                 fired += 1
             except Exception as exc:
                 logger.warning("[AngelTrade] alert delivery failed (%s): %s", key, exc)

@@ -40,21 +40,24 @@ async def create_notification(user_id: str, title: str, body: str = "",
 
 
 async def notify_user(user_id: str, title: str, body: str = "",
-                      url: str = "/", ntype: str = "general", tag: str = "") -> None:
-    """Create the in-app record and fire a web-push. Never raises."""
+                      url: str = "/", ntype: str = "general", tag: str = "") -> dict:
+    """Create an in-app record and attempt web-push, reporting separate counts."""
+    result = {"in_app": 0, "push_accepted": 0}
     try:
-        await create_notification(user_id, title, body, url, ntype)
+        result["in_app"] = int(await create_notification(user_id, title, body, url, ntype))
     except Exception as e:
         logging.warning(f"notify: in-app record failed: {e}")
     try:
-        await send_web_push_to_user(user_id, title, body, url=url, tag=tag or ntype)
+        result["push_accepted"] = await send_web_push_to_user(user_id, title, body, url=url, tag=tag or ntype)
     except Exception as e:
         logging.warning(f"notify: push failed: {e}")
+    return result
 
 
 async def notify_admins(title: str, body: str = "", url: str = "/",
-                        ntype: str = "general", tag: str = "") -> None:
-    """Notify every active admin (in-app feed + push). Best-effort, never raises."""
+                        ntype: str = "general", tag: str = "") -> dict:
+    """Notify active admins, reporting in-app inserts and push-service accepts."""
+    result = {"admins": 0, "in_app": 0, "push_accepted": 0}
     try:
         # Legacy admin rows carry is_active = null (missing), not True. Filtering
         # on True silently notified nobody: every approval request landed with no
@@ -62,10 +65,14 @@ async def notify_admins(title: str, body: str = "", url: str = "/",
         admins = await database.db.users.find(
             {"role": "admin", "is_active": {"$ne": False}, "deleted_at": None}, {"id": 1}
         ).to_list(length=50)
+        result["admins"] = len(admins)
         for admin in admins:
-            await notify_user(admin.get("id"), title, body, url, ntype, tag)
+            delivery = await notify_user(admin.get("id"), title, body, url, ntype, tag)
+            result["in_app"] += delivery["in_app"]
+            result["push_accepted"] += delivery["push_accepted"]
     except Exception as e:
         logging.warning(f"notify_admins failed: {e}")
+    return result
 
 
 async def notify_username(username: str, title: str, body: str = "", url: str = "/",

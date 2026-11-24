@@ -116,6 +116,7 @@ def env(monkeypatch):
 
     async def fake_notify(title, body="", url="/", ntype="general", tag=""):
         sent.append({"title": title, "body": body, "url": url, "tag": tag})
+        return {"admins": 1, "in_app": 1, "push_accepted": 0}
 
     import app.utils.notify as notify_mod
     monkeypatch.setattr(notify_mod, "notify_admins", fake_notify)
@@ -217,6 +218,8 @@ def test_process_alerts_fires_then_dedupes(env):
     assert first == {"fired": 1, "deduped": 0}
     assert len(env.sent) == 1
     assert env.sent[0]["url"] == "/trade"
+    stored = next(iter(env.alerts.docs.values()))
+    assert stored["delivery"] == {"admins": 1, "in_app": 1, "push_accepted": 0}
     second = run(alerts.process_alerts(entries, rules()))
     assert second == {"fired": 0, "deduped": 1}
     assert len(env.sent) == 1
