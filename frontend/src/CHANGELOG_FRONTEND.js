@@ -1204,6 +1204,33 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.17.0',
+    date: '2026-11-24',
+    title: 'Godview ↔ Trade: both directions live, alerts proven on your devices',
+    changes: [
+      {
+        emoji: '\ud83d\udd01',
+        what: 'The globe and the trading desk now talk both ways — deployed and verified',
+        eli5: 'Before, the world map could only whisper to the trade AI. Now it is a real two-way street: the trade agent pulls live world signals from Godview every watch cycle, and the Godview Trade panel reads your real portfolio back from the ERP. Both directions were tested on the live server with real data — not a link, not a mock-up.',
+      },
+      {
+        emoji: '\ud83d\udd14',
+        what: 'Alerts actually reach you — 16 of your devices accepted a live test push',
+        eli5: 'We sent a real notification through the exact pipe the AI watch uses, and every one of your 16 registered browsers/phones accepted it. The bell feed also holds the real margin and day-loss alerts the agent fired today. If a rule trips, you will hear about it.',
+      },
+      {
+        emoji: '\ud83e\udde0',
+        what: 'Fixed: the AI watch sometimes thought but said nothing',
+        eli5: 'The AI does its thinking in a hidden scratchpad before it writes the answer. The scratchpad was bigger than the space we gave it, so the answer came back empty. We gave it real room to think — verified with 65 passing tests before deploying.',
+      },
+      {
+        emoji: '\ud83d\udeaa',
+        what: 'Godview gets one guarded front door (admin login required)',
+        eli5: 'The globe now has a proper entrance on the private server address. Every visitor is checked against your ERP admin login first — no login, no globe. The dangerous back rooms (the agent bridge and the key panel) stay locked and are never exposed. Works today from your Tailscale-connected devices; opening it to the whole internet needs one switch flipped in the Oracle cloud firewall (port 8443).',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
