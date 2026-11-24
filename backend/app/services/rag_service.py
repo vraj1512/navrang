@@ -1155,7 +1155,7 @@ async def _structured_search(intent: dict, firm_id: str, top_k: int) -> list:
     if col == "settlements":
         return await _structured_search_settlements(intent, top_k)
     if col == "advances":
-        return await _structured_search_advances(intent, top_k)
+        return await _structured_search_advances(intent, firm_id, top_k)
     return await _structured_search_invoices(intent, firm_id, top_k)
 
 
@@ -1314,15 +1314,20 @@ async def _structured_search_settlements(intent: dict, top_k: int) -> list:
         return []
 
 
-async def _structured_search_advances(intent: dict, top_k: int) -> list:
+async def _structured_search_advances(intent: dict, firm_id: str, top_k: int) -> list:
     """
-    Advances are cross-firm by owner design — no firm_id filter applied here.
-    (An advance created under one firm can be used in the other.)
+    Advances are cross-firm for *usage* by owner design, but reads follow the
+    session firm: NJ (and legacy untagged) only for NJ, everything for the
+    IE1 owner-wide view and token-gated BOTH. An unscoped search fed IE1
+    advance amounts and customers into NJ AI answers.
     """
     db = get_database()
     if db is None:
         return []
     conds: list = []
+    if firm_id not in ("BOTH", "IE1"):
+        conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},
+                               {"firm_id": {"$exists": False}}]})
     if intent.get("adv_status"):
         conds.append({"status": intent["adv_status"]})
     if intent.get("date_from") or intent.get("date_to"):
@@ -1990,7 +1995,10 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
             base = {"$and": [base] + firm_filter}
 
         today_count = await db.invoices.count_documents({**base, "created_at": {"$gte": today}})
-        active_adv = await db.advances.count_documents({"status": "Active"})
+        adv_query: dict = {"status": "Active"}
+        if firm_filter:
+            adv_query = {"$and": [adv_query] + firm_filter}
+        active_adv = await db.advances.count_documents(adv_query)
         bal_due = await db.invoices.count_documents({**base, "balance_due": {"$gt": 0}, "status": "Finalized"})
 
         prompt = (
