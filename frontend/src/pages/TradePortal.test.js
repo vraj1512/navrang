@@ -17,9 +17,13 @@ jest.mock('../utils/api', () => ({
 }));
 jest.mock('./TradePortal.css', () => ({}), { virtual: true });
 
-import {
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { get, post } from '../utils/api';
+import TradePortal, {
   inr, pnlClass, isMcx, marketStatus, istParts, formatChatError,
   sanitizeChatHistory, loginHealth, severityClass, collectInstruments, latestBrief,
+  signalForSymbol,
 } from './TradePortal';
 
 // Build a Date at a specific IST wall-clock time (IST = UTC+5:30, no DST).
@@ -236,4 +240,166 @@ test('latestBrief picks the newest brief of the requested kind', () => {
   expect(latestBrief(briefs, 'closing').brief).toBe('close');
   expect(latestBrief(briefs, 'other')).toBeNull();
   expect(latestBrief(null, 'morning')).toBeNull();
+});
+
+describe('signalForSymbol (world links map symbols to signals)', () => {
+  const links = [
+    {
+      signal: { symbol: 'XAU', headline: 'Gold rallies on rate-cut bets', severity: 'high' },
+      exposed: [{ symbol: 'GOLD', market_value: 100, accounts: ['Vraj main'] }],
+      covered: true,
+    },
+  ];
+  test('finds the signal covering an exposed symbol', () => {
+    expect(signalForSymbol('GOLD', links).headline).toBe('Gold rallies on rate-cut bets');
+  });
+  test('uncovered symbols and bad input return null', () => {
+    expect(signalForSymbol('ZINC', links)).toBeNull();
+    expect(signalForSymbol('GOLD', null)).toBeNull();
+    expect(signalForSymbol('GOLD', [null, {}])).toBeNull();
+  });
+});
+
+describe('World tab', () => {
+  let container;
+  let root;
+
+  const GOLD_SIGNAL = {
+    symbol: 'XAU', kind: 'bullion', headline: 'Gold rallies on rate-cut bets',
+    metric: 'XAU +1.8% d/d', severity: 'high', url: 'https://example.com/gold',
+  };
+  const WORLD_DATA = {
+    macro: {
+      source: 'gev', received_at: '2026-11-24T09:00:00+05:30',
+      signals: [GOLD_SIGNAL], note: 'Feed note',
+    },
+    exposure: [
+      { symbol: 'GOLD', kind: 'commodity', market_value: 1234567, unrealised: 1500, accounts: ['Vraj main'], positions: 2, holdings: 1 },
+      { symbol: 'ZINC', kind: 'commodity', market_value: 500, unrealised: -200, accounts: ['Mummy'], positions: 1, holdings: 0 },
+    ],
+    links: [{ signal: GOLD_SIGNAL, exposed: [{ symbol: 'GOLD', market_value: 1234567, accounts: ['Vraj main'] }], covered: true }],
+    uncovered_symbols: ['ZINC'],
+    generated_at: '2026-11-24T09:05:00+05:30',
+  };
+
+  const findButton = (label) => Array.from(container.querySelectorAll('button'))
+    .find((b) => b.textContent.trim() === label);
+
+  const openWorld = async () => {
+    await act(async () => {
+      findButton('World').click();
+      await Promise.resolve();
+    });
+  };
+
+  beforeAll(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  afterAll(() => {
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    get.mockImplementation((url) => {
+      if (url === '/angel-trade/overview') {
+        return Promise.resolve({ data: { portfolio: { accounts: [], totals: {} }, alerts: [], briefs: [], rules: {} } });
+      }
+      if (url === '/angel-trade/macro-compare') return Promise.resolve({ data: WORLD_DATA });
+      return Promise.resolve({ data: {} });
+    });
+    post.mockResolvedValue({ data: {} });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    get.mockReset();
+    post.mockReset();
+  });
+
+  test('World tab sits after Equity and fetches macro-compare only when opened', async () => {
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    const tabLabels = Array.from(container.querySelectorAll('.tp-tab')).map((b) => b.textContent.trim());
+    expect(tabLabels.indexOf('World')).toBe(tabLabels.indexOf('Equity') + 1);
+    expect(get).not.toHaveBeenCalledWith('/angel-trade/macro-compare', expect.anything());
+
+    await openWorld();
+    expect(get).toHaveBeenCalledWith('/angel-trade/macro-compare', { timeout: 20000 });
+
+    // Signal card: severity stripe, badge, headline, metric, source link.
+    const card = container.querySelector('.tp-world-card');
+    expect(card.className).toContain('sev-high');
+    expect(card.textContent).toContain('Gold rallies on rate-cut bets');
+    expect(card.textContent).toContain('XAU +1.8% d/d');
+    expect(card.textContent).toContain('gev');
+    expect(card.querySelector('.tp-world-symbol').textContent).toBe('XAU');
+    const link = card.querySelector('a[href="https://example.com/gold"]');
+    expect(link).toBeTruthy();
+
+    // Exposure table: INR values, coloured P&L, matched vs unmatched signals.
+    const panel = container.querySelector('.tp-world-exposure');
+    expect(panel.textContent).toContain('Your exposure vs world');
+    expect(panel.textContent).toContain(inr(1234567));
+    expect(panel.textContent).toContain('Vraj main');
+    expect(panel.querySelectorAll('.tp-pos')).toHaveLength(1);
+    expect(panel.querySelectorAll('.tp-neg')).toHaveLength(1);
+    expect(panel.textContent).toContain('No world signal');
+    expect(panel.textContent).toContain('ZINC');
+  });
+
+  test('null macro shows the friendly empty state and watch-run refetch', async () => {
+    const nullMacro = { ...WORLD_DATA, macro: null, links: [], uncovered_symbols: ['GOLD', 'ZINC'] };
+    get.mockImplementation((url) => {
+      if (url === '/angel-trade/overview') {
+        return Promise.resolve({ data: { portfolio: { accounts: [], totals: {} }, alerts: [], briefs: [], rules: {} } });
+      }
+      if (url === '/angel-trade/macro-compare') return Promise.resolve({ data: nullMacro });
+      return Promise.resolve({ data: {} });
+    });
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    await openWorld();
+
+    expect(container.textContent).toContain('World feeds not fetched yet');
+    expect(container.querySelector('.tp-world-card')).toBeNull();
+
+    // After the watch cycle fills the feeds, the refetch shows signals.
+    get.mockImplementation((url) => {
+      if (url === '/angel-trade/overview') {
+        return Promise.resolve({ data: { portfolio: { accounts: [], totals: {} }, alerts: [], briefs: [], rules: {} } });
+      }
+      if (url === '/angel-trade/macro-compare') return Promise.resolve({ data: WORLD_DATA });
+      return Promise.resolve({ data: {} });
+    });
+    await act(async () => {
+      findButton('Fetch world feeds now').click();
+      await Promise.resolve();
+    });
+    expect(post).toHaveBeenCalledWith('/angel-trade/watch/run', {}, { timeout: 180000 });
+    expect(get.mock.calls.filter(([url]) => url === '/angel-trade/macro-compare')).toHaveLength(2);
+    expect(container.textContent).toContain('Gold rallies on rate-cut bets');
+    expect(container.textContent).not.toContain('World feeds not fetched yet');
+  });
+
+  test('Refresh button refetches macro-compare', async () => {
+    await act(async () => {
+      root.render(<TradePortal />);
+      await Promise.resolve();
+    });
+    await openWorld();
+    await act(async () => {
+      findButton('Refresh').click();
+      await Promise.resolve();
+    });
+    expect(get.mock.calls.filter(([url]) => url === '/angel-trade/macro-compare')).toHaveLength(2);
+  });
 });

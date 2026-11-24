@@ -1160,6 +1160,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.15.0',
+    date: '2026-11-24',
+    title: 'Navrang Trade: World Tab — your book vs the world, plus one-agent manager setup',
+    changes: [
+      {
+        emoji: '\ud83c\udf0d',
+        what: 'New World tab in /trade: your holdings vs world signals, side by side',
+        eli5: 'Until now the world signals only whispered to the AI. Now you can see them yourself: a World tab shows every world signal (quakes near copper mines, Gulf tension for oil, tanker traffic) as a card, and below it a table of what the family actually holds \u2014 gold, crude, shares \u2014 with which accounts hold it, what it\u2019s worth, and which world headline touches it. Anything you hold with no world news says "No world signal" honestly instead of making something up.',
+      },
+      {
+        emoji: '\ud83e\uddee',
+        what: 'Both sides compared: MCX commodities AND shares',
+        eli5: 'The compare covers the whole family book: commodities are grouped by type (all GOLDM contracts across all accounts become one "GOLDM" row) and shares are listed by name. The AI manager\u2019s rules now say: when asked to review, always cover both \u2014 join world signals to actual holdings for commodities, and judge shares from their own numbers.',
+      },
+      {
+        emoji: '\ud83e\udd16',
+        what: 'One meta-agent can now manage the whole stack \u2014 setup guides included',
+        eli5: 'New step-by-step guides: pick ONE outside helper (Hermes, pi or openclaw) to watch everything 24x7 and message you, and a plain-English guide to link each family Angel One account one by one \u2014 including exactly what to fill in SmartAPI\u2019s "Add App" form. The helper still gets zero broker passwords and can never trade.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
