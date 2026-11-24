@@ -1,17 +1,30 @@
 # Hosting /trade on the web — deploy plan
 
-Status 2026-11-24 (VERIFIED): production VPS `~/navrang` is at `b0ad6b5e`
-and does NOT contain the trade portal (v2.13.0), GEV bridge (v2.14.0) or
-World tab (v2.15.0). Local main is 34 commits ahead.
+**DEPLOYED 2026-11-24 09:09 UTC (VERIFIED).** Production VPS `~/navrang`
+fast-forwarded `b0ad6b5e → d115e9ea` via git bundle over SSH (GitHub auth
+was expired on both machines; refresh it when convenient —
+`gh auth login` locally + fresh PAT in VPS `~/.git-credentials`).
+VPS "dirty" zb_* edits were byte-identical to incoming commits (backups
+in VPS `/tmp/zb-dirty-20261124-090405.patch`), so nothing was lost.
+Backend/frontend images rebuilt; `up -d` only (no down, no volume ops).
+Verified after: `/health` 200, `nj.zexus.co/trade` 200 serving the new
+bundle (World tab strings present in lazy chunk), `macro-compare` 401
+unauthenticated (admin-only as designed), scheduler registered
+angel_one_refresh / angel_trade_watch / angel_trade_brief jobs,
+TRADE_AI_* env present in backend + scheduler containers, zero
+tracebacks in backend logs. MongoDB/Redis untouched (Up 4 weeks).
+No angel_* collections existed before deploy; none migrated.
 
 **Owner decision 2026-11-24: the whole trade stack lives ONLY on
 `https://nj.zexus.co` (private ERP domain), NOT on the public jewellery
 site.** Nginx already routes nj.zexus.co → the same frontend (3000) and
-backend (8000), so no server config change is needed. The frontend
+backend (8000), so no server config change was needed. The frontend
 `/trade` route hard-redirects public-site hosts to nj.zexus.co
-(`TradePortalGate` in App.js).
+(`TradePortalGate` in App.js). Note: the public site is a separate Astro
+app, so `navrangjewellers.co.in/trade` is simply 404 there — the
+family portal is not reachable from the public domain at all.
 
-## Blockers before deploy
+## Blockers (historical, resolved by bundle deploy)
 
 1. **GitHub auth expired on BOTH machines.** `git ls-remote origin`
    fails locally ("Repository not found" — token can't see
@@ -25,7 +38,7 @@ backend (8000), so no server config change is needed. The frontend
 3. Owner go-ahead for the production deploy itself (root rule: deploys
    only when explicitly asked).
 
-## Deploy steps (once unblocked, ~10 min, no data risk)
+## Deploy steps (reference for future releases)
 
 ```bash
 # on the VPS (ssh ubuntu@100.91.16.60, key ~/Downloads/ssh-key-2026-03-22.key)
