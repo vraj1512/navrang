@@ -10,9 +10,10 @@ describe('supplier settlement amount rules', () => {
     expect(getSettlementAmountError('fine_metal', 15, balance)).toBe('');
   });
 
-  test('keeps rate-cut and money overshoots blocked', () => {
+  test('keeps rate-cut overshoots blocked but allows cash paid ahead', () => {
     expect(getSettlementAmountError('rate_cut', 15, balance)).toBe('Amount exceeds fine payable (10.000g)');
-    expect(getSettlementAmountError('money', 6000, balance)).toBe('Amount exceeds cash payable (₹5000.00)');
+    // Paying a supplier more cash than is owed records cash he now holds for us.
+    expect(getSettlementAmountError('money', 9610, balance)).toBe('');
   });
 
   test('rejects invalid amounts', () => {

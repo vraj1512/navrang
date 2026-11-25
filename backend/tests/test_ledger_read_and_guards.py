@@ -624,3 +624,57 @@ def test_the_put_merge_is_actually_in_the_router():
     source = pathlib.Path(__file__).resolve().parents[1] / "app/routers/jewellery.py"
     body = source.read_text()
     assert "_known_item_fields = set(JewelleryItem.model_fields.keys())" in body
+
+
+# ── owner decision 2026-11-25: cash paid ahead is business, not an error ─────
+
+def test_paying_a_supplier_more_cash_than_owed_records_an_advance(monkeypatch):
+    """Haydar was refused for ₹4,610 paid ahead. The surplus is cash he now
+    holds for us, so the ledger must report a negative cash payable instead of
+    the write being blocked."""
+    from app.routers import ledger as router_module
+    from app import database
+
+    collections = {
+        "suppliers": _collection([{"id": "sup-h", "name": "Haydarbhai Nang"}]),
+        "jewellery_entries": _collection(
+            [
+                {
+                    "id": "entry-h",
+                    "entry_date": "2026-11-20",
+                    "status": "approved",
+                    "items": [{"supplier_id": "sup-h", "fine_payable": 0, "extra_charges": 0}],
+                }
+            ]
+        ),
+        "settlements": _collection(
+            [
+                {
+                    "id": "set-h",
+                    "supplier_id": "sup-h",
+                    "settlement_date": "2026-11-24",
+                    "settlement_type": "money",
+                    "amount": 4610.0,
+                    "cash_paid": 4610.0,
+                    "deleted_at": None,
+                }
+            ]
+        ),
+        "supplier_returns": _collection([]),
+    }
+
+    monkeypatch.setattr(database, "db", FakeDB(collections))
+    monkeypatch.setattr(router_module, "verify_firm_access", lambda firm, request: "NJ")
+
+    from app.routers.ledger import get_supplier_ledger
+
+    result = asyncio.run(
+        get_supplier_ledger(
+            "sup-h",
+            request=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+            firm_id="NJ",
+            _=None,
+        )
+    )
+    # 0 owed, 4,610 paid -> the supplier holds 4,610 of our cash
+    assert result["total_cash_pending"] == pytest.approx(-4610.0, abs=1e-9)

@@ -521,8 +521,8 @@ const SettlementForm = () => {
                         <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">{balance.fine.toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">₹{balance.cash.toFixed(2)}</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">{balance.cash < 0 ? 'Advance With Supplier:' : 'Cash Payable:'}</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">₹{Math.abs(balance.cash).toFixed(2)}</p>
                       </div>
                     </div>
                   </div>
@@ -684,8 +684,8 @@ const SettlementForm = () => {
                         <p className="text-3xl font-bold text-[hsl(var(--success))]">{newBalance.newFine.toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[hsl(var(--success))] mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-[hsl(var(--success))]">₹{newBalance.newCash.toFixed(2)}</p>
+                        <p className="text-[hsl(var(--success))] mb-2 text-sm">{newBalance.newCash < 0 ? 'Advance With Supplier:' : 'Cash Payable:'}</p>
+                        <p className="text-3xl font-bold text-[hsl(var(--success))]">₹{Math.abs(newBalance.newCash).toFixed(2)}</p>
                       </div>
                     </div>
 
