@@ -9,9 +9,10 @@ export function moneyToFineRate(cashPaid, fineGrams) {
 export function getSettlementAmountError(settlementType, enteredAmount, currentBalance, cashPaid) {
   const entered = Number(enteredAmount);
   if (!Number.isFinite(entered) || entered <= 0) return 'Please enter a valid amount';
-  if (settlementType === 'money' && entered > currentBalance.cash) {
-    return `Amount exceeds cash payable (₹${currentBalance.cash.toFixed(2)})`;
-  }
+  // Money may intentionally exceed the cash payable: paying a supplier more
+  // than is owed records the surplus as cash he now holds for us (a negative
+  // cash payable), exactly like over-delivered fine metal. Owner decision
+  // 2026-11-25 (Haydar: paid ₹4,610 extra and it was refused).
   // Fine metal may intentionally exceed payable and become supplier-held advance metal.
   if (settlementType === 'rate_cut' && entered > currentBalance.fine) {
     return `Amount exceeds fine payable (${currentBalance.fine.toFixed(3)}g)`;
