@@ -628,3 +628,97 @@ def test_settle_defaults_a_legacy_advance_without_a_firm_to_nj(monkeypatch):
     asyncio.run(advance.use_advance("advance-1", body(), request, user))
 
     assert db.invoices.document["advance_breakdown"][0]["firm_id"] == "NJ"
+
+
+# ── Adding more money to an existing advance (top-up) ────────────────────────
+#
+# The owner keeps ONE advance per customer and adds new deposits as they
+# arrive. The combined total grows, money already used stays accounted for,
+# and every deposit keeps its own date so receipts stay truthful.
+
+
+def topup_body(*, amount=250, key="advance-topup-0001", payment_date="2026-12-01", method="Cash", firm_id=None):
+    return advance.AdvanceTopUpRequest(
+        amount=amount,
+        payment_date=payment_date,
+        payment_method=method,
+        reference_number="UPI-2",
+        notes="More advance",
+        idempotency_key=key,
+        firm_id=firm_id,
+    )
+
+
+def install_topup(monkeypatch, advance_document=None, request_firm="NJ"):
+    advances = FakeCollection(advance_document or advance_doc())
+    monkeypatch.setattr(advance.database, "db", SimpleNamespace(advances=advances))
+    monkeypatch.setattr(advance, "create_audit_log", AsyncMock())
+    monkeypatch.setattr(advance, "verify_firm_access", lambda firm_id, _request: firm_id)
+    request = SimpleNamespace(query_params={"firm_id": request_firm}, headers={})
+    user = {"id": "admin-1", "username": "VRJA"}
+    return advances, request, user
+
+
+def test_topup_adds_to_total_and_keeps_used_money(monkeypatch):
+    document = advance_doc(remaining=400)
+    document["used_amount"] = 100
+    advances, request, user = install_topup(monkeypatch, document)
+
+    result = asyncio.run(advance.top_up_advance("advance-1", topup_body(amount=250), request, user))
+
+    assert result["amount"] == 750          # 500 original + 250 added
+    assert result["remaining_amount"] == 650  # money already used stays used
+    assert result["used_amount"] == 100
+    assert result["status"] == "Active"
+    assert len(result["topup_records"]) == 1
+    record = result["topup_records"][0]
+    assert record["amount"] == 250
+    assert record["payment_date"] == "2026-12-01"
+    assert record["payment_method"] == "Cash"
+    assert record["idempotency_key"] == "advance-topup-0001"
+    assert advances.document["amount"] == 750
+
+
+def test_topup_retry_reports_the_money_as_already_added(monkeypatch):
+    advances, request, user = install_topup(monkeypatch)
+
+    first = asyncio.run(advance.top_up_advance("advance-1", topup_body(amount=250), request, user))
+    replay = asyncio.run(advance.top_up_advance("advance-1", topup_body(amount=250), request, user))
+
+    assert replay["amount"] == first["amount"] == 750
+    assert len(replay["topup_records"]) == 1
+    assert len(advances.document["topup_records"]) == 1
+
+
+def test_topup_retry_key_rejects_a_different_amount(monkeypatch):
+    advances, request, user = install_topup(monkeypatch)
+    asyncio.run(advance.top_up_advance("advance-1", topup_body(amount=250), request, user))
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.top_up_advance("advance-1", topup_body(amount=300), request, user))
+
+    assert exc_info.value.status_code == 409
+    assert advances.document["amount"] == 750
+
+
+def test_topup_rejects_a_non_active_advance(monkeypatch):
+    document = advance_doc()
+    document["status"] = "Used"
+    advances, request, user = install_topup(monkeypatch, document)
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.top_up_advance("advance-1", topup_body(), request, user))
+
+    assert exc_info.value.status_code == 400
+    assert "Only an active advance" in exc_info.value.detail
+    assert advances.document["amount"] == 500
+
+
+def test_topup_cannot_reach_another_firms_advance(monkeypatch):
+    advances, request, user = install_topup(monkeypatch, advance_doc(firm_id="NJ"), request_firm="IE1")
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.top_up_advance("advance-1", topup_body(firm_id="IE1"), request, user))
+
+    assert exc_info.value.status_code == 404
+    assert advances.document["amount"] == 500

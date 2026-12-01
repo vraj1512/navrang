@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { get, post } from '../utils/api';
+import { generateVoucherImage } from '../utils/voucherGenerator';
 import AdvanceMoney from './AdvanceMoney';
 
 
@@ -125,6 +126,9 @@ describe('AdvanceMoney creation safety', () => {
       saveButton.click();
       await Promise.resolve();
     });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
 
     expect(post).toHaveBeenCalledTimes(2);
     const firstPayload = post.mock.calls[0][1];
@@ -133,6 +137,58 @@ describe('AdvanceMoney creation safety', () => {
     expect(firstPayload.payment_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(firstPayload.idempotency_key).toBeTruthy();
     expect(retryPayload.idempotency_key).toBe(firstPayload.idempotency_key);
-    expect(document.body.textContent).toContain('Advance Receipt Ready');
+    expect(generateVoucherImage).toHaveBeenCalled();
+  });
+
+  test('adds more money to an existing advance instead of creating a second one', async () => {
+    get.mockImplementation((url) => {
+      if (url.startsWith('/advances')) {
+        return Promise.resolve({
+          data: {
+            items: [{
+              id: 'adv-advance-1',
+              customer_name: 'Harif',
+              amount: 2000000,
+              remaining_amount: 2000000,
+              used_amount: 0,
+              status: 'Active',
+              payment_date: '2026-11-30',
+              payment_method: 'Cash',
+              topup_records: [],
+            }],
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    post.mockResolvedValueOnce({ data: { id: 'adv-advance-1', amount: 4500000, remaining_amount: 4500000 } });
+
+    await act(async () => {
+      root.render(<AdvanceMoney />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    const addMoney = Array.from(container.querySelectorAll('button'))
+      .find(button => button.textContent.includes('Add Money'));
+    expect(addMoney).toBeTruthy();
+    await act(async () => addMoney.click());
+
+    const amountInput = container.querySelector('input[placeholder="2500000"]');
+    await act(async () => changeInput(amountInput, '2500000'));
+    const confirmButton = Array.from(container.querySelectorAll('button'))
+      .find(button => button.textContent.startsWith('Add ₹'));
+    expect(confirmButton).toBeTruthy();
+
+    await act(async () => {
+      confirmButton.click();
+      await Promise.resolve();
+    });
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const [url, payload] = post.mock.calls[0];
+    expect(url).toBe('/advances/adv-advance-1/topup');
+    expect(payload.amount).toBe(2500000);
+    expect(payload.payment_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(payload.idempotency_key).toBeTruthy();
   });
 });

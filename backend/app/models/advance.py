@@ -33,6 +33,9 @@ class AdvanceEntry(BaseModel):
     used_in_invoices: List[str] = []  # list of invoice IDs where advance was used
     used_amount: float = 0.0
     remaining_amount: float = 0.0  # auto-calculated
+    # Additional deposits added later against the same advance (top-ups).
+    # Each record keeps its own amount/date/method so every receipt stays true.
+    topup_records: List[dict] = []
     idempotency_key: Optional[str] = None  # client-supplied to dedupe network retries
     created_by: Optional[str] = None
     created_at: str = Field(default_factory=get_ist_now_isoformat)
