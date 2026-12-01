@@ -372,7 +372,7 @@ export default function WhatsAppContactDrawer({ phone, name, onClose, onSaved })
                     value={paste}
                     onChange={(e) => { setPaste(e.target.value); setResult(null); }}
                     rows={5}
-                    placeholder={'9429159819, Ramesh, vip | wholesale\n9123456789, Sita'}
+                    placeholder={'9429576022, Ramesh, vip | wholesale\n9123456789, Sita'}
                     className="w-full resize-y font-mono"
                     style={{ ...inputStyle, lineHeight: 1.4 }}
                   />
