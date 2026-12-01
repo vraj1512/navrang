@@ -51,6 +51,13 @@ export default function AdvanceMoney() {
   const [generatedReceipt, setGeneratedReceipt] = useState(null);
   const [receiptData, setReceiptData] = useState(null);
 
+  // Add money (top-up) state
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpTarget, setTopUpTarget] = useState(null);
+  const [topUpForm, setTopUpForm] = useState({ amount: '', payment_date: todayLocal(), payment_method: 'Cash', reference_number: '', notes: '' });
+  const [topUpSubmitting, setTopUpSubmitting] = useState(false);
+  const topUpKeyRef = useRef(null);
+
   // Use Advance modal state
   const [showUseModal, setShowUseModal] = useState(false);
   const [useTarget, setUseTarget] = useState(null);
@@ -181,6 +188,71 @@ export default function AdvanceMoney() {
     setUseInvoiceResults([]);
     useAdvanceKeyRef.current = newIdempotencyKey('advance-use');
     setShowUseModal(true);
+  };
+
+  const openTopUp = (adv) => {
+    setTopUpTarget(adv);
+    setTopUpForm({ amount: '', payment_date: todayLocal(), payment_method: 'Cash', reference_number: '', notes: '' });
+    topUpKeyRef.current = newIdempotencyKey('advance-topup');
+    setShowTopUpModal(true);
+  };
+
+  const closeTopUp = () => {
+    setShowTopUpModal(false);
+    setTopUpTarget(null);
+    setTopUpForm({ amount: '', payment_date: todayLocal(), payment_method: 'Cash', reference_number: '', notes: '' });
+    topUpKeyRef.current = null;
+  };
+
+  const submitTopUp = async () => {
+    if (!topUpTarget) return;
+    const amount = parseFloat(topUpForm.amount);
+    if (isNaN(amount) || amount <= 0) return toast.error('Enter a valid amount');
+    if (!topUpForm.payment_date) return toast.error('Payment date required');
+    if (!topUpKeyRef.current) topUpKeyRef.current = newIdempotencyKey('advance-topup');
+
+    setTopUpSubmitting(true);
+    try {
+      const response = await post(`/advances/${topUpTarget.id}/topup`, {
+        amount,
+        payment_date: topUpForm.payment_date,
+        payment_method: topUpForm.payment_method,
+        reference_number: topUpForm.reference_number || undefined,
+        notes: topUpForm.notes || undefined,
+        firm_id: currentFirmId,
+        idempotency_key: topUpKeyRef.current,
+      });
+      const updated = response?.data || response;
+      const savedTarget = topUpTarget;
+      const depositNumber = (savedTarget.topup_records?.length || 0) + 2;
+      const voucherInfo = {
+        customerName: savedTarget.customer_name,
+        amountReceived: amount,
+        date: topUpForm.payment_date,
+        receiptNo: `ADV-${String(savedTarget.id).slice(0, 8).toUpperCase()}-${depositNumber}`,
+        paymentMethod: topUpForm.payment_method,
+        customerPhone: savedTarget.customer_phone || '',
+        remainingBalance: Number(updated?.remaining_amount ?? (remainingForAdvance(savedTarget) + amount)),
+        receiptTitle: 'ADVANCE ADDED',
+        balanceLabel: 'ADVANCE BALANCE:',
+        footerMessage: 'Thank you for adding to your advance!',
+      };
+      try {
+        const receiptImage = await generateVoucherImage(voucherInfo);
+        setGeneratedReceipt(receiptImage);
+        setReceiptData(voucherInfo);
+      } catch (receiptError) {
+        console.error('Advance top-up receipt generation failed:', receiptError);
+        toast.error('Money added, but the receipt image could not be generated');
+      }
+      toast.success('Advance updated');
+      closeTopUp();
+      fetchAdvances();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed to add money to this advance');
+    } finally {
+      setTopUpSubmitting(false);
+    }
   };
 
   const searchInvoicesForUse = async (q) => {
@@ -382,6 +454,7 @@ export default function AdvanceMoney() {
                     {new Date(`${adv.payment_date || String(adv.created_at).slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     {adv.payment_method && ` · ${adv.payment_method}`}
                     {adv.reference_number && ` · Ref: ${adv.reference_number}`}
+                    {(adv.topup_records?.length || 0) > 0 && ` · ${adv.topup_records.length + 1} deposits`}
                   </div>
                 </div>
                 <div className="text-right ml-3">
@@ -410,6 +483,11 @@ export default function AdvanceMoney() {
                 {adv.status === 'Active' && (
                   <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]">
                     <ArrowDownCircle size={12} /> Use
+                  </button>
+                )}
+                {adv.status === 'Active' && (
+                  <button onClick={() => openTopUp(adv)} className="flex items-center gap-1.5 border border-[hsl(var(--success)/0.35)] text-[hsl(var(--success))] font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-[hsl(var(--success)/0.08)]">
+                    <Plus size={12} /> Add Money
                   </button>
                 )}
                 {isAdmin && (
@@ -502,6 +580,101 @@ export default function AdvanceMoney() {
                 className="w-full bg-[#B58A3A] hover:bg-[#B58A3A] text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-50 transition-colors"
               >
                 {useSubmitting ? 'Processing...' : `Use ${useAmount ? fmt(parseFloat(useAmount)) : '₹0'}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Money (top-up) Modal */}
+      {showTopUpModal && topUpTarget && (
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center" onClick={closeTopUp}>
+          <div className="bg-card rounded-t-3xl md:rounded-card p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto shadow-card" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Add Money</h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">{topUpTarget.customer_name}</p>
+              </div>
+              <button onClick={closeTopUp} className="p-1 rounded-lg hover:bg-stone-100" aria-label="Close add money">
+                <X size={18} className="text-stone-500 dark:text-stone-400" />
+              </button>
+            </div>
+
+            <div className="bg-[hsl(var(--success)/0.08)] rounded-xl p-3 mb-4">
+              <div className="text-xs text-[hsl(var(--success))] font-medium">Current advance</div>
+              <div className="text-lg font-bold text-[hsl(var(--success))]">{fmt(topUpTarget.amount)}</div>
+              <div className="text-xs text-[hsl(var(--success))]">Remaining {fmt(remainingForAdvance(topUpTarget))}</div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Amount Received (₹) *</label>
+                <input
+                  type="number"
+                  value={topUpForm.amount}
+                  onChange={e => setTopUpForm({ ...topUpForm, amount: e.target.value })}
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="2500000"
+                  min="1"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Payment Date *</label>
+                <input
+                  type="date"
+                  value={topUpForm.payment_date}
+                  onChange={e => setTopUpForm({ ...topUpForm, payment_date: e.target.value })}
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Payment Method</label>
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHODS.map(m => (
+                    <button
+                      key={m}
+                      onClick={() => setTopUpForm({ ...topUpForm, payment_method: m })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        topUpForm.payment_method === m
+                          ? 'bg-[hsl(var(--success))] text-white border-[hsl(var(--success)/0.3)]'
+                          : 'bg-white text-stone-600 dark:text-stone-300 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Reference / Receipt #</label>
+                <input
+                  value={topUpForm.reference_number}
+                  onChange={e => setTopUpForm({ ...topUpForm, reference_number: e.target.value })}
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="Optional"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Note / Purpose</label>
+                <input
+                  value={topUpForm.notes}
+                  onChange={e => setTopUpForm({ ...topUpForm, notes: e.target.value })}
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="More advance received"
+                />
+              </div>
+
+              <button
+                onClick={submitTopUp}
+                disabled={topUpSubmitting}
+                className="w-full bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-50 transition-colors"
+              >
+                {topUpSubmitting ? 'Adding...' : `Add ${topUpForm.amount ? fmt(parseFloat(topUpForm.amount)) : '₹0'}`}
               </button>
             </div>
           </div>

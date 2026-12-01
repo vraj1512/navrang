@@ -1275,6 +1275,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.20.0',
+    date: '2026-12-01',
+    title: 'Advance money: add more to the same customer, one running total',
+    changes: [
+      {
+        emoji: '➕',
+        what: 'Add Money on an existing advance',
+        eli5: 'When a customer who already gave ₹20 lakh hands over ₹25 lakh more, open their advance and tap Add Money instead of creating a second entry. The card now says ₹45 lakh total, and the counter sees one clean balance instead of two. Like topping up the same deposit box instead of opening a new one next to it.',
+      },
+      {
+        emoji: '🧾',
+        what: 'Every deposit still gets its own dated receipt',
+        eli5: 'The old ₹20 lakh receipt is never rewritten. Each addition keeps its own date, amount and payment method, so the customer can be given a fresh receipt for today\'s ₹25 lakh, and the printed receipt lists every deposit line by line.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Money already used on bills stays accounted for',
+        eli5: 'If part of the advance was already spent on invoices, adding money does not "reset" it. Only the remaining balance grows, so the books never show more advance than the customer actually has.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

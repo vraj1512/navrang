@@ -21,7 +21,7 @@ from app.dependencies import (
     firm_scope_filter,
     session_firm,
 )
-from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
+from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus, PaymentMethod
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
 
@@ -35,6 +35,19 @@ class UseAdvanceRequest(BaseModel):
     idempotency_key: str = Field(..., min_length=8, max_length=255)
     # firm_id scopes advance lookup — NJ advance cannot be used for IE1 invoices
     firm_id: Optional[str] = None
+
+
+class AdvanceTopUpRequest(BaseModel):
+    """Additional money received against an existing advance."""
+
+    amount: float = Field(..., gt=0)
+    payment_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    payment_method: PaymentMethod = PaymentMethod.CASH
+    reference_number: Optional[str] = None
+    notes: Optional[str] = None
+    idempotency_key: str = Field(..., min_length=8, max_length=255)
+    firm_id: Optional[str] = None
+
 
 router = APIRouter(tags=["Advances"])
 
@@ -557,6 +570,141 @@ async def use_advance(
     return sanitize_doc(result)
 
 
+# ── Add More Money To An Existing Advance ────────────────────────────────────
+@router.post("/advances/{advance_id}/topup")
+async def top_up_advance(
+    advance_id: str,
+    body: AdvanceTopUpRequest,
+    request: Request,
+    current_user: dict = Depends(require_customer_finance_access),
+):
+    """Add another deposit to an existing advance, keeping one running total.
+
+    The original receipt is never rewritten: every additional deposit keeps its
+    own amount, date and method in ``topup_records``. ``amount`` becomes the
+    combined total and ``remaining_amount`` grows by the new deposit, so money
+    already used against invoices stays accounted for.
+    """
+    amount = round(float(body.amount), 2)
+    if not math.isfinite(amount) or amount <= 0:
+        raise HTTPException(status_code=400, detail="Top-up amount must be at least 0.01")
+    idempotency_key = body.idempotency_key.strip()
+    if len(idempotency_key) < 8:
+        raise HTTPException(status_code=400, detail="Retry key is too short")
+    firm_id = _resolve_advance_firm(request, body.firm_id)
+    if firm_id != "NJ":
+        firm_filter: dict = {"firm_id": firm_id}
+    else:
+        firm_filter = {
+            "$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]
+        }
+
+    advance = await database.db.advances.find_one({"id": advance_id, **firm_filter})
+    if not advance:
+        raise HTTPException(status_code=404, detail="Advance not found")
+
+    # Replaying the same request (network retry) reports the money as already added.
+    prior = next(
+        (
+            record for record in (advance.get("topup_records") or [])
+            if record.get("idempotency_key") == idempotency_key
+        ),
+        None,
+    )
+    if prior:
+        if abs(float(prior.get("amount", 0) or 0) - amount) < 0.005:
+            return sanitize_doc(advance)
+        raise HTTPException(
+            status_code=409,
+            detail="This retry key was already used for a different top-up amount",
+        )
+
+    if advance.get("status") != AdvanceStatus.ACTIVE.value:
+        raise HTTPException(status_code=400, detail="Only an active advance can receive more money")
+
+    payment_method = body.payment_method
+    if hasattr(payment_method, "value"):
+        payment_method = payment_method.value
+    payment_date = body.payment_date or get_ist_now_isoformat()[:10]
+    now = get_ist_now_isoformat()
+    record = {
+        "idempotency_key": idempotency_key,
+        "amount": amount,
+        "payment_date": payment_date,
+        "payment_method": str(payment_method),
+        "reference_number": (body.reference_number or "").strip() or None,
+        "notes": (body.notes or "").strip() or None,
+        "added_at": now,
+        "added_by": str(current_user.get("_id", current_user.get("id", "")) or ""),
+    }
+
+    observed_amount = advance.get("amount")
+    observed_remaining = advance.get("remaining_amount")
+    match: dict = {
+        "id": advance_id,
+        **firm_filter,
+        "status": AdvanceStatus.ACTIVE.value,
+        "topup_records.idempotency_key": {"$ne": idempotency_key},
+    }
+    if observed_amount is not None:
+        match["amount"] = observed_amount
+    if observed_remaining is None:
+        # Legacy document without a stored balance: rebuild it from amount - used.
+        legacy_used = float(advance.get("used_amount", 0) or 0)
+        update: dict = {
+            "$inc": {"amount": amount},
+            "$set": {
+                "remaining_amount": round(
+                    float(advance.get("amount", 0) or 0) + amount - legacy_used, 2
+                ),
+                "updated_at": now,
+            },
+            "$push": {"topup_records": record},
+        }
+    else:
+        match["remaining_amount"] = observed_remaining
+        update = {
+            "$inc": {"amount": amount, "remaining_amount": amount},
+            "$set": {"updated_at": now},
+            "$push": {"topup_records": record},
+        }
+
+    updated = await database.db.advances.find_one_and_update(
+        match,
+        update,
+        return_document=ReturnDocument.AFTER,
+    )
+    if not updated:
+        raise HTTPException(
+            status_code=409,
+            detail="Advance changed while adding money. Refresh and try again.",
+        )
+
+    try:
+        await create_audit_log(
+            action="topup",
+            resource_type="advance",
+            resource_id=advance_id,
+            user=current_user,
+            firm_id=updated.get("firm_id") or "NJ",
+            details={
+                "customer_id": updated.get("customer_id"),
+                "amount_added": amount,
+                "new_total": updated.get("amount"),
+                "remaining": updated.get("remaining_amount"),
+                "payment_date": payment_date,
+                "idempotency_key": idempotency_key,
+            },
+        )
+    except Exception as audit_err:
+        logging.warning("Advance top-up audit failed for %s: %s", advance_id, audit_err)
+    return sanitize_doc(updated)
+
+
 # ── Receipt PDF ──────────────────────────────────────────────────────────────
 @router.get("/advances/{advance_id}/receipt")
 async def advance_receipt_pdf(
@@ -627,6 +775,28 @@ async def advance_receipt_pdf(
         c.setFont("Helvetica", 10)
         c.drawString(margin + 120, y, str(value))
         y -= 18
+
+    topups = advance.get("topup_records") or []
+    if topups:
+        y -= 6
+        c.setFont("Helvetica-Bold", 10)
+        c.setFillColor(rl_colors.HexColor("#047857"))
+        c.drawString(margin, y, "Deposits:")
+        y -= 16
+        c.setFillColor(rl_colors.black)
+        c.setFont("Helvetica", 9)
+        topup_total = sum(float(item.get("amount", 0) or 0) for item in topups)
+        first_amount = round(float(advance.get("amount", 0) or 0) - topup_total, 2)
+        first_date = str(advance.get("payment_date") or advance.get("created_at", ""))[:10]
+        c.drawString(margin + 12, y, f"{first_date}  -  Rs. {first_amount:,.2f}")
+        y -= 14
+        for item in topups:
+            c.drawString(
+                margin + 12,
+                y,
+                f"{str(item.get('payment_date', ''))[:10]}  -  Rs. {float(item.get('amount', 0) or 0):,.2f} (added)",
+            )
+            y -= 14
 
     y -= 20
 
