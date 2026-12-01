@@ -478,7 +478,7 @@ const TrackOrder = () => {
 
       {/* Footer */}
       <div className="max-w-4xl mx-auto mt-12 text-center text-sm text-stone-500 dark:text-stone-400">
-        <p>Need help? Contact us at +91 76000 03038</p>
+        <p>Need help? Contact us at +91 94295 76022</p>
       </div>
     </div>
   );
