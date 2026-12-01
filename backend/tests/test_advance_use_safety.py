@@ -362,6 +362,7 @@ def create_data(
         "customer_name": "Vraj",
         "customer_phone": "9999999999",
         "amount": amount,
+        "payment_date": "2026-11-30",
         "payment_method": "Cash",
         "reference_number": "REF-1",
         "notes": "Ring deposit",
@@ -400,6 +401,7 @@ def test_create_exact_retry_returns_original(monkeypatch):
         {"customer_id": "customer-2"},
         {"customer_name": "Vraj Changed"},
         {"amount": 600},
+        {"payment_date": "2026-11-29"},
         {"payment_method": "UPI"},
         {"reference_number": "REF-2"},
         {"notes": "Different purpose"},
@@ -426,6 +428,7 @@ def test_create_audit_failure_does_not_fail_committed_advance(monkeypatch):
     result = asyncio.run(advance.create_advance(create_data(), request, user))
 
     assert result["amount"] == 500
+    assert result["payment_date"] == "2026-11-30"
     assert len(advances.documents) == 1
 
 
