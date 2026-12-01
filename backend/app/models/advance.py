@@ -26,6 +26,7 @@ class AdvanceEntry(BaseModel):
     customer_name: str
     amount: float
     payment_method: PaymentMethod = PaymentMethod.CASH
+    payment_date: str = Field(default_factory=lambda: get_ist_now_isoformat()[:10], pattern=r"^\d{4}-\d{2}-\d{2}$")
     reference_number: Optional[str] = None
     notes: Optional[str] = None
     status: AdvanceStatus = AdvanceStatus.ACTIVE
@@ -49,6 +50,7 @@ class AdvanceCreate(BaseModel):
     customer_phone: Optional[str] = None
     amount: float = Field(..., gt=0, description="Advance amount must be positive")
     payment_method: PaymentMethod = PaymentMethod.CASH
+    payment_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     reference_number: Optional[str] = None
     notes: Optional[str] = None
     idempotency_key: Optional[str] = Field(

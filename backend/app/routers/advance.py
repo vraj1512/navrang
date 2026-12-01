@@ -66,6 +66,7 @@ def _advance_create_fingerprint(data: AdvanceCreate, firm_id: str) -> str:
         "customer_id": (data.customer_id or "").strip(),
         "customer_name": data.customer_name.strip(),
         "amount": round(float(data.amount), 2),
+        "payment_date": data.payment_date or get_ist_now_isoformat()[:10],
         "payment_method": str(payment_method),
         "reference_number": (data.reference_number or "").strip() or None,
         "notes": (data.notes or "").strip() or None,
@@ -89,6 +90,7 @@ def _stored_advance_create_fingerprint(advance: dict) -> str:
             customer_id=advance.get("customer_id"),
             customer_name=advance.get("customer_name", ""),
             amount=advance.get("amount"),
+            payment_date=advance.get("payment_date") or str(advance.get("created_at", ""))[:10] or None,
             payment_method=advance.get("payment_method", "Cash"),
             reference_number=advance.get("reference_number"),
             notes=advance.get("notes"),
@@ -181,6 +183,7 @@ async def create_advance(
         customer_id=customer_id,
         customer_name=data.customer_name.strip(),
         amount=amount,
+        payment_date=data.payment_date or get_ist_now_isoformat()[:10],
         payment_method=data.payment_method,
         reference_number=(data.reference_number or "").strip() or None,
         notes=(data.notes or "").strip() or None,
@@ -607,7 +610,7 @@ async def advance_receipt_pdf(
     c.setFillColor(rl_colors.black)
     details = [
         ("Receipt ID", advance.get("id", "")[:8].upper()),
-        ("Date", str(advance.get("created_at", ""))[:10]),
+        ("Date", advance.get("payment_date") or str(advance.get("created_at", ""))[:10]),
         ("Customer", advance.get("customer_name", "")),
         ("Amount", f"Rs. {advance.get('amount', 0):,.2f}"),
         ("Payment Method", advance.get("payment_method", "")),

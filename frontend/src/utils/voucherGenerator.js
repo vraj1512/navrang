@@ -34,7 +34,7 @@ export const generateVoucherImage = async (paymentData) => {
   // Subtitle
   ctx.font = 'bold 24px Arial';
   ctx.fillStyle = '#7A591D';
-  ctx.fillText('PAYMENT RECEIPT', canvas.width / 2, 140);
+  ctx.fillText(paymentData.receiptTitle || 'PAYMENT RECEIPT', canvas.width / 2, 140);
   
   // Date and Receipt No
   ctx.font = 'normal 18px Arial';
@@ -80,7 +80,7 @@ export const generateVoucherImage = async (paymentData) => {
   // Balance section
   ctx.font = 'bold 20px Arial';
   ctx.fillStyle = '#2A231D';
-  ctx.fillText('REMAINING BALANCE:', 60, yPos + 30);
+  ctx.fillText(paymentData.balanceLabel || 'REMAINING BALANCE:', 60, yPos + 30);
   
   ctx.font = 'bold 28px Arial';
   ctx.fillStyle = paymentData.remainingBalance === 0 ? '#1F6A3F' : '#8A1414';
@@ -96,7 +96,7 @@ export const generateVoucherImage = async (paymentData) => {
   ctx.font = 'normal 16px Arial';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8A7565';
-  ctx.fillText('Thank you for your payment!', canvas.width / 2, canvas.height - 80);
+  ctx.fillText(paymentData.footerMessage || 'Thank you for your payment!', canvas.width / 2, canvas.height - 80);
   ctx.fillText('Navrang Jewellers - Your Trusted Partner', canvas.width / 2, canvas.height - 50);
   
   return canvas.toDataURL('image/png');

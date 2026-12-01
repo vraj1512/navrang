@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
+import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X, Download, Share2 } from 'lucide-react';
 import { get, post, put, del, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
+import { generateVoucherImage, shareToWhatsAppWithImage } from '../utils/voucherGenerator';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const STATUS_TABS = ['Active', 'Used', 'All'];
@@ -17,6 +18,15 @@ const newIdempotencyKey = prefix => (
     ? globalThis.crypto.randomUUID()
     : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 );
+const todayLocal = () => {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60 * 1000;
+  return new Date(now.getTime() - offset).toISOString().split('T')[0];
+};
+const emptyAdvanceForm = () => ({
+  customer_name: '', customer_id: '', customer_phone: '', amount: '',
+  payment_date: todayLocal(), payment_method: 'Cash', reference_number: '', notes: '',
+});
 const remainingForAdvance = advance => {
   if (advance?.remaining_amount != null) return Number(advance.remaining_amount) || 0;
   return Math.max(0, (Number(advance?.amount) || 0) - (Number(advance?.used_amount) || 0));
@@ -34,10 +44,12 @@ export default function AdvanceMoney() {
   const [search, setSearch] = useState('');
 
   // Add form state
-  const [form, setForm] = useState({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+  const [form, setForm] = useState(emptyAdvanceForm);
   const [customerResults, setCustomerResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const createAdvanceKeyRef = useRef(null);
+  const [generatedReceipt, setGeneratedReceipt] = useState(null);
+  const [receiptData, setReceiptData] = useState(null);
 
   // Use Advance modal state
   const [showUseModal, setShowUseModal] = useState(false);
@@ -84,6 +96,7 @@ export default function AdvanceMoney() {
 
   const handleSubmit = async () => {
     if (!form.customer_name.trim()) return toast.error('Customer name required');
+    if (!form.payment_date) return toast.error('Payment date required');
     if (!form.amount || parseFloat(form.amount) <= 0) return toast.error('Amount must be > 0');
 
     if (!createAdvanceKeyRef.current) {
@@ -91,23 +104,45 @@ export default function AdvanceMoney() {
     }
     setSubmitting(true);
     try {
-      await post('/advances', {
+      const response = await post('/advances', {
         // customer_id empty => backend resolves-or-creates a walk-in customer
         // from the name + optional phone (new-customer support)
         customer_id: form.customer_id || undefined,
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim() || undefined,
         amount: parseFloat(form.amount),
+        payment_date: form.payment_date,
         payment_method: form.payment_method,
         reference_number: form.reference_number || undefined,
         notes: form.notes || undefined,
         firm_id: currentFirmId,
         idempotency_key: createAdvanceKeyRef.current,
       });
+      const savedAdvance = response?.data || response;
+      const voucherInfo = {
+        customerName: form.customer_name.trim(),
+        amountReceived: parseFloat(form.amount),
+        date: form.payment_date,
+        receiptNo: `ADV-${String(savedAdvance?.id || Date.now()).slice(0, 8).toUpperCase()}`,
+        paymentMethod: form.payment_method,
+        customerPhone: form.customer_phone,
+        remainingBalance: parseFloat(form.amount),
+        receiptTitle: 'ADVANCE PAYMENT RECEIPT',
+        balanceLabel: 'ADVANCE BALANCE:',
+        footerMessage: 'Thank you for your advance payment!',
+      };
+      try {
+        const receiptImage = await generateVoucherImage(voucherInfo);
+        setGeneratedReceipt(receiptImage);
+        setReceiptData(voucherInfo);
+      } catch (receiptError) {
+        console.error('Advance receipt image generation failed:', receiptError);
+        toast.error('Advance saved, but receipt image could not be generated');
+      }
       toast.success('Advance saved!');
       setShowAddModal(false);
       createAdvanceKeyRef.current = null;
-      setForm({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
+      setForm(emptyAdvanceForm());
       fetchAdvances();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to save advance');
@@ -177,6 +212,29 @@ export default function AdvanceMoney() {
     } finally {
       setUseSubmitting(false);
     }
+  };
+
+  const downloadGeneratedReceipt = () => {
+    if (!generatedReceipt || !receiptData) return;
+    const link = document.createElement('a');
+    link.download = `${receiptData.customerName.replace(/\s+/g, '_')}_advance_receipt_${receiptData.date}.png`;
+    link.href = generatedReceipt;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const shareGeneratedReceipt = async () => {
+    if (!generatedReceipt || !receiptData) return;
+    const result = await shareToWhatsAppWithImage(receiptData.customerPhone || '', generatedReceipt, receiptData);
+    if (!result.success && !result.cancelled) {
+      toast.error(result.error || 'Image sharing is not supported on this device');
+    }
+  };
+
+  const closeGeneratedReceipt = () => {
+    setGeneratedReceipt(null);
+    setReceiptData(null);
   };
 
   const openReceipt = (adv) => {
@@ -321,7 +379,7 @@ export default function AdvanceMoney() {
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-stone-900 dark:text-stone-100 truncate">{adv.customer_name}</div>
                   <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                    {new Date(adv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {new Date(`${adv.payment_date || String(adv.created_at).slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     {adv.payment_method && ` · ${adv.payment_method}`}
                     {adv.reference_number && ` · Ref: ${adv.reference_number}`}
                   </div>
@@ -532,6 +590,18 @@ export default function AdvanceMoney() {
                 />
               </div>
 
+              {/* Payment date */}
+              <div>
+                <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Payment Date *</label>
+                <input
+                  type="date"
+                  value={form.payment_date}
+                  onChange={e => setForm({ ...form, payment_date: e.target.value })}
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  required
+                />
+              </div>
+
               {/* Payment method */}
               <div>
                 <label className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block">Payment Method</label>
@@ -580,6 +650,31 @@ export default function AdvanceMoney() {
                 className="w-full bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white font-semibold py-3 rounded-xl text-sm disabled:opacity-50 transition-colors"
               >
                 {submitting ? 'Saving...' : 'Save Advance'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {generatedReceipt && receiptData && (
+        <div className="fixed inset-0 bg-black/60 z-[70] flex items-end md:items-center justify-center p-4" onClick={closeGeneratedReceipt}>
+          <div className="bg-card rounded-2xl p-5 w-full max-w-lg shadow-card" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Advance Receipt Ready</h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Download or share the generated image.</p>
+              </div>
+              <button onClick={closeGeneratedReceipt} className="p-1 rounded-lg hover:bg-stone-100" aria-label="Close receipt preview">
+                <X size={18} className="text-stone-500 dark:text-stone-400" />
+              </button>
+            </div>
+            <img src={generatedReceipt} alt="Generated advance payment receipt" className="w-full rounded-xl border border-stone-200 mb-4" />
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={shareGeneratedReceipt} className="flex items-center justify-center gap-2 bg-[hsl(var(--success))] text-white font-semibold py-3 rounded-xl text-sm">
+                <Share2 size={16} /> Share Image
+              </button>
+              <button onClick={downloadGeneratedReceipt} className="flex items-center justify-center gap-2 bg-stone-100 text-stone-700 dark:text-stone-200 font-semibold py-3 rounded-xl text-sm">
+                <Download size={16} /> Download
               </button>
             </div>
           </div>

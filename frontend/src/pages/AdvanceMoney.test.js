@@ -8,10 +8,12 @@ jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtua
 jest.mock('lucide-react', () => ({
   ArrowDownCircle: () => null,
   CheckCircle: () => null,
+  Download: () => null,
   Plus: () => null,
   Receipt: () => null,
   RefreshCw: () => null,
   Search: () => null,
+  Share2: () => null,
   Wallet: () => null,
   X: () => null,
 }), { virtual: true });
@@ -22,6 +24,7 @@ jest.mock('../utils/api', () => ({
   get: jest.fn(),
   post: jest.fn(),
   put: jest.fn(),
+  del: jest.fn(),
   getApiFirmId: () => 'NJ',
   getApiFirmToken: () => '',
 }));
@@ -34,6 +37,10 @@ jest.mock('../contexts/AuthContext', () => ({
 jest.mock('../components/AppLayout', () => ({ children }) => children);
 jest.mock('../components/BottomNavigation', () => () => null);
 jest.mock('../components/billing/BillingPipeline', () => () => null);
+jest.mock('../utils/voucherGenerator', () => ({
+  generateVoucherImage: jest.fn(() => Promise.resolve('data:image/png;base64,receipt')),
+  shareToWhatsAppWithImage: jest.fn(() => Promise.resolve({ success: true })),
+}));
 
 
 const changeInput = (input, value) => {
@@ -123,7 +130,9 @@ describe('AdvanceMoney creation safety', () => {
     const firstPayload = post.mock.calls[0][1];
     const retryPayload = post.mock.calls[1][1];
     expect(firstPayload.customer_id).toBe('customer-1');
+    expect(firstPayload.payment_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(firstPayload.idempotency_key).toBeTruthy();
     expect(retryPayload.idempotency_key).toBe(firstPayload.idempotency_key);
+    expect(document.body.textContent).toContain('Advance Receipt Ready');
   });
 });
