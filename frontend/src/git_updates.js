@@ -2907,7 +2907,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(trade): private home + design pass + owner AI — /trade served only from nj.zexus.co (public-site hosts redirect via TradePortalGate), unslop design pass on the portal (4px grid, type scale, tabular numeric columns, focus rings, quiet chrome), trade AI provider override TRADE_AI_* pointing at the Alibaba token-plan endpoint jcode uses (qwen3.7-plus, live-verified), hosting runbook (v2.16.0)",commit:"2a5e00dc"}
   ]},
   {date:"2026-12-01",updates:[
-    {type:"feat",title:"feat(advances): choose the actual payment date and generate a shareable/downloadable receipt image after saving",commit:"64027c5a"}
+    {type:"feat",title:"feat(advances): choose the actual payment date and generate a shareable/downloadable receipt image after saving",commit:"64027c5a"},
+    {type:"feat",title:"feat(advances): Add Money on an existing advance — one running total per customer, every deposit keeps its own dated receipt (v2.20.0)",commit:"b96b6af1"}
   ]},
 ];
 export default GIT_UPDATES;
