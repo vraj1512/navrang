@@ -24,6 +24,11 @@ import {
   Eye
 } from 'lucide-react';
 
+// A negative payable is an advance held WITH the supplier, not a minus sign to
+// read aloud. Show the absolute figure and name it as business instead.
+const fineWord = (value) => (value < 0 ? 'Advance Metal With Supplier' : 'Fine Payable');
+const cashWord = (value) => (value < 0 ? 'Advance With Supplier' : 'Cash Payable');
+
 const SettlementForm = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -517,11 +522,11 @@ const SettlementForm = () => {
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">{balance.fine.toFixed(3)}g</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">{fineWord(balance.fine)}:</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">{Math.abs(balance.fine).toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">{balance.cash < 0 ? 'Advance With Supplier:' : 'Cash Payable:'}</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">{cashWord(balance.cash)}:</p>
                         <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">₹{Math.abs(balance.cash).toFixed(2)}</p>
                       </div>
                     </div>
@@ -680,11 +685,11 @@ const SettlementForm = () => {
                     <h3 className="text-xl font-bold text-[hsl(var(--success))] mb-4">After Settlement:</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[hsl(var(--success))] mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-[hsl(var(--success))]">{newBalance.newFine.toFixed(3)}g</p>
+                        <p className="text-[hsl(var(--success))] mb-2 text-sm">{fineWord(newBalance.newFine)}:</p>
+                        <p className="text-3xl font-bold text-[hsl(var(--success))]">{Math.abs(newBalance.newFine).toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[hsl(var(--success))] mb-2 text-sm">{newBalance.newCash < 0 ? 'Advance With Supplier:' : 'Cash Payable:'}</p>
+                        <p className="text-[hsl(var(--success))] mb-2 text-sm">{cashWord(newBalance.newCash)}:</p>
                         <p className="text-3xl font-bold text-[hsl(var(--success))]">₹{Math.abs(newBalance.newCash).toFixed(2)}</p>
                       </div>
                     </div>
@@ -979,12 +984,12 @@ const SettlementForm = () => {
                   <p className="text-sm font-semibold text-[hsl(var(--success))] mb-3">After Settlement:</p>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <p className="text-xs text-[hsl(var(--success))]">Fine Payable</p>
-                      <p className="text-lg font-bold text-[hsl(var(--success))]">{newBalance.newFine.toFixed(3)}g</p>
+                      <p className="text-xs text-[hsl(var(--success))]">{fineWord(newBalance.newFine)}</p>
+                      <p className="text-lg font-bold text-[hsl(var(--success))]">{Math.abs(newBalance.newFine).toFixed(3)}g</p>
                     </div>
                     <div>
-                      <p className="text-xs text-[hsl(var(--success))]">Cash Payable</p>
-                      <p className="text-lg font-bold text-[hsl(var(--success))]">₹{newBalance.newCash.toFixed(2)}</p>
+                      <p className="text-xs text-[hsl(var(--success))]">{cashWord(newBalance.newCash)}</p>
+                      <p className="text-lg font-bold text-[hsl(var(--success))]">₹{Math.abs(newBalance.newCash).toFixed(2)}</p>
                     </div>
                   </div>
                 </div>
