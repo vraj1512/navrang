@@ -78,14 +78,28 @@ describe('POS item entry calculations', () => {
     expect(taxFree.total_value).toBe(2150);
   });
 
-  test('recalculates HM process charges when the quotation base changes', () => {
+  test('recalculates HM process charges on the item the card is attached to', () => {
     const items = recalculateHmProcessCharges([
       { description: 'Ring', net_weight: 2, metal_rate: 1000, addons: [] },
       { description: 'Tops', net_weight: 1, metal_rate: 1000, addons: [{ addon_type: 'HM STAMP PROCESS CHECKING CARD', percent: 1.5, amount: 0 }] },
     ], 'none');
 
-    expect(items[1].addons[0].amount).toBe(45);
-    expect(items[1].total_value_before_tax).toBe(1045);
+    // 1.5% of the Tops item (₹1000), not of the whole ₹3000 quotation.
+    expect(items[1].addons[0].amount).toBe(15);
+    expect(items[1].total_value_before_tax).toBe(1015);
+  });
+
+  test('multi-item IE1 HM percent never lands on the whole invoice', () => {
+    const items = recalculateHmProcessCharges([
+      { description: 'Gents lucky', net_weight: 4, metal_rate: 1000000, addons: [{ addon_type: 'HM STAMP PROCESS CHECKING CARD', percent: 1.7, amount: 0 }] },
+      { description: 'Chain pipe', net_weight: 2.668, metal_rate: 1000000, addons: [{ addon_type: 'HM STAMP PROCESS CHECKING CARD', percent: 1.7, amount: 0 }] },
+    ], 'none');
+
+    expect(items[0].addons[0].amount).toBe(68000);
+    expect(items[1].addons[0].amount).toBe(45356);
+    expect(items[0].addons[0].amount + items[1].addons[0].amount).not.toBe(
+      Math.round((4000000 + 2668000) * 1.7),
+    );
   });
 });
 

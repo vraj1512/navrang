@@ -152,16 +152,20 @@ export function calcItem(item, taxMode = 'cgst_sgst') {
 }
 
 export function recalculateHmProcessCharges(items, taxMode = 'cgst_sgst') {
-  const base = items.reduce((sum, item) => sum + calcItem({
-    ...item,
-    addons: (item.addons || []).filter(addon => addon.addon_type !== HM_STAMP_PROCESS_CARD),
-  }, taxMode).total_value_before_tax, 0);
-  return items.map(item => calcItem({
-    ...item,
-    addons: (item.addons || []).map(addon => addon.addon_type === HM_STAMP_PROCESS_CARD && addon.percent !== '' && addon.percent != null
-      ? { ...addon, amount: percentOfQuote(base, addon.percent) }
-      : addon),
-  }, taxMode));
+  return items.map(item => {
+    // HM stamp % is charged on the item it is attached to, not the whole
+    // quotation. Using the invoice-wide total overcharged multi-item IE1 bills.
+    const base = calcItem({
+      ...item,
+      addons: (item.addons || []).filter(addon => addon.addon_type !== HM_STAMP_PROCESS_CARD),
+    }, taxMode).total_value_before_tax;
+    return calcItem({
+      ...item,
+      addons: (item.addons || []).map(addon => addon.addon_type === HM_STAMP_PROCESS_CARD && addon.percent !== '' && addon.percent != null
+        ? { ...addon, amount: percentOfQuote(base, addon.percent) }
+        : addon),
+    }, taxMode);
+  });
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
@@ -2320,7 +2324,7 @@ export default function POSNew() {
                         {c.hasQty && <input className="mono ain" type="number" min="1" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="Qty" />}
                         {c.hasWeight && <input className="mono ain" type="number" step="0.001" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="Wt g" />}
                         {(c.hasWeight || c.hasQty) && <input className="mono ain" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="Rate" />}
-                        {isSecondFirmMode && a.addon_type === HM_STAMP_PROCESS_CARD && <input className="mono ain" type="number" min="0" step="0.01" value={a.percent || ''} onChange={e => setHmProcessPercent(i, e.target.value)} placeholder="% quote" title="Percentage of the whole quotation before this HM charge" />}
+                        {isSecondFirmMode && a.addon_type === HM_STAMP_PROCESS_CARD && <input className="mono ain" type="number" min="0" step="0.01" value={a.percent || ''} onChange={e => setHmProcessPercent(i, e.target.value)} placeholder="% item" title="Percentage of this item before this HM charge" />}
                         <input className="mono aamt" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="₹ Amount" />
                         <button className="axo" onClick={() => rmAddon(i)}><X /></button>
                       </div>
