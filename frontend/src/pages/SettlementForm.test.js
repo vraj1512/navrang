@@ -10,10 +10,19 @@ describe('supplier settlement amount rules', () => {
     expect(getSettlementAmountError('fine_metal', 15, balance)).toBe('');
   });
 
-  test('keeps rate-cut overshoots blocked but allows cash paid ahead', () => {
-    expect(getSettlementAmountError('rate_cut', 15, balance)).toBe('Amount exceeds fine payable (10.000g)');
+  test('keeps rate-cut overshoots allowed so the surplus becomes advance metal', () => {
+    // A rate cut above the current fine payable leaves the supplier holding
+    // metal for us. It is an advance, not an error (28.972g ledger incident).
+    expect(getSettlementAmountError('rate_cut', 15, balance)).toBe('');
     // Paying a supplier more cash than is owed records cash he now holds for us.
     expect(getSettlementAmountError('money', 9610, balance)).toBe('');
+  });
+
+  test('never blocks a settlement on a supplier who already holds an advance', () => {
+    const advanced = { fine: -28.972, cash: -4610 };
+    expect(getSettlementAmountError('rate_cut', 28.972, advanced)).toBe('');
+    expect(getSettlementAmountError('fine_metal', 5, advanced)).toBe('');
+    expect(getSettlementAmountError('money', 5000, advanced)).toBe('');
   });
 
   test('rejects invalid amounts', () => {
