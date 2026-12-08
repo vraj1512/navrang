@@ -5,6 +5,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import apiClient from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import AISearch from '../components/AISearch';
+import { timeAgo } from '../utils/timeAgo';
 
 /*
  * TheCounter — modern-luxe admin home ("The Counter").
@@ -24,19 +25,6 @@ const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
 const fmtTime = (d) => {
   try { return new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }); }
   catch { return ''; }
-};
-const timeAgo = (d) => {
-  try {
-    if (!d) return '';
-    const t = new Date(d).getTime();
-    if (!Number.isFinite(t)) return '';
-    const diff = (Date.now() - t) / 60000;
-    if (!Number.isFinite(diff)) return '';
-    if (diff < 1) return 'just now';
-    if (diff < 60) return `${Math.round(diff)}m ago`;
-    if (diff < 1440) return `${Math.round(diff / 60)}h ago`;
-    return `${Math.round(diff / 1440)}d ago`;
-  } catch { return ''; }
 };
 const orderPct = (o) => {
   const items = Array.isArray(o?.items) ? o.items : [];

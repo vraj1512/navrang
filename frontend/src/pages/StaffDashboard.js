@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getInitialDarkMode } from '../utils/theme';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
@@ -24,11 +25,7 @@ const StaffDashboard = () => {
   const { user, logout, hasModuleAccess } = useAuth();
   const { currentFirmId } = useSecondFirm();
 
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved !== null) return saved === 'true';
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
+  const [darkMode, setDarkMode] = useState(getInitialDarkMode);
 
   // Staff-specific stats
   const [stats, setStats] = useState({
