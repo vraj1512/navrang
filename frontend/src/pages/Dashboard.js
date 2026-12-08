@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getInitialDarkMode } from '../utils/theme';
 import { useViewMode, LIMITED_ROUTES } from '../contexts/PanicContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
@@ -113,11 +114,7 @@ const Dashboard = () => {
   }, [navigate, user, isAdmin, isKarigar, authReady]); // eslint-disable-line
 
   // Dark mode
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved !== null) return saved === 'true';
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
+  const [darkMode, setDarkMode] = useState(getInitialDarkMode);
   useEffect(() => {
     if (darkMode) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');

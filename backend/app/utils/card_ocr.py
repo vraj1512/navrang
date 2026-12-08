@@ -149,40 +149,6 @@ def is_valid_gstin(value: str) -> bool:
     return gstin_check_digit(token[:14]) == token[14]
 
 
-def _gstin_lookalikes(token: str) -> List[str]:
-    """Generate candidates by swapping ONE character for a camera-confusable one.
-
-    Bidirectional on purpose: a camera that reads U as O must be able to go
-    back from O to U, not only O to 0.
-    """
-    confusion_groups = (
-        {"0", "O", "Q", "D"},
-        {"1", "I", "L", "J"},
-        {"5", "S"},
-        {"8", "B"},
-        {"2", "Z"},
-        {"6", "G"},
-        {"V", "U"},
-        {"C", "G"},
-        {"E", "F"},
-        {"H", "N"},
-        {"K", "X"},
-        {"M", "W"},
-        {"P", "R"},
-    )
-    index_of = {}
-    for group in confusion_groups:
-        for ch in group:
-            index_of.setdefault(ch, set()).update(group)
-
-    candidates = []
-    for i, ch in enumerate(token):
-        for alt in index_of.get(ch, ()):  # every lookalike of this character
-            if alt != ch:
-                candidates.append(token[:i] + alt + token[i + 1:])
-    return candidates
-
-
 def repair_gstin(token: str) -> tuple[Optional[str], Optional[str]]:
     """Deliberately returns None: auto-repair was removed on purpose.
 
@@ -640,12 +606,6 @@ def _ocr_candidates(prepared: bytes, timeout: int) -> tuple[str, float, int]:
             best_score = score
 
     return best_text, max(best_quality, 0.0), best_angle
-
-
-def _ocr_tesseract(image_bytes: bytes, timeout: int) -> str:
-    prepared = _preprocess(image_bytes)
-    text, _quality, _angle = _ocr_candidates(prepared, timeout)
-    return text
 
 
 def _tesseract_with_quality(image_bytes: bytes, timeout: int) -> tuple[str, float]:

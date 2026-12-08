@@ -8,6 +8,23 @@ from pydantic import BaseModel, Field, root_validator, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 
+def _normalize_voucher_images(v):
+    # Accept None, a single URL string, or a list; store as a clean list capped at 20.
+    if v is None:
+        return []
+    if isinstance(v, str):
+        return [v] if v else []
+    if isinstance(v, (list, tuple)):
+        out = []
+        for item in v:
+            if isinstance(item, str) and item.strip():
+                out.append(item.strip())
+            elif item is not None and not isinstance(item, str):
+                raise ValueError('voucher_images must be a list of URL strings')
+        return out[:20]
+    raise ValueError('voucher_images must be a list of URL strings')
+
+
 class SettlementType(str, Enum):
     """Settlement type enumeration"""
     FINE_METAL = 'fine_metal'
@@ -104,19 +121,7 @@ class Settlement(BaseModel):
     @validator('voucher_images', pre=True)
     def normalize_voucher_images(cls, v):
         # Accept None, a single URL string, or a list; store as a clean list.
-        if v is None:
-            return []
-        if isinstance(v, str):
-            return [v] if v else []
-        if isinstance(v, (list, tuple)):
-            out = []
-            for item in v:
-                if isinstance(item, str) and item.strip():
-                    out.append(item.strip())
-                elif item is not None and not isinstance(item, str):
-                    raise ValueError('voucher_images must be a list of URL strings')
-            return out[:20]
-        raise ValueError('voucher_images must be a list of URL strings')
+        return _normalize_voucher_images(v)
 
 
 class SettlementCreate(BaseModel):
@@ -184,19 +189,7 @@ class SettlementCreate(BaseModel):
     @validator('voucher_images', pre=True)
     def normalize_voucher_images(cls, v):
         # Same normalization as Settlement: accept str / list, clean, cap at 20
-        if v is None:
-            return []
-        if isinstance(v, str):
-            return [v] if v else []
-        if isinstance(v, (list, tuple)):
-            out = []
-            for item in v:
-                if isinstance(item, str) and item.strip():
-                    out.append(item.strip())
-                elif item is not None and not isinstance(item, str):
-                    raise ValueError('voucher_images must be a list of URL strings')
-            return out[:20]
-        raise ValueError('voucher_images must be a list of URL strings')
+        return _normalize_voucher_images(v)
 
 
 class LedgerSummary(BaseModel):
