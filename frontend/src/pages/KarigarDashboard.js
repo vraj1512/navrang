@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getInitialDarkMode } from '../utils/theme';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
@@ -17,11 +18,7 @@ import {
 const KarigarDashboard = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved !== null) return saved === 'true';
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
+  const [darkMode, setDarkMode] = useState(getInitialDarkMode);
 
   // Karigar-specific stats
   const [stats, setStats] = useState({

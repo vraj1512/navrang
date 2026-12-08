@@ -599,15 +599,6 @@ def _financial_item_signature(item: dict) -> tuple:
     )
 
 
-def _finalized_item_money_changed(existing: list[dict], proposed: list[dict]) -> bool:
-    if len(existing or []) != len(proposed or []):
-        return True
-    return any(
-        _financial_item_signature(old) != _financial_item_signature(new)
-        for old, new in zip(existing or [], proposed or [])
-    )
-
-
 def _finalized_item_non_media_changed(existing: list[dict], proposed: list[dict]) -> bool:
     """Only invoice photos, HUID compliance metadata, and is_unstock flag may use the generic route."""
     if len(existing or []) != len(proposed or []):

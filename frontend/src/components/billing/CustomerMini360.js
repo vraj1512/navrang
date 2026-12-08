@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { get } from '../../utils/api';
+import { formatInt as fmt } from '../../utils/formatInt';
 import { ShoppingBag, Wallet, TrendingUp, Loader2 } from 'lucide-react';
-
-const fmt = n => (n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
 
 export default function CustomerMini360({ customerId, onAdvanceFound }) {
   const [data, setData] = useState(null);
