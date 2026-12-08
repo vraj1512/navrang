@@ -1297,6 +1297,23 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.21.0',
+    date: '2026-12-08',
+    title: 'IE1 HM stamp charge now follows its own item, not the whole bill',
+    changes: [
+      {
+        emoji: '🧮',
+        what: 'HM stamp percentage is calculated per item',
+        eli5: 'On a multi-item estimate, a 1.7% HM stamp card used to be taken from the total of every item in the quotation. One ring at ₹40,000 and a chain at ₹2,60,000 would charge 1.7% of ₹3,00,000 instead of 1.7% of the ring. Now the percentage is charged only on the item the card sits on, which is what the older bills already do.',
+      },
+      {
+        emoji: '✏️',
+        what: 'The % box explains what it does',
+        eli5: 'The hint under the HM percentage now says it is a percentage of this item, so the counter staff know exactly what the number will change.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
