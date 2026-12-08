@@ -678,3 +678,72 @@ def test_paying_a_supplier_more_cash_than_owed_records_an_advance(monkeypatch):
     )
     # 0 owed, 4,610 paid -> the supplier holds 4,610 of our cash
     assert result["total_cash_pending"] == pytest.approx(-4610.0, abs=1e-9)
+
+
+# ── owner decision 2026-12-08: metal cut above what is owed is advance metal ──
+
+def test_a_rate_cut_above_fine_payable_records_advance_metal(monkeypatch):
+    """A supplier's card read 28.972g fine payable and the form refused any
+    rate cut larger than that. But he had already been advanced metal, so the
+    true amount owed is not what the card shows. Cutting more than the payable
+    must leave a negative fine balance (he holds our metal), not be rejected."""
+    from app.routers import ledger as router_module
+    from app import database
+
+    collections = {
+        "suppliers": _collection([{"id": "sup-r", "name": "Karigar R"}]),
+        "jewellery_entries": _collection(
+            [
+                {
+                    "id": "entry-r",
+                    "entry_date": "2026-12-01",
+                    "status": "approved",
+                    # 28.972g of fine owed by this entry.
+                    "items": [{"supplier_id": "sup-r", "fine_payable": 28.972, "extra_charges": 0}],
+                }
+            ]
+        ),
+        "settlements": _collection(
+            [
+                {
+                    "id": "set-r1",
+                    "supplier_id": "sup-r",
+                    "settlement_date": "2026-12-05",
+                    "settlement_type": "fine_metal",
+                    # Metal already advanced to him before the ledger caught up.
+                    "amount": 28.972,
+                    "deleted_at": None,
+                },
+                {
+                    "id": "set-r2",
+                    "supplier_id": "sup-r",
+                    "settlement_date": "2026-12-08",
+                    "settlement_type": "rate_cut",
+                    "amount": 28.972,
+                    "rate_per_gram": 7000.0,
+                    "cash_paid": None,
+                    "deleted_at": None,
+                },
+            ]
+        ),
+        "supplier_returns": _collection([]),
+    }
+
+    monkeypatch.setattr(database, "db", FakeDB(collections))
+    monkeypatch.setattr(router_module, "verify_firm_access", lambda firm, request: "NJ")
+
+    from app.routers.ledger import get_supplier_ledger
+
+    result = asyncio.run(
+        get_supplier_ledger(
+            "sup-r",
+            request=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+            firm_id="NJ",
+            _=None,
+        )
+    )
+    # 28.972g earned - 28.972g fine metal - 28.972g rate cut = -28.972g held
+    # with the supplier. The backend never clamps this at zero.
+    assert result["total_fine_pending"] == pytest.approx(-28.972, abs=1e-9)
+    # The rate cut still converts to a real cash obligation at the agreed rate.
+    assert result["total_cash_pending"] == pytest.approx(28.972 * 7000.0, abs=1e-6)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - Supplier Ledger: Settlements stop refusing valid amounts
+
+### A settlement bigger than what is owed is an advance, not an error
+
+**ELI5:** The settlement form used to shout "Amount exceeds fine payable (28.972g)" and refuse to save whenever the entered grams were more than the ledger said the supplier owed. That was wrong twice over: a supplier may have been paid cash ahead, or may already be holding metal for us, so the true amount owed is not what the card shows. Overshooting is now accepted and the surplus is simply recorded as metal the supplier holds for us.
+
+**Real example:** A karigar's card reads 28.972g fine payable, but he has already been advanced metal and cash. Entering a rate cut of 28.972g (or any larger figure) now saves instead of being blocked. The form also stops reading balances aloud as minus signs: a negative figure shows as "Advance Metal With Supplier" or "Advance With Supplier" with a plain number, matching how the Balance Tracker already labels it as "Excess Paid".
+
 ## Unreleased - Public Track Order: AI-resistant security check (ALTCHA)
 
 ### Self-hosted proof-of-work captcha on the public order-tracking page

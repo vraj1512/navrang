@@ -4,6 +4,7 @@ import { compressImageFile } from '../../utils/imageCompress';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
+import { formatInt as fmt } from '../../utils/formatInt';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink, Star, HandCoins } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,7 +29,6 @@ const STATUS = {
   Finalized: { bg: 'bg-[hsl(var(--success)/0.08)]', text: 'text-[hsl(var(--success))]', icon: CircleCheck },
   Cancelled: { bg: 'bg-[hsl(var(--destructive)/0.08)]', text: 'text-destructive', icon: XCircle },
 };
-const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
 
 export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {

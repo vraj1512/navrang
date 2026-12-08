@@ -9,14 +9,16 @@ export function moneyToFineRate(cashPaid, fineGrams) {
 export function getSettlementAmountError(settlementType, enteredAmount, currentBalance, cashPaid) {
   const entered = Number(enteredAmount);
   if (!Number.isFinite(entered) || entered <= 0) return 'Please enter a valid amount';
-  // Money may intentionally exceed the cash payable: paying a supplier more
-  // than is owed records the surplus as cash he now holds for us (a negative
-  // cash payable), exactly like over-delivered fine metal. Owner decision
-  // 2026-11-25 (Haydar: paid ₹4,610 extra and it was refused).
-  // Fine metal may intentionally exceed payable and become supplier-held advance metal.
-  if (settlementType === 'rate_cut' && entered > currentBalance.fine) {
-    return `Amount exceeds fine payable (${currentBalance.fine.toFixed(3)}g)`;
-  }
+  // Every settlement type may intentionally exceed what the ledger says is
+  // owed. The surplus is an advance WITH the supplier, not an error:
+  //   - fine_metal / rate_cut overshoot -> negative fine payable (he holds
+  //     our metal)
+  //   - money overshoot                  -> negative cash payable (he holds
+  //     our cash)
+  // The ledger, Balance Tracker and SettlementForm all already render a
+  // negative balance as 'Excess paid' / 'Advance With Supplier'. Owner
+  // decisions: 2026-08-24 (advance metal), 2026-11-25 (Haydar, ₹4,610 cash),
+  // 2026-12-08 (rate-cut overshoot, the last remaining blocker).
   if (settlementType === 'money_to_fine') {
     // These grams are ADDED to fine payable, so they may exceed it (the
     // supplier simply holds advance metal). Only the cash side is capped.
