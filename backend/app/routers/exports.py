@@ -694,8 +694,8 @@ async def export_invoices_csv(
     """
     Export finalized invoices to CSV in GST reconciliation format.
     Columns: Invoice No. | NAME | Sale | TAXABLE | FINAL Amount | DISCOUNT |
-             TOTAL RECEIVABLE | BANK REC | CASH REC | ADVANCE CASH | ADVANCE BANK |
-             CGST | SGST | TOTAL GST | DEBIT
+             ROUND OFF | TOTAL RECEIVABLE | BANK REC | CASH REC | ADVANCE CASH |
+             ADVANCE BANK | CGST | SGST | TOTAL GST | DEBIT
     """
     firm_id = verify_firm_access(firm_id or "NJ", request)
     # Build query
@@ -739,7 +739,7 @@ async def export_invoices_csv(
         rows = []
         header = [
             "Invoice No.", "NAME", "",
-            "TAXABLE", "FINAL Amount", "DISCOUNT",
+            "TAXABLE", "FINAL Amount", "DISCOUNT", "ROUND OFF",
             "TOTAL RECEIVABLE",
             "BANK REC", "CASH REC", "ADVANCE CASH", "ADVANCE BANK",
             "CGST", "SGST", "TOTAL GST",
@@ -753,6 +753,9 @@ async def export_invoices_csv(
             discount  = float(inv.get("discount_amount", 0) or 0)
             taxable   = round(subtotal - discount, 2)
             grand     = float(inv.get("grand_total", 0) or 0)
+            # Stored as grand_total - after_discount: positive = bill rounded up,
+            # negative = rounded down. Kept as a plain number so Excel can sum it.
+            round_off = float(inv.get("round_off", 0) or 0)
             bal_due   = float(inv.get("balance_due", 0) or 0)
             cgst      = float(tax.get("cgst_amount", 0) or 0)
             sgst      = float(tax.get("sgst_amount", 0) or 0)
@@ -766,6 +769,7 @@ async def export_invoices_csv(
                 f"{taxable:.2f}",
                 f"{grand:.2f}",
                 f"{discount:.2f}",
+                f"{round_off:.2f}",
                 f"{bal_due:.2f}",
                 f"{split['bank_rec']:.2f}",
                 f"{split['cash_rec']:.2f}",
