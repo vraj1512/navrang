@@ -688,6 +688,26 @@ async def radhika_market_snapshot_job():
         return {}
 
 
+def _carry_forward_voucher_weight(stored_doc: dict, fresh_bis: dict) -> bool:
+    """Keep a voucher-recovered weight when BIS Care still says NA.
+
+    Old pieces are stored in BIS without a weight, so the ERP pulls the exact
+    weight from our own delivery voucher. A nightly re-replace of the whole
+    `bis` subdocument would blank that weight again, and the sweep will not
+    refill it for 7 days (status=ok backoff). Mutates fresh_bis in place and
+    returns True when a weight was carried forward.
+    """
+    old_bis = stored_doc.get("bis") or {}
+    old_weight = old_bis.get("weight_grams")
+    if old_weight is None or old_bis.get("weight_source") != "delivery_voucher":
+        return False
+    if fresh_bis.get("weight_grams") is not None:
+        return False  # BIS now carries a real weight; trust it
+    fresh_bis["weight_grams"] = old_weight
+    fresh_bis["weight_source"] = "delivery_voucher"
+    return True
+
+
 @with_job_lock("huid_nightly_recheck", ttl=600)
 async def huid_nightly_recheck_job():
     """F6: re-verify stale BIS HUID checks nightly (max 50, oldest first).
@@ -715,10 +735,10 @@ async def huid_nightly_recheck_job():
                 {"checked_at_epoch": {"$lt": cutoff}},
                 {"checked_at_epoch": {"$exists": False}},
             ]},
-            {"huid": 1},
+            {"huid": 1, "bis.weight_grams": 1, "bis.weight_source": 1},
         ).sort("checked_at_epoch", 1).to_list(length=NIGHTLY_MAX)
 
-        checked = failed = alerts = 0
+        checked = failed = alerts = weights_carried = 0
         for index, doc in enumerate(stale):
             if index:
                 await asyncio.sleep(BULK_SPACING_SECONDS)
@@ -730,6 +750,11 @@ async def huid_nightly_recheck_job():
                 failed += 1
                 continue
             bis = result.get("bis") or {}
+            # BIS Care keeps returning weight=NA for old pieces. If we already
+            # recovered the exact weight from our own delivery voucher, carry it
+            # forward: dropping it would blank the weight again and the sweep
+            # cannot refill it for 7 days (status=ok backoff).
+            carried_weight = _carry_forward_voucher_weight(doc, bis)
             local = await database.db.huid_entries.find_one({"huid": huid, "deleted_at": None})
             mismatches = compare_with_local(bis, local) if (result.get("found") and local) else []
             await database.db.huid_verifications.update_one(
@@ -748,6 +773,8 @@ async def huid_nightly_recheck_job():
                 upsert=True,
             )
             checked += 1
+            if carried_weight:
+                weights_carried += 1
             if str(bis.get("bis_status") or "").lower() in {"sold", "melted", "damaged", "melted/damaged"}:
                 alerts += 1
 
@@ -766,14 +793,15 @@ async def huid_nightly_recheck_job():
             logging.warning("[HUID] voucher weight sweep failed: %s", exc)
 
         logging.info(
-            "[AUDIT:END] Job=%s checked=%s failed=%s alerts=%s weights_recovered=%s weight_jobs=%s",
-            job_name, checked, failed, alerts, weights_recovered, weight_jobs,
+            "[AUDIT:END] Job=%s checked=%s failed=%s alerts=%s weights_recovered=%s weights_carried=%s weight_jobs=%s",
+            job_name, checked, failed, alerts, weights_recovered, weights_carried, weight_jobs,
         )
         return {
             "checked": checked,
             "failed": failed,
             "alerts": alerts,
             "weights_recovered": weights_recovered,
+            "weights_carried": weights_carried,
             "weight_jobs": weight_jobs,
         }
     except Exception as exc:

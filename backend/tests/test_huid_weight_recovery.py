@@ -441,7 +441,8 @@ def test_nightly_sweep_counts(env, monkeypatch):
 
     result = run(scheduler_jobs.huid_nightly_recheck_job())
     assert result == {"checked": 0, "failed": 0, "alerts": 0,
-                      "weights_recovered": 2, "weight_jobs": 1}
+                      "weights_recovered": 2, "weights_carried": 0,
+                      "weight_jobs": 1}
     env["portal"].bis_portal_service.fetch_jobs_weights.assert_awaited_once_with(
         [{"job_no": "JOB123", "request_no": "REQ456", "material": "Gold"}])
     assert env["verifications"].docs["AAAAA1"]["bis"]["weight_grams"] == 4.5
@@ -476,6 +477,81 @@ def test_nightly_sweep_skips_when_not_configured(env, monkeypatch):
     result = run(scheduler_jobs.huid_nightly_recheck_job())
     assert result["weights_recovered"] == 0
     env["portal"].bis_portal_service.fetch_jobs_weights.assert_not_awaited()
+
+
+# ─────────────────────── float tolerance in compare ───────────────────────
+
+def test_weight_tolerance_ignores_float_noise():
+    """abs(3.18 - 3.17) == 0.010000000000000231 in float; a bare > 0.01 test
+    would flag an in-tolerance piece as needing attention."""
+    from app.services.bis_huid_service import compare_with_local
+    assert compare_with_local({"weight_grams": 3.17}, {"weight_grams": 3.18}) == []
+    # A real 0.05g gap is still flagged.
+    out = compare_with_local({"weight_grams": 3.20}, {"weight_grams": 3.25})
+    assert [m["field"] for m in out] == ["weight_grams"]
+
+
+# ─────────────────────── voucher weight carry-forward ───────────────────────
+
+def test_carry_forward_keeps_voucher_weight_when_bis_still_na():
+    """Pure helper: old piece has a voucher-recovered weight, BIS still NA ->
+    keep the recovered weight instead of blanking it."""
+    from app.scheduler.jobs import _carry_forward_voucher_weight
+    stored = {"bis": {"weight_grams": 4.5, "weight_source": "delivery_voucher"}}
+    fresh = {"weight_grams": None, "job_no": "JOB123"}
+    assert _carry_forward_voucher_weight(stored, fresh) is True
+    assert fresh["weight_grams"] == 4.5
+    assert fresh["weight_source"] == "delivery_voucher"
+
+
+def test_carry_forward_yields_to_a_real_bis_weight():
+    from app.scheduler.jobs import _carry_forward_voucher_weight
+    stored = {"bis": {"weight_grams": 4.5, "weight_source": "delivery_voucher"}}
+    fresh = {"weight_grams": 4.6}
+    assert _carry_forward_voucher_weight(stored, fresh) is False
+    assert fresh["weight_grams"] == 4.6
+    assert "weight_source" not in fresh
+
+
+def test_carry_forward_ignores_non_voucher_weights():
+    from app.scheduler.jobs import _carry_forward_voucher_weight
+    # weight came straight from BIS (no source) -> nothing to carry.
+    stored = {"bis": {"weight_grams": 4.5}}
+    fresh = {"weight_grams": None}
+    assert _carry_forward_voucher_weight(stored, fresh) is False
+    assert fresh["weight_grams"] is None
+
+
+def test_nightly_recheck_carries_forward_voucher_weight(env, monkeypatch):
+    """End-to-end: a stale doc whose weight was voucher-recovered keeps that
+    weight when the nightly re-replace runs and BIS still returns NA. The
+    7-day status=ok backoff means the sweep would not refill it otherwise."""
+    from app.scheduler import jobs as scheduler_jobs
+    import app.services.bis_huid_service as bis_module
+
+    stale_epoch = time.time() - (8 * 24 * 3600)  # older than STALE_RECHECK_SECONDS
+    doc = make_doc("5C4BZ2", weight=4.5, epoch=stale_epoch,
+                   recovery={"status": "ok", "attempted_at_epoch": time.time()})
+    doc["bis"]["weight_source"] = "delivery_voucher"
+    env["verifications"].docs["5C4BZ2"] = doc
+    env["entries"].docs["5C4BZ2"] = {
+        "huid": "5C4BZ2", "weight_grams": 4.5, "purity": "916",
+        "issue_date": "2024-12-16", "centre": "VAB", "deleted_at": None,
+    }
+    monkeypatch.setattr(bis_module, "bis_huid_service", env["service"])
+    # BIS verify returns NA (the mock transport always does); sweep finds nothing.
+    env["portal"].bis_portal_service.fetch_jobs_weights.return_value = {
+        "weights": {}, "errors": [],
+    }
+
+    result = run(scheduler_jobs.huid_nightly_recheck_job())
+    assert result["checked"] == 1
+    assert result["weights_carried"] == 1
+    stored = env["verifications"].docs["5C4BZ2"]
+    assert stored["bis"]["weight_grams"] == 4.5
+    assert stored["bis"]["weight_source"] == "delivery_voucher"
+    # In-tolerance local (4.5) vs carried (4.5) -> no spurious mismatch.
+    assert stored["mismatches"] == []
 
 
 # ─────────────────────── admin portal endpoints ───────────────────────

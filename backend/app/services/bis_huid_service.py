@@ -45,6 +45,9 @@ BULK_MAX = 25
 BULK_SPACING_SECONDS = 0.3
 NIGHTLY_MAX = 50
 
+# Our weight may differ from BIS by this much before it counts as a mismatch.
+WEIGHT_TOLERANCE_GRAMS = 0.01
+
 # BIS statuses that mean the piece should no longer be sitting in our stock.
 ALERT_STATUSES = {"sold", "melted", "damaged", "melted/damaged"}
 
@@ -146,7 +149,9 @@ def compare_with_local(bis: dict, local: dict) -> list:
     local_weight = local.get("weight_grams")
     if bis.get("weight_grams") is not None and local_weight:
         try:
-            if abs(float(local_weight) - bis["weight_grams"]) > 0.01:
+            # round() first: floats make abs(3.18 - 3.17) == 0.010000000000000231,
+            # which would fail a bare > 0.01 test and flag an in-tolerance piece.
+            if round(abs(float(local_weight) - bis["weight_grams"]), 6) > WEIGHT_TOLERANCE_GRAMS:
                 mismatches.append({
                     "field": "weight_grams",
                     "local": round(float(local_weight), 3),
