@@ -369,7 +369,8 @@ async def get_supplier_ledger(
                     "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
                     "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
-                    "created_by_name": settlement.get('created_by_name')
+                    "created_by_name": settlement.get('created_by_name'),
+                    "payment_method": settlement.get('payment_method')
                 })
             elif settlement['settlement_type'] == 'rate_cut':
                 total_fine -= settlement['amount']
@@ -408,7 +409,8 @@ async def get_supplier_ledger(
                     "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
                     "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
-                    "created_by_name": settlement.get('created_by_name')
+                    "created_by_name": settlement.get('created_by_name'),
+                    "payment_method": settlement.get('payment_method')
                 })
             elif settlement['settlement_type'] == 'money':
                 cash_paid = settlement.get('cash_paid') or settlement.get('amount', 0)
@@ -428,7 +430,8 @@ async def get_supplier_ledger(
                     "courier": settlement.get('courier'),  # CRITICAL: Include courier for PDF download
                     "insurance_value": settlement.get('insurance_value'),  # CRITICAL: Include insurance for PDF download
                     "created_by": settlement.get('created_by'),
-                    "created_by_name": settlement.get('created_by_name')
+                    "created_by_name": settlement.get('created_by_name'),
+                    "payment_method": settlement.get('payment_method')
                 })
             elif settlement['settlement_type'] == 'money_to_fine':
                 fine_grams = settlement['amount']
@@ -462,7 +465,8 @@ async def get_supplier_ledger(
                     "courier": settlement.get('courier'),
                     "insurance_value": settlement.get('insurance_value'),
                     "created_by": settlement.get('created_by'),
-                    "created_by_name": settlement.get('created_by_name')
+                    "created_by_name": settlement.get('created_by_name'),
+                    "payment_method": settlement.get('payment_method')
                 })
 
         # 🚨 CRITICAL FIX: Get supplier returns and subtract from fine balance

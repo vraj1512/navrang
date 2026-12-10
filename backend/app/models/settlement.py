@@ -47,6 +47,7 @@ class Settlement(BaseModel):
     amount: float = Field(..., le=100_000_000)  # Increased limit for real jewellery business (₹10 crore)
     rate_per_gram: Optional[float] = Field(None, le=1_000_000)
     cash_paid: Optional[float] = Field(None, le=100_000_000)
+    payment_method: Optional[str] = None  # "rtgs" or "cash" — informational only
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
     voucher_images: List[str] = Field(default_factory=list)  # Multiple voucher/receipt images (up to 20)
@@ -132,6 +133,7 @@ class SettlementCreate(BaseModel):
     amount: float = Field(..., gt=0, le=100_000_000)  # Increased limit for real jewellery business (₹10 crore)
     rate_per_gram: Optional[float] = Field(None, gt=0, le=1_000_000)
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
+    payment_method: Optional[str] = Field(None, max_length=20)  # "rtgs" or "cash"
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
     voucher_images: List[str] = Field(default_factory=list)  # Multiple voucher/receipt images (up to 20)

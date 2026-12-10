@@ -136,6 +136,7 @@ def _settlement_idempotency_fingerprint(data: dict) -> tuple:
         round(float(data.get("amount") or 0), 3),
         round(float(data.get("rate_per_gram") or 0), 2),
         round(float(data.get("cash_paid") or 0), 2),
+        str(data.get("payment_method") or ""),
         str(data.get("notes") or ""),
         str(data.get("voucher_image") or ""),
         str(data.get("voucher_pdf_url") or ""),
@@ -303,6 +304,7 @@ async def create_settlement(
                             "amount": float(settlement_obj.amount),
                             "rate_per_gram": settlement_obj.rate_per_gram,
                             "cash_paid": settlement_obj.cash_paid,
+                            "payment_method": settlement_obj.payment_method,
                         },
                         session=active_session,
                     )
@@ -440,6 +442,7 @@ async def update_settlement(
                     "notes": settlement_obj.notes,
                     "insurance_value": settlement_obj.insurance_value,
                     "courier": settlement_obj.courier,
+                    "payment_method": settlement_obj.payment_method,
                 })
                 now = get_ist_now_isoformat()
                 await database.db.pending_approvals.update_one(
