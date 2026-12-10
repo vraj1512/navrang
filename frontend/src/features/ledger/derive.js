@@ -109,6 +109,7 @@ export const toSettlement = (settlement, supplierId, supplierName) => {
     notes: settlement.notes || '',
     courier: settlement.courier || '',
     insuranceValue: settlement.insurance_value ?? null,
+    paymentMethod: settlement.payment_method || null,
     vouchers,
     photos: [],
     displayOrder: settlement.display_order,
@@ -210,6 +211,14 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     settledRows.filter((s) => s.kind === 'rate'),
     (s) => s.cashPaid || 0
   );
+  const rateCutRTGS = sum(
+    settledRows.filter((s) => s.kind === 'rate' && s.paymentMethod === 'rtgs'),
+    (s) => s.cashEquivalent || 0
+  );
+  const rateCutCashMode = sum(
+    settledRows.filter((s) => s.kind === 'rate' && s.paymentMethod === 'cash'),
+    (s) => s.cashEquivalent || 0
+  );
   const cashPaid = sum(
     settledRows.filter((s) => s.kind === 'cash'),
     (s) => s.amount
@@ -244,6 +253,8 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     returnedFine,
     rateCutCash,
     rateCutPaid,
+    rateCutRTGS,
+    rateCutCashMode,
     cashPaid,
     cashToFinePaid,
     finePending,

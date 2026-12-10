@@ -94,6 +94,8 @@ const SettlementRow = ({
             <FirmBadge firmId={row.firmId} />
             <span className={`led-tag${isReturn ? ' ret' : ''}`}>{meta.label}</span>
             {isRateCut && row.cashPaid > 0 && <span className="led-tag ok">Paid</span>}
+            {isRateCut && row.paymentMethod === 'rtgs' && <span className="led-tag rtgs">RTGS</span>}
+            {isRateCut && row.paymentMethod === 'cash' && <span className="led-tag cash-pm">Cash</span>}
             {missingRate && <span className="led-tag pend">Rate missing</span>}
           </div>
           <div className="led-rowline">
@@ -252,6 +254,12 @@ const SettlementRow = ({
                       {rupees((row.cashEquivalent || 0) - (row.cashPaid || 0))}
                     </div>
                   </div>
+                  {row.cashPaid < (row.cashEquivalent || 0) && (
+                    <div>
+                      <div className="k">Cash remaining</div>
+                      <div className="v led-mono">₹{rupees((row.cashEquivalent || 0) - (row.cashPaid || 0))}</div>
+                    </div>
+                  )}
                 </>
               )}
 

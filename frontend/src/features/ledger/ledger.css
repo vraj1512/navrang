@@ -915,6 +915,14 @@
   background: #fae7e4;
   color: var(--led-red);
 }
+.ledger-v2 .led-tag.rtgs {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.ledger-v2 .led-tag.cash-pm {
+  background: #fef3c7;
+  color: #92400e;
+}
 .ledger-v2 .led-rowline {
   font-size: 12px;
   letter-spacing: 0;

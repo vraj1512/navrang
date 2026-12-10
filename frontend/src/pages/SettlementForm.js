@@ -46,6 +46,7 @@ const SettlementForm = () => {
   const [insuranceValue, setInsuranceValue] = useState("");
   const [selectedCourier, setSelectedCourier] = useState("");
   const [customCourier, setCustomCourier] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmittedId, setLastSubmittedId] = useState(null);  // Track last submission for PDF download
   const submissionRef = useRef(null);
@@ -333,6 +334,7 @@ const SettlementForm = () => {
         notes: notes || null,
         voucher_image: voucherImages[0] || null,  // legacy field: ledger/PDF paths read this
         voucher_images: voucherImages,  // full list (new multi-voucher support)
+        payment_method: settlementType === "rate_cut" ? paymentMethod || null : null,
         // Only include insurance_value and courier if both are provided
         ...(insuranceValue && effectiveCourier && {
           insurance_value: parseFloat(insuranceValue),
@@ -405,6 +407,7 @@ const SettlementForm = () => {
       setVoucherImages([]);
       setInsuranceValue("");
       setSelectedCourier("");
+      setPaymentMethod("");
 
       // Refresh ledger
       fetchLedger();
@@ -676,6 +679,27 @@ const SettlementForm = () => {
                       className="text-lg dark:bg-stone-700 dark:text-white dark:border-stone-600"
                       placeholder="11150"
                     />
+                  </div>
+                )}
+
+                {/* Payment Method (for rate_cut) */}
+                {settlementType === "rate_cut" && (
+                  <div>
+                    <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                      Payment Method
+                    </Label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      className="w-full px-4 py-3 rounded-lg border-2 border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring transition-colors"
+                    >
+                      <option value="">Select payment method...</option>
+                      <option value="rtgs">Bank Transfer (RTGS)</option>
+                      <option value="cash">Cash</option>
+                    </select>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                      Optional — how this rate cut will be paid
+                    </p>
                   </div>
                 )}
 
@@ -964,10 +988,20 @@ const SettlementForm = () => {
                     </span>
                   </div>
                   {settlementType === "rate_cut" && (
+                    <>
                     <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                       <span className="text-stone-600 dark:text-stone-400">Rate per Gram:</span>
                       <span className="font-semibold text-stone-900 dark:text-white">₹{ratePerGram}</span>
                     </div>
+                    {paymentMethod && (
+                      <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
+                        <span className="text-stone-600 dark:text-stone-400">Payment Method:</span>
+                        <span className="font-semibold text-stone-900 dark:text-white">
+                          {paymentMethod === 'rtgs' ? 'Bank Transfer (RTGS)' : 'Cash'}
+                        </span>
+                      </div>
+                    )}
+                    </>
                   )}
                   {settlementType === "money_to_fine" && (
                     <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
