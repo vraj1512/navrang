@@ -2,6 +2,9 @@
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
+  {date:"2026-12-10",updates:[
+    {type:"feat",title:"feat(settlements): add payment_method field (rtgs/cash) — informational metadata on settlements, threaded through create/update routes and ledger API",commit:"30bdc40c"}
+  ]},
   {date:"2025-09-30",updates:[
     {type:"chore",title:"Initial commit",commit:"0226c45"}
   ]},
