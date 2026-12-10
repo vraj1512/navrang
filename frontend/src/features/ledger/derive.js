@@ -223,6 +223,14 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     settledRows.filter((s) => s.kind === 'cash'),
     (s) => s.amount
   );
+  const cashPaidRTGS = sum(
+    settledRows.filter((s) => s.kind === 'cash' && s.paymentMethod === 'rtgs'),
+    (s) => s.amount
+  );
+  const cashPaidCashMode = sum(
+    settledRows.filter((s) => s.kind === 'cash' && s.paymentMethod === 'cash'),
+    (s) => s.amount
+  );
   // Money-to-fine rows store grams in `amount`, so their cash lives in cashPaid.
   const cashToFinePaid = sum(
     settledRows.filter((s) => s.kind === 'm2f'),
@@ -256,6 +264,8 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     rateCutRTGS,
     rateCutCashMode,
     cashPaid,
+    cashPaidRTGS,
+    cashPaidCashMode,
     cashToFinePaid,
     finePending,
     cashPending,

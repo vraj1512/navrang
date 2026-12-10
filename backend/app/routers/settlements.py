@@ -1098,3 +1098,80 @@ async def update_settlement_date(
         "previous_date": old_date,
         "changed": True,
     }
+
+
+class PaymentMethodUpdate(PydanticModel):
+    payment_method: Optional[str] = None
+
+
+@router.patch("/settlements/{settlement_id}/payment-method")
+async def update_payment_method(
+    settlement_id: str,
+    payload: PaymentMethodUpdate,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Update payment_method on an existing settlement. Works for rate_cut and money types."""
+    valid = {"rtgs", "cash", None, ""}
+    pm = payload.payment_method
+    if pm == "":
+        pm = None
+    if pm not in valid:
+        raise HTTPException(status_code=400, detail="payment_method must be 'rtgs', 'cash', or null")
+
+    from bson import ObjectId
+    if ObjectId.is_valid(settlement_id):
+        result = await database.db.settlements.find_one({"_id": ObjectId(settlement_id)})
+    else:
+        result = await database.db.settlements.find_one({"id": settlement_id})
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    if result.get("type") not in ("rate_cut", "money"):
+        raise HTTPException(status_code=400, detail="Payment method only applies to rate_cut and money settlements")
+
+    old_pm = result.get("payment_method")
+    if pm == old_pm:
+        return {"id": settlement_id, "payment_method": pm, "changed": False}
+
+    query = {"_id": result["_id"]}
+    update_result = await database.db.settlements.find_one_and_update(
+        query,
+        {
+            "$set": {"payment_method": pm, "updated_at": get_ist_now_isoformat()},
+            "$inc": {"version": 1},
+        },
+        return_document=True,
+    )
+    if not update_result:
+        raise HTTPException(status_code=409, detail="Concurrent update conflict. Try again.")
+
+    supplier_id = result.get("supplier_id")
+    if supplier_id:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache(f"ledger:supplier:{supplier_id}:{result.get('firm_id') or 'NJ'}")
+    await invalidate_cache("ledger:*")
+    await invalidate_cache("dashboard:*")
+
+    await create_audit_log(
+        action="settlement_payment_method_updated",
+        resource_type="settlement",
+        resource_id=settlement_id,
+        user=current_user,
+        details={
+            "supplier_id": supplier_id,
+            "old_payment_method": old_pm,
+            "new_payment_method": pm,
+            "changed_by": current_user.get("username"),
+        },
+        ip_address=request.client.host if request and request.client else None,
+        firm_id=result.get("firm_id") or "NJ",
+    )
+
+    return {
+        "id": settlement_id,
+        "payment_method": pm,
+        "previous_payment_method": old_pm,
+        "changed": True,
+    }

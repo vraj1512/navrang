@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import {
   ChevronDown,
   ClipboardCopy,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DateControl, ReorderControls, VoucherStrip } from './atoms';
 import FirmBadge from '../../components/FirmBadge';
+import apiClient from '../../utils/api';
 import { formatDate, grams, rate, rupees } from './format';
 
 const LOCKED_HINT = 'This row belongs to another firm. Switch firm to change it.';
@@ -64,6 +65,8 @@ const SettlementRow = ({
   const Icon = meta.icon;
   const isReturn = row.kind === 'ret';
   const isRateCut = row.kind === 'rate';
+  const isPaymentRow = row.kind === 'rate' || row.kind === 'cash';
+  const [editingPaymentMethod, setEditingPaymentMethod] = useState(false);
   const isMoneyToFine = row.kind === 'm2f';
   const missingRate = isRateCut && !row.ratePerGram;
 
@@ -94,8 +97,42 @@ const SettlementRow = ({
             <FirmBadge firmId={row.firmId} />
             <span className={`led-tag${isReturn ? ' ret' : ''}`}>{meta.label}</span>
             {isRateCut && row.cashPaid > 0 && <span className="led-tag ok">Paid</span>}
-            {isRateCut && row.paymentMethod === 'rtgs' && <span className="led-tag rtgs">RTGS</span>}
-            {isRateCut && row.paymentMethod === 'cash' && <span className="led-tag cash-pm">Cash</span>}
+            {isPaymentRow && row.paymentMethod === 'rtgs' && <span className="led-tag rtgs">RTGS</span>}
+            {isPaymentRow && row.paymentMethod === 'cash' && <span className="led-tag cash-pm">Cash</span>}
+            {isPaymentRow && !editingPaymentMethod && (
+              <button
+                type="button"
+                className="led-tag-edit"
+                title="Change payment method"
+                onClick={(e) => { e.stopPropagation(); setEditingPaymentMethod(true); }}
+              >
+                <Pencil size={11} />
+              </button>
+            )}
+            {isPaymentRow && editingPaymentMethod && (
+              <select
+                className="led-pm-select"
+                value={row.paymentMethod || ''}
+                onClick={(e) => e.stopPropagation()}
+                onChange={async (e) => {
+                  e.stopPropagation();
+                  const val = e.target.value || null;
+                  try {
+                    await apiClient.patch(`/settlements/${row.id}/payment-method`, { payment_method: val });
+                    row.paymentMethod = val;
+                  } catch (err) {
+                    console.error('Failed to update payment method', err);
+                  }
+                  setEditingPaymentMethod(false);
+                }}
+                onBlur={() => setEditingPaymentMethod(false)}
+                autoFocus
+              >
+                <option value="">Select...</option>
+                <option value="rtgs">Bank Transfer (RTGS)</option>
+                <option value="cash">Cash</option>
+              </select>
+            )}
             {missingRate && <span className="led-tag pend">Rate missing</span>}
           </div>
           <div className="led-rowline">

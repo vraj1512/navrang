@@ -431,7 +431,7 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
             : type === 'money'
               ? parseFloat(draft.cash_paid) || parseFloat(draft.amount) || 0
               : null,
-        payment_method: type === 'rate_cut' ? draft.payment_method || null : null,
+        payment_method: (type === 'rate_cut' || type === 'money') ? draft.payment_method || null : null,
       };
       await apiClient.put(`/settlements/${draft.id}`, body);
       toast.success('Settlement updated. Balances recalculated.');
@@ -496,7 +496,7 @@ export const SettlementEditDialog = ({ open, settlement, supplierId, supplierNam
                     onChange={(event) => setDraft({ ...draft, cash_paid: event.target.value })}
                   />
                 </Field>
-                {type === 'rate_cut' && (
+                {(type === 'rate_cut' || type === 'money') && (
                   <Field label="Payment method">
                     <select
                       style={inputStyle}

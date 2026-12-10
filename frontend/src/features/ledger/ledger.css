@@ -923,6 +923,37 @@
   background: #fef3c7;
   color: #92400e;
 }
+.ledger-v2 .led-tag-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--led-border);
+  background: var(--led-surface);
+  color: var(--led-ink-mute);
+  cursor: pointer;
+  padding: 0;
+  margin-left: 2px;
+  vertical-align: middle;
+  transition: color 0.15s, border-color 0.15s;
+}
+.ledger-v2 .led-tag-edit:hover {
+  color: var(--led-ink);
+  border-color: var(--led-ink-soft);
+}
+.ledger-v2 .led-pm-select {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--led-accent);
+  background: var(--led-surface);
+  color: var(--led-ink);
+  cursor: pointer;
+  margin-left: 2px;
+}
 .ledger-v2 .led-rowline {
   font-size: 12px;
   letter-spacing: 0;

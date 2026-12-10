@@ -334,7 +334,7 @@ const SettlementForm = () => {
         notes: notes || null,
         voucher_image: voucherImages[0] || null,  // legacy field: ledger/PDF paths read this
         voucher_images: voucherImages,  // full list (new multi-voucher support)
-        payment_method: settlementType === "rate_cut" ? paymentMethod || null : null,
+        payment_method: (settlementType === "rate_cut" || settlementType === "money") ? paymentMethod || null : null,
         // Only include insurance_value and courier if both are provided
         ...(insuranceValue && effectiveCourier && {
           insurance_value: parseFloat(insuranceValue),
@@ -682,8 +682,8 @@ const SettlementForm = () => {
                   </div>
                 )}
 
-                {/* Payment Method (for rate_cut) */}
-                {settlementType === "rate_cut" && (
+                {/* Payment Method (for rate_cut & money) */}
+                {(settlementType === "rate_cut" || settlementType === "money") && (
                   <div>
                     <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                       Payment Method
@@ -987,12 +987,14 @@ const SettlementForm = () => {
                           : `${amount}g`}
                     </span>
                   </div>
-                  {settlementType === "rate_cut" && (
+                  {(settlementType === "rate_cut" || settlementType === "money") && (
                     <>
+                    {settlementType === "rate_cut" && (
                     <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                       <span className="text-stone-600 dark:text-stone-400">Rate per Gram:</span>
                       <span className="font-semibold text-stone-900 dark:text-white">₹{ratePerGram}</span>
                     </div>
+                    )}
                     {paymentMethod && (
                       <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                         <span className="text-stone-600 dark:text-stone-400">Payment Method:</span>
