@@ -395,6 +395,7 @@ def _recalculate_invoice_money(
     discount_percent: Optional[float],
     discount_amount: float,
     old_gold_exchange: Optional[dict] = None,
+    udhar_amount: float = 0.0,
 ) -> dict:
     """Rebuild every line and invoice total from the same inputs used by POS."""
     if firm_id not in _VALID_INVOICE_FIRMS:
@@ -556,7 +557,7 @@ def _recalculate_invoice_money(
     if exchange_value > remaining_before_exchange + 0.005:
         raise HTTPException(status_code=422, detail="Old-gold exchange cannot exceed the invoice value after discount")
     after_adjustments = max(0.0, remaining_before_exchange - exchange_value)
-    grand_total = _round_half_up(after_adjustments)
+    grand_total = _round_half_up(after_adjustments + udhar_amount)
     round_off = grand_total - after_adjustments
     return {
         "items": rebuilt_items,
@@ -574,6 +575,7 @@ def _recalculate_invoice_money(
         },
         "grand_total": _round_money(grand_total),
         "round_off": _round_money(round_off),
+        "udhar_amount": _round_money(udhar_amount),
         "tax_mode": tax_mode,
     }
 
@@ -3256,6 +3258,7 @@ async def _correct_finalized_invoice_in_transaction(
         discount_percent=discount_percent,
         discount_amount=discount_amount or 0,
         old_gold_exchange=old_gold_exchange,
+        udhar_amount=float(data.get("udhar_amount", existing.get("udhar_amount", 0)) or 0),
     )
 
     requested_advance = _money(

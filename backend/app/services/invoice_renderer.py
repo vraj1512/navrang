@@ -283,6 +283,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
     grand_total = float(invoice.get("grand_total", 0) or 0)
     discount = float(invoice.get("discount_amount", 0) or 0)
     advance = float(invoice.get("advance_amount", 0) or 0)
+    udhar = float(invoice.get("udhar_amount", 0) or 0)
     balance_due = float(invoice.get("balance_due", 0) or 0)
     round_off = float(invoice.get("round_off", 0) or 0)
     tax = invoice.get("tax_details") or {}
@@ -389,6 +390,8 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
             "advance_amount":   advance,
             "advance_formatted": _fmt_inr(advance),
             "advance_method_label": advance_method_label,
+            "udhar_amount":     udhar,
+            "udhar_formatted":  _fmt_inr(udhar),
             "total_paid":       total_paid,
             "total_paid_formatted": _fmt_inr(total_paid),
             "balance_due_formatted": _fmt_inr(balance_due),

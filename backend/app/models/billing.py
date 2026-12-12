@@ -181,6 +181,7 @@ class InvoiceCreate(BaseModel):
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0  # Can be negative only if advance > grand_total (handled in finalize)
     advance_amount: float = Field(default=0.0, ge=0)  # BUG 5 FIX: must be >= 0
+    udhar_amount: float = Field(default=0.0, ge=0)  # Customer previous outstanding added to bill total
     idempotency_key: Optional[str] = Field(None, max_length=255)  # Deduplicate network retries on draft creation
 
     notes: Optional[str] = None
@@ -229,6 +230,7 @@ class FinalizedInvoiceCorrection(BaseModel):
     old_gold_exchange: Optional[OldGoldExchange] = None
     payments: Optional[List[PaymentDetail]] = None
     advance_amount: Optional[float] = Field(default=None, ge=0)
+    udhar_amount: Optional[float] = Field(default=None, ge=0)  # Customer previous outstanding added to bill total
     advance_payment_method: Optional[str] = None
     advance_reference: Optional[str] = None
     payment_due_date: Optional[str] = None

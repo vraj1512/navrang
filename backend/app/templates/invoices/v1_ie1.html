@@ -477,6 +477,10 @@
       {% if inv.discount_amount > 0 %}<div class="row minus"><span class="k">Trade Discount</span><span class="v">− {{ inv.discount_formatted }}</span></div>{% endif %}
       {% if inv.round_off != 0 %}<div class="row sub"><span class="k">Round-off</span><span class="v">{{ inv.round_off_formatted }}</span></div>{% endif %}
 
+      {% if inv.udhar_amount > 0 %}
+      <div class="row"><span class="k">Previous balance (Udhar)</span><span class="v">+ {{ inv.udhar_formatted }}</span></div>
+      {% endif %}
+
       <div class="row grand"><span class="k">Grand total</span><span class="v">₹ {{ inv.grand_total_formatted }}</span></div>
 
       {% if inv.advance_amount > 0 %}<div class="row minus"><span class="k">Less: Advance</span><span class="v">− {{ inv.advance_formatted }}</span></div>{% endif %}
