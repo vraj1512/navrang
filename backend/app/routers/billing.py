@@ -558,7 +558,7 @@ def _recalculate_invoice_money(
         raise HTTPException(status_code=422, detail="Old-gold exchange cannot exceed the invoice value after discount")
     after_adjustments = max(0.0, remaining_before_exchange - exchange_value)
     grand_total = _round_half_up(after_adjustments + udhar_amount)
-    round_off = grand_total - after_adjustments
+    round_off = grand_total - after_adjustments - udhar_amount
     return {
         "items": rebuilt_items,
         "subtotal": _round_money(subtotal),
@@ -5436,7 +5436,7 @@ def _convert_firm_money(inv: dict, target_firm: str) -> dict:
     # rounding (X.5 → nearest even), which would diverge by ₹1 on exact X.50 totals.
     # after_discount is always >= 0 here, so int(x + 0.5) is exact half-up parity.
     grand_total = float(int(after_discount + udhar + 0.5))  # POS: Math.round(afterDiscount + udharAmount)
-    round_off = _round_money(grand_total - after_discount)
+    round_off = _round_money(grand_total - after_discount - udhar)
     subtotal = _round_money(
         sum(i["total_value"] - i["cgst_amount"] - i["sgst_amount"] for i in new_items)
     )
