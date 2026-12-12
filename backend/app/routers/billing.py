@@ -1299,6 +1299,7 @@ async def list_invoices(
             "customer_id": doc.get("customer_id", ""),
             "grand_total": doc.get("grand_total", 0),
             "advance_amount": doc.get("advance_amount", 0),
+            "udhar_amount": doc.get("udhar_amount", 0),
             "balance_due": doc.get("balance_due", 0),
             "items_count": len(doc.get("items", [])),
             "connected_bills": doc.get("connected_bills", []),
@@ -1937,7 +1938,7 @@ def _ie1_huid_sale_approval_fingerprint(invoice: dict) -> str:
     fields = (
         "firm_id", "items", "subtotal", "discount_percent", "discount_amount",
         "tax_details", "grand_total", "round_off", "payments", "advance_amount",
-        "balance_due", "customer_id", "customer_name",
+        "udhar_amount", "balance_due", "customer_id", "customer_name",
     )
     return _invoice_operation_fingerprint({field: invoice.get(field) for field in fields})
 
@@ -2093,7 +2094,7 @@ def _weight_change_fingerprint(invoice: dict) -> str:
     fields = (
         "firm_id", "items", "subtotal", "discount_percent", "discount_amount",
         "tax_details", "grand_total", "round_off", "payments", "advance_amount",
-        "balance_due", "customer_id", "customer_name",
+        "udhar_amount", "balance_due", "customer_id", "customer_name",
     )
     return _invoice_operation_fingerprint({field: invoice.get(field) for field in fields})
 
@@ -2884,7 +2885,7 @@ async def update_draft_invoice(
 
     financial_request_fields = {
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
-        "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount", "udhar_amount",
         "invoice_number",
     }
     if existing_status == InvoiceStatus.FINALIZED.value and any(
@@ -2903,7 +2904,7 @@ async def update_draft_invoice(
         "customer_phone", "customer_address", "customer_city", "customer_state",
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
-        "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount", "udhar_amount", "notes",
         "advance_payment_method", "advance_reference", "payment_due_date",
         "customer_gstin", "customer_business_name", "customer_community", "is_b2b", "place_of_supply", "place_of_supply_code",
         "customer_birthday", "customer_anniversary",
@@ -2947,7 +2948,7 @@ async def update_draft_invoice(
     if existing_status == InvoiceStatus.FINALIZED.value:
         direct_financial_fields = {
             "subtotal", "discount_percent", "discount_amount", "tax_details",
-            "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+            "grand_total", "round_off", "payments", "balance_due", "advance_amount", "udhar_amount",
             "advance_payment_method", "advance_reference",
         }
         if any(field in clean for field in direct_financial_fields):
@@ -3031,7 +3032,7 @@ async def update_draft_invoice(
                 ]
                 refs += [r - ogx for r in refs if ogx > 0]  # allow old-gold exchange reduction (>0 also rejects NaN/inf)
                 # Accommodate udhar (previous customer debit added to bill total)
-                _udhar = float(merged.get("udhar_amount", 0) or 0)
+                _udhar = float(eff.get("udhar_amount", 0) or 0)
                 refs += [r + _udhar for r in refs if _udhar > 0]
                 refs = [r for r in refs if r > 0]
                 if refs:  # only enforce when a real reference is computable
@@ -3132,7 +3133,7 @@ async def update_draft_invoice(
     # Critical because admins can edit FINALIZED invoices (date, amount, items, etc.)
     financial_keys = {
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
-        "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount", "udhar_amount",
         "created_at", "invoice_number",
     }
     changed_financial = sorted(set(clean.keys()) & financial_keys)
@@ -5128,7 +5129,7 @@ async def _finalize_invoice_in_transaction(
     # Audit F4/F5: net payments (refunds deducted) and Decimal HALF-UP paise.
     # Python round() stored 9.62 for an exact 9.625 tie instead of 9.63.
     payments_total = _net_invoice_payment_total(existing.get("payments", []))
-    corrections_balance = _round_money(
+    corrected_balance = _round_money(
         max(0.0, float(existing.get("grand_total", 0) or 0) - payments_total - requested_advance)
     )
     udhar_amount = float(existing.get("udhar_amount", 0) or 0)
@@ -5139,7 +5140,7 @@ async def _finalize_invoice_in_transaction(
         "advance_breakdown": advance_breakdown,
         "advance_amount": requested_advance,
         "udhar_amount": udhar_amount,
-        "balance_due": corrections_balance,
+        "balance_due": corrected_balance,
         "updated_at": get_ist_now_isoformat(),
     }
     if idempotency_key:
