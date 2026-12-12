@@ -45,6 +45,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.invoice_pii import identity_numbers_for_pdf
 from app.utils.money_utils import calculate_making_weight, money_round, to_decimal
 from app.utils.stock_purity import huid_touch_for_stock
+from app.routers.customer_household import _udhar_total
 
 # ── Module-level base64 image cache ─────────────────────────────────────────
 # Images are read from disk and base64-encoded ONCE at first use, then served
@@ -847,6 +848,7 @@ async def get_customer_mini360(
         "total_purchases": total_purchases.get("total", 0),
         "purchase_count": total_purchases.get("count", 0),
         "advance_balance": advance_balance,
+        "udhar_balance": await _udhar_total([customer_id], firm_id),
         "recent_invoices": recent_invoices,
     }
 

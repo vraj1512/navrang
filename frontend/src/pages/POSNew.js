@@ -645,9 +645,11 @@ export default function POSNew() {
   const [discountAmt, setDiscountAmt] = useState('');
   const [discountPct, setDiscountPct] = useState('');
   const [advanceAmount, setAdvanceAmount] = useState('');
+  const [udharAmount, setUdharAmount] = useState('');  // customer previous outstanding added to bill
   const [advanceMode, setAdvanceMode] = useState('Cash');
   const [advanceRef, setAdvanceRef] = useState('');
   const [advanceAvailable, setAdvanceAvailable] = useState(0);
+  const [udharAvailable, setUdharAvailable] = useState(0);  // customer outstanding shown as a button to auto-fill
   const [paymentDueDate, setPaymentDueDate] = useState('');
   const [notes, setNotes] = useState('');
   const [finalInvoice, setFinalInvoice] = useState(null);
@@ -716,14 +718,15 @@ export default function POSNew() {
 
   // Customer history and available advance. Applying it remains an explicit action.
   useEffect(() => {
-    if (!selectedCustomerId) { setMini360(null); setAdvanceAvailable(0); return; }
+    if (!selectedCustomerId) { setMini360(null); setAdvanceAvailable(0); setUdharAvailable(0); return; }
     let cancelled = false;
     get(`/billing/customer-mini360/${selectedCustomerId}`).then(r => {
       if (cancelled) return;
       const d = r.data || r;
       setMini360(d);
       setAdvanceAvailable(Math.max(0, Number(d.advance_balance) || 0));
-    }).catch(() => { if (!cancelled) { setMini360(null); setAdvanceAvailable(0); } });
+      setUdharAvailable(Math.max(0, Number(d.udhar_balance) || 0));
+    }).catch(() => { if (!cancelled) { setMini360(null); setAdvanceAvailable(0); setUdharAvailable(0); } });
     return () => { cancelled = true; };
   }, [selectedCustomerId]); // eslint-disable-line
 
@@ -843,6 +846,7 @@ export default function POSNew() {
         amount: String(payment.amount || ''),
       })) : [{ mode: 'Cash', reference: '', amount: '' }]);
       setAdvanceAmount(inv.advance_amount ? String(inv.advance_amount) : '');
+      setUdharAmount(inv.udhar_amount ? String(inv.udhar_amount) : '');
       setAdvanceMode(inv.advance_payment_method || 'Cash');
       setAdvanceRef(inv.advance_reference || '');
       setPaymentDueDate(inv.payment_due_date || '');
@@ -880,7 +884,7 @@ export default function POSNew() {
   const { clearDraft } = useAutoDraft(
     'pos',
     user?.id,
-    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, occasionChanges, editing, showForm },
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, udharAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, occasionChanges, editing, showForm },
     (saved) => {
       if (saved.customer) setCustomer(saved.customer);
       if (saved.items?.length) setItems(saved.items.map(normalizeInvoiceItemTracking));
@@ -889,6 +893,7 @@ export default function POSNew() {
       if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
       if (saved.discountPct !== undefined) setDiscountPct(saved.discountPct);
       if (saved.advanceAmount !== undefined) setAdvanceAmount(saved.advanceAmount);
+      if (saved.udharAmount !== undefined) setUdharAmount(saved.udharAmount);
       if (saved.advanceMode) setAdvanceMode(saved.advanceMode);
       if (saved.advanceRef !== undefined) setAdvanceRef(saved.advanceRef);
       if (saved.notes !== undefined) setNotes(saved.notes);
@@ -937,9 +942,10 @@ export default function POSNew() {
   const gross = items.reduce((s, i) => s + i.total_value, 0);
   const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
   const oldGoldExchangeValue = Math.max(0, parseFloat(oldGoldExchange?.exchange_value) || 0);
+  const udhar = parseFloat(udharAmount) || 0;
   const afterDiscount = Math.max(0, gross - discount - oldGoldExchangeValue);
-  const roundOff = Math.round(afterDiscount) - afterDiscount;
-  const grandTotal = Math.round(afterDiscount);
+  const roundOff = Math.round(afterDiscount + udhar) - afterDiscount - udhar;
+  const grandTotal = Math.round(afterDiscount + udhar);
   const advance = clampAdvanceAmount(advanceAmount, grandTotal);
   const netPayable = Math.max(0, grandTotal - advance);
   const totalPaid = payments.reduce((sum, payment) => sum + netInvoicePayment(payment), 0);
@@ -1024,9 +1030,11 @@ export default function POSNew() {
     occasionCustomerId.current = c.id;
     setOccasionChanges({});
     setAdvanceAmount('');
+    setUdharAmount('');
     setAdvanceMode('Cash');
     setAdvanceRef('');
     setAdvanceAvailable(0);
+    setUdharAvailable(0);
     setMini360(null);
     setCustomer({
       prefix: c.prefix || '', name: c.name || '', father_name: c.father_name || '',
@@ -1052,9 +1060,11 @@ export default function POSNew() {
     occasionCustomerId.current = null;
     setOccasionChanges({});
     setAdvanceAmount('');
+    setUdharAmount('');
     setAdvanceMode('Cash');
     setAdvanceRef('');
     setAdvanceAvailable(0);
+    setUdharAvailable(0);
     setMini360(null);
     setCustomer({ ...EMPTY_CUSTOMER, name: 'Walk-in Customer' });
     setCustomerType('individual'); setSelectedCustomerId(null); setErrors({});
@@ -1412,7 +1422,7 @@ export default function POSNew() {
       is_b2b: isB2B,
       place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || deliveryState,
       place_of_supply_code: buyerStateCode,
-      grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+      grand_total: grandTotal, round_off: roundOff, advance_amount: advance, udhar_amount: udhar,
       advance_payment_method: advance > 0 ? advanceMode : null,
       advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
       payment_due_date: paymentDueDate || null,
@@ -1473,6 +1483,7 @@ export default function POSNew() {
       };
     }),
     advance_amount: advance,
+    udhar_amount: udhar,
     advance_payment_method: advance > 0 ? advanceMode : null,
     advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
     payment_due_date: paymentDueDate || null,
@@ -1673,7 +1684,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); occasionCustomerId.current = null; setOccasionChanges({}); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
+  const reset = () => { clearDraft(); occasionCustomerId.current = null; setOccasionChanges({}); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setUdharAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setUdharAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -1761,6 +1772,7 @@ export default function POSNew() {
           ))}
           {discount > 0 && <div className="line"><span className="lk">Discount</span><span className="lv minus">−₹{fmtINR(discount)}</span></div>}
           {oldGoldExchangeValue > 0 && <div className="line"><span className="lk">Old-gold exchange</span><span className="lv minus">−₹{fmtINR(oldGoldExchangeValue)}</span></div>}
+          {udhar > 0 && <div className="line"><span className="lk">Previous balance</span><span className="lv">+₹{fmtINR(udhar)}</span></div>}
           {Math.abs(roundOff) >= 0.005 && <div className="line"><span className="lk">Round-off</span><span className="lv">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span></div>}
           <div className="divr" />
           <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>{fmtINR(grandTotal)}</span></div>
@@ -1780,7 +1792,7 @@ export default function POSNew() {
         </>
       )}
     </div>
-  ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, oldGoldExchangeValue, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
+  ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, oldGoldExchangeValue, udhar, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
 
   if (correctionRequested && invoiceLoadState !== 'ready') {
     return (
@@ -2487,6 +2499,14 @@ export default function POSNew() {
                   </div>
                 </div>
                 <div className="field mb0"><label>Reference</label><input value={advanceRef} onChange={e => setAdvanceRef(e.target.value)} placeholder="UTR / receipt no." /></div>
+              </div>
+
+              <div className="card">
+                <div className="sec-h"><h3>Previous balance (Udhar)</h3></div>
+                {udharAvailable > 0 && (
+                  <button className="advchip" onClick={() => setUdharAmount(String(udharAvailable))}><Info />₹{fmtINR(udharAvailable)} outstanding · tap to apply</button>
+                )}
+                <div className="field mb0"><label>Amount (₹)</label><input className="mono" type="number" value={udharAmount} onChange={e => setUdharAmount(e.target.value)} onBlur={() => setUdharAmount(udhar > 0 ? String(udhar) : '')} placeholder="₹ 0" /></div>
               </div>
 
               <div className="card">
