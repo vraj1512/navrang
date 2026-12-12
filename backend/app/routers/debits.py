@@ -20,6 +20,7 @@ from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import require_customer_finance_access, require_role, verify_firm_access
+from app.routers.customer_household import _udhar_total
 
 
 
@@ -589,4 +590,28 @@ async def delete_customer_debit(
         "message": "Customer debit archived successfully",
         "payments_deleted": 0,
         "payments_retained": payments_count,
+    }
+
+
+@router.get("/customers/{customer_id}/udhar")
+async def get_customer_udhar_balance(
+    customer_id: str,
+    request: Request,
+    firm_id: str = "NJ",
+    _: dict = Depends(require_customer_finance_access)
+):
+    """Return the outstanding udhar (debit) balance for a single customer."""
+    firm_id = verify_firm_access(firm_id, request)
+
+    # Verify customer exists and is not soft-deleted
+    customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    balance = await _udhar_total([customer_id], firm_id)
+    return {
+        "customer_id": customer_id,
+        "customer_name": customer.get("name", ""),
+        "udhar_balance": round(float(balance or 0), 2),
+        "firm_id": firm_id,
     }

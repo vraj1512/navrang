@@ -2916,7 +2916,7 @@ async def update_draft_invoice(
             # Remove financial fields from allowed set for staff on finalized invoices
             financial_fields = {"grand_total", "subtotal", "discount_percent", "discount_amount",
                                 "tax_details", "round_off", "payments", "balance_due",
-                                "advance_amount", "created_at"}
+                                "advance_amount", "udhar_amount", "created_at"}
             for f in financial_fields:
                 allowed.discard(f)
 
@@ -3030,6 +3030,9 @@ async def update_draft_invoice(
                     sub - disc + ro,                      # subtotal already tax-inclusive
                 ]
                 refs += [r - ogx for r in refs if ogx > 0]  # allow old-gold exchange reduction (>0 also rejects NaN/inf)
+                # Accommodate udhar (previous customer debit added to bill total)
+                _udhar = float(merged.get("udhar_amount", 0) or 0)
+                refs += [r + _udhar for r in refs if _udhar > 0]
                 refs = [r for r in refs if r > 0]
                 if refs:  # only enforce when a real reference is computable
                     hi = max(refs)
@@ -3091,7 +3094,7 @@ async def update_draft_invoice(
             clean["customer_id"] = cust_id
             customer_sync_source["customer_id"] = cust_id
 
-    if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
+    if any(k in clean for k in ("payments", "advance_amount", "udhar_amount", "grand_total", "items", "discount_amount")):
         merged = {**existing, **clean}
         grand_total = float(merged.get("grand_total", 0) or 0)
         paid_total = _net_invoice_payment_total(merged.get("payments") or [])
@@ -3710,6 +3713,7 @@ async def _split_finalized_invoice_in_transaction(
         tax_mode=tax_mode,
         discount_percent=existing.get("discount_percent"),
         discount_amount=existing.get("discount_amount", 0),
+        udhar_amount=float(existing.get("udhar_amount", 0) or 0),
     )
     original_total = _money(existing.get("grand_total"), "Original invoice total")
     if abs(original_check["grand_total"] - original_total) > 1.01:
@@ -3729,6 +3733,7 @@ async def _split_finalized_invoice_in_transaction(
         tax_mode=tax_mode,
         discount_percent=None,
         discount_amount=source_discount,
+        udhar_amount=float(existing.get("udhar_amount", 0) or 0),
     )
     new_money = _recalculate_invoice_money(
         new_items,
@@ -3736,6 +3741,7 @@ async def _split_finalized_invoice_in_transaction(
         tax_mode=tax_mode,
         discount_percent=None,
         discount_amount=new_discount,
+        udhar_amount=0.0,
     )
     preservation_adjustment = _round_money(
         original_total - source_money["grand_total"] - new_money["grand_total"]
@@ -5098,19 +5104,42 @@ async def _finalize_invoice_in_transaction(
                 detail="The requested customer advance is no longer available. Refresh and try again.",
             )
 
+    requested_udhar = float(existing.get("udhar_amount", 0) or 0)
+    if requested_udhar > 0:
+        customer_id = existing["customer_id"]
+        new_debit = {
+            "id": str(uuid.uuid4()),
+            "customer_id": customer_id,
+            "customer_name": existing.get("customer_name", ""),
+            "customer_phone": existing.get("customer_whatsapp") or existing.get("customer_phone") or "",
+            "invoice_id": invoice_id,
+            "invoice_number": invoice_number,
+            "amount": requested_udhar,
+            "remaining_amount": requested_udhar,
+            "used_amount": 0.0,
+            "description": f"Udhar carried forward from invoice {invoice_number}",
+            "status": "Active",
+            "created_at": get_ist_now_isoformat(),
+            "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+            "firm_id": invoice_firm,
+        }
+        await database.db.customer_debits.insert_one(new_debit, session=session)
+
     # Audit F4/F5: net payments (refunds deducted) and Decimal HALF-UP paise.
     # Python round() stored 9.62 for an exact 9.625 tie instead of 9.63.
     payments_total = _net_invoice_payment_total(existing.get("payments", []))
-    corrected_balance = _round_money(
+    corrections_balance = _round_money(
         max(0.0, float(existing.get("grand_total", 0) or 0) - payments_total - requested_advance)
     )
+    udhar_amount = float(existing.get("udhar_amount", 0) or 0)
     final_values = {
         "status": InvoiceStatus.FINALIZED.value,
         "invoice_number": invoice_number,
         "firm_id": invoice_firm,
         "advance_breakdown": advance_breakdown,
         "advance_amount": requested_advance,
-        "balance_due": corrected_balance,
+        "udhar_amount": udhar_amount,
+        "balance_due": corrections_balance,
         "updated_at": get_ist_now_isoformat(),
     }
     if idempotency_key:
@@ -5401,10 +5430,11 @@ def _convert_firm_money(inv: dict, target_firm: str) -> dict:
         discount = _round_money(float(inv.get("discount_amount") or 0))
     discount = max(0.0, min(discount, gross))
     after_discount = max(0.0, gross - discount)
+    udhar = float(inv.get("udhar_amount", 0) or 0)
     # Half-up rounding to match JS Math.round (POS). Python round() is banker's
     # rounding (X.5 → nearest even), which would diverge by ₹1 on exact X.50 totals.
     # after_discount is always >= 0 here, so int(x + 0.5) is exact half-up parity.
-    grand_total = float(int(after_discount + 0.5))  # POS: Math.round(afterDiscount)
+    grand_total = float(int(after_discount + udhar + 0.5))  # POS: Math.round(afterDiscount + udharAmount)
     round_off = _round_money(grand_total - after_discount)
     subtotal = _round_money(
         sum(i["total_value"] - i["cgst_amount"] - i["sgst_amount"] for i in new_items)
@@ -5432,6 +5462,7 @@ def _convert_firm_money(inv: dict, target_firm: str) -> dict:
         "grand_total": grand_total,
         "round_off": round_off,
         "balance_due": balance_due,
+        "udhar_amount": _round_money(udhar),
     }
 
 
