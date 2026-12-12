@@ -308,6 +308,7 @@ class Invoice(BaseModel):
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0
     advance_amount: float = 0.0
+    udhar_amount: float = 0.0  # Customer previous outstanding added to bill total
     advance_payment_method: Optional[str] = None  # how advance was collected (Cash/UPI/Card/etc.)
     advance_reference: Optional[str] = None  # UTR / receipt no. for the advance
     payment_due_date: Optional[str] = None  # ISO date — system reminder for outstanding balance
