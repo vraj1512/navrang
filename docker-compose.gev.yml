@@ -1,0 +1,11 @@
+# Godview bridge override: scheduler-only env + pinned IP.
+# No network-level block: subnet already exists on navrang_nj-network;
+# declaring ipam here forces a network recreate (stops MongoDB). Never add it.
+services:
+  scheduler:
+    env_file:
+      - .env
+      - /home/ubuntu/navrang/scheduler-gev.env
+    networks:
+      nj-network:
+        ipv4_address: 172.18.0.10
