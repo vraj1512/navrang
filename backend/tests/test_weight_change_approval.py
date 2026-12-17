@@ -652,13 +652,17 @@ def test_admin_alerts_include_admins_with_is_active_null(monkeypatch):
 
     async def fake_notify_user(user_id, title, body, url="/", ntype="general", tag=""):
         sent.append(user_id)
+        # notify_user now reports its delivery counts; notify_admins reads them.
+        return {"in_app": 1, "push_accepted": 0}
 
     monkeypatch.setattr(notify_mod, "notify_user", fake_notify_user)
 
-    asyncio.run(notify_mod.notify_admins("New approval pending", "Weight change"))
+    result = asyncio.run(notify_mod.notify_admins("New approval pending", "Weight change"))
 
     assert captured["query"]["is_active"] == {"$ne": False}
     assert sent == ["admin-1", "admin-2"]
+    assert result["admins"] == 2
+    assert result["in_app"] == 2
 
 
 def test_owner_can_approve_his_own_request(monkeypatch):
