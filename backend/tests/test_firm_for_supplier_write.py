@@ -76,6 +76,16 @@ def test_ie1_view_write_for_nj_only_supplier_is_stamped_nj(monkeypatch):
     assert asyncio.run(dependencies.firm_for_supplier_write("IE1", ["sup-astmangal"])) == "NJ"
 
 
+def test_ie1_view_write_for_supplier_with_nj_history_stays_nj(monkeypatch):
+    db = _FakeDB(jewellery_entries=[{
+        "firm_id": "NJ",
+        "items": [{"supplier_id": "sup-nj"}],
+    }])
+    _patch_db(monkeypatch, db)
+
+    assert asyncio.run(dependencies.firm_for_supplier_write("IE1", ["sup-nj"])) == "NJ"
+
+
 def test_ie1_view_write_for_supplier_with_ie1_jewellery_keeps_ie1(monkeypatch):
     db = _FakeDB(jewellery_entries=[{
         "firm_id": "IE1",

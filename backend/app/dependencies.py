@@ -354,6 +354,11 @@ async def firm_for_supplier_write(requested_firm: str, supplier_ids) -> str:
     A supplier with no IE1 activity at all (no IE1 jewellery entry, no IE1
     settlement) keeps an NJ-only book, so a write made from the owner-wide view
     belongs to NJ. Suppliers that really trade in IE1 keep the requested firm.
+
+    The unknown case (a supplier with no history in either firm) also resolves to
+    NJ on purpose: NJ rows are visible from both views, so a wrong NJ stamp shows
+    up and can be corrected, while a wrong IE1 stamp hides the row from the NJ
+    ledger - which is the incident this function exists to prevent.
     """
     if requested_firm != "IE1":
         return requested_firm
