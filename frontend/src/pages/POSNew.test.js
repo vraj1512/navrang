@@ -138,6 +138,34 @@ describe('POS finalized invoice correction', () => {
     get.mockReset();
   });
 
+  test('editing another item preserves a historical HM amount', async () => {
+    await act(async () => { root.render(<POSNew />); await Promise.resolve(); });
+    await act(async () => {
+      resolveInvoice({ data: {
+        id: 'invoice-82', invoice_number: 'IE1/QUO/0065', status: 'Finalized', firm_id: 'NJ',
+        customer_name: 'Test', customer_state: 'Gujarat', tax_details: {}, payments: [],
+        items: [
+          { description: 'GENTS LUCKY', purity: '22K', gross_weight: 300, net_weight: 300, metal_rate: 11790, making_charge_type: '/g', making_charge_rate: 1550, addons: [{ addon_type: 'HM STAMP PROCESS CHECKING CARD', percent: 1.7, amount: 368870.25 }] },
+          { description: 'Glasses', purity: '22K', gross_weight: 1, net_weight: 1, metal_rate: 1000, making_charge_type: 'Fixed', making_charge_rate: 0, addons: [] },
+        ],
+      } });
+      await Promise.resolve();
+    });
+    const before = container.textContent;
+    expect(before).toContain('43,70,870.25');
+    await act(async () => { container.querySelectorAll('.itacts')[1].querySelector('button.minibtn').click(); });
+    await act(async () => {
+      [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'Update item').click();
+    });
+    expect(container.textContent).toContain('43,70,870.25');
+    expect(container.textContent).not.toContain('40,70,034');
+    await act(async () => { container.querySelector('.itacts button.minibtn').click(); });
+    await act(async () => {
+      [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'Update item').click();
+    });
+    expect(container.textContent).toContain('43,70,870.25');
+  });
+
   test('keeps hook order stable while a finalized invoice loads into POS', async () => {
     await act(async () => {
       root.render(<POSNew />);

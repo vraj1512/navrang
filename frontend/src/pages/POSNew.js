@@ -1257,16 +1257,16 @@ export default function POSNew() {
   };
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
   const setHmProcessPercent = (i, value) => setEditing(current => {
-    const updated = {
+    const base = calcItem({
+      ...current,
+      addons: (current.addons || []).filter(addon => addon.addon_type !== HM_STAMP_PROCESS_CARD),
+    }, taxMode).total_value_before_tax;
+    return calcItem({
       ...current,
       addons: current.addons.map((addon, index) => index === i
-        ? { ...addon, percent: value }
+        ? { ...addon, percent: value, ...(value === '' ? {} : { amount: percentOfQuote(base, value) }) }
         : addon),
-    };
-    const next = editIdx === null
-      ? [...items, updated]
-      : items.map((item, index) => index === editIdx ? updated : item);
-    return recalculateHmProcessCharges(next, taxMode)[editIdx === null ? next.length - 1 : editIdx];
+    }, taxMode);
   });
   const rmAddon = i => setEditing(p => { const addons = p.addons.filter((_, j) => j !== i); return { ...p, addons, hsn: computeHSN(p.purity, addons) }; });
 
@@ -1305,10 +1305,13 @@ export default function POSNew() {
     if (rateError) ie.metal_rate = rateError;
     setItemErrors(ie);
     if (Object.keys(ie).length) { toast.error('Fix the highlighted item fields'); return; }
+    // Existing cards may use the historical whole-quotation basis. Keep their
+    // stored amounts unless the user explicitly edits the charge.
+    const savedItem = editIdx === null ? recalculateHmProcessCharges([c], taxMode)[0] : c;
     const nextItems = editIdx !== null
-      ? items.map((item, index) => index === editIdx ? c : item)
-      : [...items, c];
-    setItems(recalculateHmProcessCharges(nextItems, taxMode));
+      ? items.map((item, index) => index === editIdx ? savedItem : item)
+      : [...items, savedItem];
+    setItems(nextItems);
     if (editIdx !== null) {
       setEditing({ ...EMPTY_ITEM }); toast.success('Updated');
     } else {
@@ -1363,7 +1366,7 @@ export default function POSNew() {
   };
 
   const nn = v => Math.max(0, parseFloat(v) || 0);
-  const buildItems = () => recalculateHmProcessCharges(items, taxMode).map(source => {
+  const buildItems = () => items.map(source => {
     const i = normalizeInvoiceItemTracking(source);
     return ({
       item_id: i.item_id, barcode: i.barcode,
