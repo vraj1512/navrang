@@ -618,6 +618,98 @@ def test_entry_put_preserves_unmodelled_item_fields(jewellery_router):
     assert item["notes"] == "hallmarked"
 
 
+def test_entry_put_preserves_the_firm_stamp(jewellery_router):
+    """A PUT must never un-stamp firm_id.
+
+    JewelleryEntryCreate carries no firm_id, so the reconstructed JewelleryEntry
+    had firm_id=None and $set-ing it dropped an NJ entry out of the NJ ledger on
+    its first edit (production: entries dated 2026-12-10 with null firm_id).
+    """
+    from app.models.jewellery import JewelleryEntryCreate
+
+    r = jewellery_router
+    r.db._collections["suppliers"] = _collection(
+        [{"id": "sup-1", "name": "Mehta Gold Traders"}]
+    )
+    payload = JewelleryEntryCreate(
+        items=[{
+            "supplier_id": "sup-1",
+            "supplier_name": "Mehta Gold Traders",
+            "purity": 92,
+            "gross_weight": 10.0,
+            "net_weight": 9.0,
+            "wastage_percent": 4.0,
+            "ghat_weight": 0.0,
+            "fine_payable": 8.64,
+            "extra_charges": 0,
+        }],
+        voucher_image="voucher.jpg",
+        notes=None,
+        entry_date="2026-10-01",
+    )
+
+    asyncio.run(
+        r.module.update_jewellery_entry(
+            "entry-1",
+            payload,
+            current_user={"role": "admin", "username": "tester"},
+            request=None,
+            firm_id="NJ",
+        )
+    )
+
+    assert r.db.jewellery_entries.rows[0]["firm_id"] == "NJ"
+
+
+def test_entry_put_keeps_display_order_and_voucher_pages(jewellery_router):
+    """The same wipe hits display_order and omitted voucher_images.
+
+    display_order is owned by the ledger reorder PATCH and voucher_images by
+    the attach-images flow; a full PUT from a client that carries neither must
+    not blank them.
+    """
+    from app.config import Config
+    from app.models.jewellery import JewelleryEntryCreate
+
+    r = jewellery_router
+    stored = r.db.jewellery_entries.rows[0]
+    stored["display_order"] = 7
+    stored["voucher_images"] = ["page1.jpg", "page2.jpg"]
+    r.db._collections["suppliers"] = _collection(
+        [{"id": "sup-1", "name": "Mehta Gold Traders"}]
+    )
+    payload = JewelleryEntryCreate(
+        items=[{
+            "supplier_id": "sup-1",
+            "supplier_name": "Mehta Gold Traders",
+            "purity": 92,
+            "gross_weight": 10.0,
+            "net_weight": 9.0,
+            "wastage_percent": 4.0,
+            "ghat_weight": 0.0,
+            "fine_payable": 8.64,
+            "extra_charges": 0,
+        }],
+        voucher_image=None,
+        voucher_images=None,
+        notes=None,
+        entry_date="2026-10-01",
+    )
+
+    asyncio.run(
+        r.module.update_jewellery_entry(
+            "entry-1",
+            payload,
+            current_user={"role": "admin", "username": Config.OWNER_USERNAME},
+            request=None,
+            firm_id="NJ",
+        )
+    )
+
+    assert stored["display_order"] == 7
+    assert stored["voucher_images"] == ["page1.jpg", "page2.jpg"]
+
+
 def test_the_put_merge_is_actually_in_the_router():
     import pathlib
 

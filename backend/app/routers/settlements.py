@@ -512,7 +512,14 @@ async def update_settlement(
         # their own dedicated flows (delivery confirmation, voucher generation).
         for _protected in ("settlement_date", "voucher_number", "version",
                            "delivery_token", "delivery_status", "delivered_at",
-                           "delivery_confirmed_by"):
+                           "delivery_confirmed_by",
+                           # SettlementCreate carries no firm_id, so the
+                           # reconstructed model has firm_id=None and $set-ing
+                           # it UN-STAMPS the row out of its firm's ledger
+                           # (production: 105 NJ/ vouchers ended up with a null
+                           # firm_id). An edit never moves a settlement between
+                           # firms, so never send the field.
+                           "firm_id"):
             update_data.pop(_protected, None)
         # Voucher images: SettlementCreate defaults voucher_images to [] and
         # voucher_image to None when the caller doesn't send them. Only

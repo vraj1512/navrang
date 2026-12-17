@@ -345,6 +345,18 @@ async def update_jewellery_entry(
         update_data.pop('status', None)
         update_data.pop('created_by', None)
         update_data.pop('created_by_name', None)
+        # BUGFIX: JewelleryEntryCreate has no firm_id either, so the
+        # reconstructed model carries firm_id=None and $set-ing it UN-STAMPS the
+        # entry: it drops out of its firm's ledger after one edit. The book a
+        # row was created in never changes on an edit, so never send the field.
+        update_data.pop('firm_id', None)
+        # Same class of bug for the two other fields the create model does not
+        # carry: display_order is set only by the ledger reorder PATCH, and an
+        # omitted voucher_images must not clear the stored pages (sending []
+        # explicitly still clears them).
+        update_data.pop('display_order', None)
+        if update_data.get('voucher_images') is None:
+            update_data.pop('voucher_images', None)
         new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 

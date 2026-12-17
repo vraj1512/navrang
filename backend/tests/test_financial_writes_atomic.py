@@ -363,6 +363,42 @@ def test_settlement_update_atomic_with_audit(settlements_env):
     assert sessions_after, "update ran without a transaction session"
 
 
+def test_settlement_update_keeps_its_firm_stamp(settlements_env):
+    """An edit must not un-stamp firm_id.
+
+    SettlementCreate carries no firm_id, so the reconstructed Settlement had
+    firm_id=None and $set-ing it dropped the row out of its firm's ledger
+    (production: 105 NJ/ vouchers ended up with a null firm_id).
+    """
+    store = settlements_env
+    created = _create(store)
+    assert store.data["settlements"][created.id]["firm_id"] == "NJ"
+
+    asyncio.run(settlements_router.update_settlement(
+        created.id,
+        _make_settlement(amount=61000.0),
+        current_user=ADMIN,
+    ))
+
+    assert store.data["settlements"][created.id]["firm_id"] == "NJ"
+
+
+def test_settlement_update_does_not_invent_a_firm(settlements_env):
+    """A legacy null-firm row stays null until the backfill decides; an edit is
+    not the place to guess which book it belongs to."""
+    store = settlements_env
+    created = _create(store)
+    store.data["settlements"][created.id]["firm_id"] = None
+
+    asyncio.run(settlements_router.update_settlement(
+        created.id,
+        _make_settlement(amount=61000.0),
+        current_user=ADMIN,
+    ))
+
+    assert store.data["settlements"][created.id]["firm_id"] is None
+
+
 def test_settlement_update_conflict_changes_nothing(settlements_env):
     store = settlements_env
     created = _create(store)
