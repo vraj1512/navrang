@@ -596,7 +596,7 @@
       {% endif %}
       {% if inv.round_off != 0 %}<div class="row sub"><span class="k">Round-off</span><span class="v">{{ inv.round_off_formatted }}</span></div>{% endif %}
 
-      {% if inv.udhar_amount > 0 %}
+      {% if inv.get('udhar_amount', 0) > 0 %}
       <div class="row"><span class="k">Previous balance (Udhar)</span><span class="v">+ {{ inv.udhar_formatted }}</span></div>
       {% endif %}
 

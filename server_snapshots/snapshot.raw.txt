@@ -1,0 +1,7 @@
+# collected 2026-12-12T08:50:01Z
+# --- root crontab (active lines) ---
+30 20 * * * cd /home/ubuntu/navrang && set -a && . /home/ubuntu/navrang/.env && set +a && UPLOAD_TO_R2=1 /home/ubuntu/navrang/backend/scripts/backup_mongo.sh >> /var/log/navrang-backup.log 2>&1 # navrang-nightly-backup (managed)
+15 3 */3 * * /usr/local/bin/docker-cleanup.sh >> /var/log/docker-cleanup.log 2>&1
+*/5 * * * * /home/ubuntu/navrang/backend/scripts/collect_server_snapshot.sh >> /var/log/navrang-snapshot.log 2>&1 # navrang-server-snapshot (managed)
+# --- ubuntu crontab (active lines) ---
+58 1,7,13,19 * * * "/home/ubuntu/.acme.sh"/acme.sh --cron --home "/home/ubuntu/.acme.sh" > /dev/null
