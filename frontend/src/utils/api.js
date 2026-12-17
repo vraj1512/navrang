@@ -9,7 +9,12 @@ const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || (
 // Module-level mutable variable so SecondFirmContext can flip it at runtime.
 // All GET requests automatically append ?firm_id=NJ or ?firm_id=IE1.
 let _currentFirmId = 'NJ';
-export const setApiFirmId = (firmId) => { _currentFirmId = firmId || 'NJ'; };
+// Only two firms exist. sessionStorage can hold a stale or misspelled value, and
+// a typo silently became an NJ scope: writes then landed in the wrong book.
+const API_FIRMS = ['NJ', 'IE1'];
+export const setApiFirmId = (firmId) => {
+  _currentFirmId = API_FIRMS.includes(firmId) ? firmId : 'NJ';
+};
 export const getApiFirmId = () => _currentFirmId;
 
 let _firmToken = '';
