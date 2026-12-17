@@ -343,6 +343,37 @@ def firm_scope_filter(firm_id: str) -> dict:
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
+async def firm_for_supplier_write(requested_firm: str, supplier_ids) -> str:
+    """Firm that a supplier-side write (settlement, jewellery entry) belongs to.
+
+    IE1 is the owner-wide *view* (see firm_scope_filter): while an IE1 session is
+    active the operator sees and settles NJ suppliers too. Stamping such a write
+    firm_id="IE1" hid it from the NJ ledger - production lost 10 NJ settlements
+    that way (e.g. Astmangal NJ/151226/004, 15 g rate cut).
+
+    A supplier with no IE1 activity at all (no IE1 jewellery entry, no IE1
+    settlement) keeps an NJ-only book, so a write made from the owner-wide view
+    belongs to NJ. Suppliers that really trade in IE1 keep the requested firm.
+    """
+    if requested_firm != "IE1":
+        return requested_firm
+    ids = [s for s in (supplier_ids or []) if s]
+    if not ids:
+        return requested_firm
+    db = get_database()
+    ie1_entry = await db.jewellery_entries.find_one(
+        {"firm_id": "IE1", "items.supplier_id": {"$in": ids}}, {"_id": 1}
+    )
+    if ie1_entry:
+        return requested_firm
+    ie1_settlement = await db.settlements.find_one(
+        {"firm_id": "IE1", "supplier_id": {"$in": ids}}, {"_id": 1}
+    )
+    if ie1_settlement:
+        return requested_firm
+    return "NJ"
+
+
 # ---------------------------------------------------------------------------
 # IE1 READ GUARDS (isolation audit 2026-11-23)
 # NJ sessions must not see OR infer anything about IE1 — including rows that

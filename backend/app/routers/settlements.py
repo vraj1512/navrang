@@ -22,6 +22,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import (
     get_current_user, require_role, require_settlement_access, verify_firm_access,
     firm_scope_filter, firm_document_guard, cross_firm_write_note,
+    firm_for_supplier_write,
 )
 
 _settlement_guard = firm_document_guard(
@@ -77,18 +78,22 @@ def get_date_code() -> str:
     return today.strftime("%d%m%y")
 
 
-async def generate_voucher_number() -> str:
+async def generate_voucher_number(firm_id: str = "NJ") -> str:
     """
     Generate sequential voucher number for settlements.
-    Format: NJ/DDMMYY/NUMBER
-    Example: NJ/200226/001
+    Format: {FIRM}/DDMMYY/NUMBER - NJ/200226/001 or IE1/200226/001
+
+    Each firm has its own daily counter (same rule as challan numbering), so an
+    IE1 voucher can never carry an NJ number. Previously the prefix was
+    hardcoded "NJ", which mislabeled IE1 settlements as NJ ones.
 
     Uses MongoDB atomic counter for thread-safety.
     """
     from pymongo import ReturnDocument
 
+    prefix = "IE1" if firm_id == "IE1" else "NJ"
     date_code = get_date_code()
-    counter_id = f"voucher_nj_{date_code}"
+    counter_id = f"voucher_{prefix.lower()}_{date_code}"
 
     # ATOMIC INCREMENT - guaranteed unique across concurrent requests
     counter_doc = await database.db.counters.find_one_and_update(
@@ -99,7 +104,7 @@ async def generate_voucher_number() -> str:
     )
 
     sequence_number = counter_doc["sequence"]
-    return f"NJ/{date_code}/{sequence_number:03d}"
+    return f"{prefix}/{date_code}/{sequence_number:03d}"
 
 
 def _normalize_settlement_money(data: dict) -> dict:
@@ -174,6 +179,11 @@ async def create_settlement(
     try:
         firm_id = firm_id if isinstance(firm_id, str) else "NJ"
         verified_firm_id = verify_firm_access(firm_id, request)
+        # The IE1 session is an owner-wide view, so an NJ supplier can be settled
+        # while it is active. Keep the write in the firm whose book it settles:
+        # 10 NJ settlements (incl. Astmangal NJ/151226/004) were stamped IE1 and
+        # vanished from the NJ ledger.
+        verified_firm_id = await firm_for_supplier_write(verified_firm_id, [settlement.supplier_id])
         normalized_key = idempotency_key.strip()
         if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", normalized_key):
             raise HTTPException(status_code=400, detail="Invalid Idempotency-Key format")
@@ -205,7 +215,7 @@ async def create_settlement(
         settlement_obj = Settlement(**proposed_data)
 
         # Generate a voucher only after ruling out an idempotent replay.
-        settlement_obj.voucher_number = await generate_voucher_number()
+        settlement_obj.voucher_number = await generate_voucher_number(verified_firm_id)
 
         # Validate supplier exists and name matches
         # CRITICAL FIX #19: Check that supplier exists AND is not deleted

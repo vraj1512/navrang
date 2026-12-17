@@ -19,6 +19,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import (
     get_current_user, require_role, require_jewellery_access, verify_firm_access,
     firm_scope_filter, firm_document_guard, cross_firm_write_note,
+    firm_for_supplier_write,
 )
 
 _entry_guard = firm_document_guard(
@@ -89,6 +90,11 @@ async def create_jewellery_entry(
         # Validate all supplier_ids exist and names match
         # OPTIMIZATION: Use $in query to fetch all suppliers at once (N+1 fix)
         unique_supplier_ids = list(set(item.supplier_id for item in entry_obj.items))
+
+        # The IE1 session is an owner-wide view, so entries for NJ suppliers get
+        # created from it too. Stamp the firm whose book the gold lands in, or the
+        # entry vanishes from the NJ ledger (same bug as Astmangal's settlements).
+        verified_firm_id = await firm_for_supplier_write(verified_firm_id, unique_supplier_ids)
 
         # Fetch active suppliers
         cursor = database.db.suppliers.find({

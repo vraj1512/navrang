@@ -292,6 +292,35 @@ def test_settlement_create_record_and_audit_share_one_transaction(settlements_en
     assert all(s is not None for s in store.mutation_sessions[-2:])
 
 
+def test_settlement_from_ie1_owner_view_for_nj_supplier_is_stamped_nj(settlements_env):
+    """IE1 is a combined view; the write still belongs to the supplier's NJ book.
+
+    Regression: 10 NJ settlements (incl. Astmangal NJ/151226/004) were stamped
+    firm_id="IE1" from that view and vanished from the NJ ledger.
+    """
+    store = settlements_env
+    result = asyncio.run(settlements_router.create_settlement(
+        REQUEST,
+        _make_settlement(),
+        idempotency_key="idem-key-ie1-0001",
+        current_user=ADMIN,
+        firm_id="IE1",
+    ))
+
+    assert result.firm_id == "NJ"
+    assert result.voucher_number.startswith("NJ/")
+    assert store.data["settlements"][result.id]["firm_id"] == "NJ"
+
+
+def test_settlement_voucher_number_follows_firm_prefix(settlements_env):
+    ie1 = asyncio.run(settlements_router.generate_voucher_number("IE1"))
+    nj = asyncio.run(settlements_router.generate_voucher_number("NJ"))
+
+    date_code = settlements_router.get_date_code()
+    assert ie1 == f"IE1/{date_code}/001"
+    assert nj == f"NJ/{date_code}/001"  # separate counters, neither advances the other
+
+
 def test_settlement_create_audit_failure_rolls_back_voucher(settlements_env):
     store = settlements_env
     store.fail_next = ("audit_logs", "insert")
