@@ -14,7 +14,7 @@ from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.dependencies import (
     get_current_user, require_role, verify_firm_access, firm_scope_filter,
-    firm_document_guard, cross_firm_write_note,
+    firm_document_guard, cross_firm_write_note, firm_for_supplier_write,
 )
 
 _return_guard = firm_document_guard(
@@ -56,7 +56,6 @@ async def create_supplier_return(
         firm_id = firm_id if isinstance(firm_id, str) else "NJ"
         verified_firm_id = verify_firm_access(firm_id, request)
         return_obj = SupplierReturn(**supplier_return.dict())
-        return_obj.firm_id = verified_firm_id
 
         # Validate supplier exists and is not deleted
         supplier = await database.db.suppliers.find_one({
@@ -83,6 +82,16 @@ async def create_supplier_return(
                 status_code=404,
                 detail=f"Jewellery entry with ID '{return_obj.entry_id}' not found"
             )
+
+        # A return belongs to the book of the entry it returns from. The IE1
+        # session is an owner-wide view, so returning an NJ supplier's item from
+        # it used to stamp the return IE1 and hide it from the NJ ledger (same
+        # incident class as the IE1-stamped settlements).
+        entry_firm = entry.get("firm_id")
+        if entry_firm not in ("NJ", "IE1"):
+            entry_firm = await firm_for_supplier_write(verified_firm_id, [return_obj.supplier_id])
+        verified_firm_id = entry_firm
+        return_obj.firm_id = verified_firm_id
 
         # Validate item_index is within range
         if return_obj.item_index >= len(entry['items']):

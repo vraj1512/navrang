@@ -147,6 +147,42 @@ def cleanup_rejected_approval_images(approval_data: dict):
     return {"deleted": deleted_count, "failed": failed_count}
 
 
+_APPROVAL_FIRMS = ("NJ", "IE1")
+
+
+def _approval_firm(approval: dict) -> Optional[str]:
+    """The firm an approval belongs to, or None when it cannot be told.
+
+    Legacy approvals carry no firm_id. Guessing NJ would put an IE1 voucher /
+    entry into the NJ book, so callers fall back to the supplier or invoice
+    they already loaded instead.
+    """
+    firm = approval.get("firm_id")
+    if firm in _APPROVAL_FIRMS:
+        return firm
+    data_firm = (approval.get("data") or {}).get("firm_id")
+    return data_firm if data_firm in _APPROVAL_FIRMS else None
+
+
+async def _invoice_firm(approval: dict) -> str:
+    """The firm of the bill an approval acts on (weight change, HUID sale).
+
+    The bill's own firm decides its book: finalizing an IE1 bill with the
+    approval's firm (or a blind NJ default) failed the IE1/NJ check inside
+    billing._finalize_invoice_in_transaction with "Invoice not found", so the
+    weights were approved but the bill never finalized.
+    """
+    invoice_id = str((approval.get("data") or {}).get("invoice_id") or "").strip()
+    if invoice_id:
+        invoice = await database.db.invoices.find_one(
+            {"id": invoice_id, "deleted_at": None}, {"firm_id": 1}
+        )
+        firm = (invoice or {}).get("firm_id")
+        if firm in _APPROVAL_FIRMS:
+            return firm
+    return _approval_firm(approval) or "NJ"
+
+
 async def _insert_settlement_from_approval(approval: dict, approval_id: str, session) -> None:
     """Validate and insert the settlement carried by an approval.
 
@@ -169,6 +205,11 @@ async def _insert_settlement_from_approval(approval: dict, approval_id: str, ses
         )
 
     settlement_data = data.copy()
+    # A staff submission always carries the firm, but a legacy approval does
+    # not, and a hand-typed typo ("nj") hides the row from both firm books.
+    # The approval's own firm is the honest answer; None if even that is blank.
+    if settlement_data.get("firm_id") not in _APPROVAL_FIRMS:
+        settlement_data["firm_id"] = _approval_firm(approval)
     # Preserve who submitted this settlement for audit trail
     settlement_data["created_by"] = approval.get("submitted_by")
     settlement_data["created_by_name"] = approval.get("submitted_by_name")
@@ -191,6 +232,8 @@ async def _insert_jewellery_entry_from_approval(approval: dict, session) -> dict
 
     entry_data = approval["data"].copy()
     entry_data["status"] = "approved"  # Set status to approved when admin approves
+    if entry_data.get("firm_id") not in _APPROVAL_FIRMS:
+        entry_data["firm_id"] = _approval_firm(approval)
 
     # Preserve who submitted this entry for audit trail
     entry_data["created_by"] = approval.get("submitted_by")
@@ -250,6 +293,13 @@ async def _materialize_supplier_return_approval(approval: dict, session=None) ->
         return existing, True
 
     return_data = return_obj.dict()
+    if return_data.get("firm_id") not in _APPROVAL_FIRMS:
+        # The entry that owns the item is the authority on its firm; an approval
+        # written before returns were stamped may carry no firm at all.
+        entry_firm = entry.get("firm_id")
+        return_data["firm_id"] = (
+            entry_firm if entry_firm in _APPROVAL_FIRMS else _approval_firm(approval)
+        )
     return_data["created_by"] = approval.get("submitted_by")
     return_data["created_by_name"] = approval.get("submitted_by_name")
     try:
@@ -414,7 +464,7 @@ async def _apply_weight_change_approval(approval: dict, session, reviewer: dict 
         })
     return {
         "invoice_id": str(data.get("invoice_id") or ""),
-        "firm_id": approval.get("firm_id") or "NJ",
+        "firm_id": await _invoice_firm(approval),
         "applied": applied,
     }
 
@@ -703,7 +753,7 @@ async def approve_entry(
         if approval["type"] == _WEIGHT_CHANGE_APPROVAL_TYPE:
             weight_change_result = await _finalize_weight_change_bill(
                 str((approval.get("data") or {}).get("invoice_id") or ""),
-                approval.get("firm_id") or "NJ",
+                await _invoice_firm(approval),
                 current_user,
             )
 
@@ -1078,6 +1128,12 @@ async def edit_and_approve_entry(
                 status_code=400,
                 detail=f"Invalid settlement data: {str(validation_error)}"
             )
+
+    # The admin's edit payload can carry firm_id=None (or no firm at all). A
+    # materialised row belongs to the firm the request was submitted in, never
+    # to a blind None overwrite that hides it from both firm ledgers.
+    if entry_data.get("firm_id") not in _APPROVAL_FIRMS:
+        entry_data["firm_id"] = _approval_firm(original_approval)
 
     # Transactional edit-and-approve (review #3): insert + status flip +
     # edited-data persist commit together or not at all.

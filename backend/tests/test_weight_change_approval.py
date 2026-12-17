@@ -533,6 +533,35 @@ def test_approve_finalizes_the_bill_and_reports_its_number(monkeypatch):
     assert db.stock_items.docs[0]["net_weight_grams"] == pytest.approx(11.18)
 
 
+def test_approve_finalizes_with_the_bill_own_firm_when_the_approval_has_none(monkeypatch):
+    # A weight-change approval written before firms were stamped carries no
+    # firm_id. It used to fall back to NJ, so an IE1 bill never matched inside
+    # billing._finalize_invoice_in_transaction: weights approved, bill stuck.
+    approval = weight_change_approval()
+    approval["firm_id"] = None
+    ie1_invoice = invoice_doc(firm_id="IE1")
+    # The fingerprint binds the bill's own firm, so it must come from this bill.
+    approval["data"]["invoice_fingerprint"] = billing._weight_change_fingerprint(ie1_invoice)
+    db = install_approve_env(
+        monkeypatch,
+        invoice=ie1_invoice,
+        approval=approval,
+    )
+    finalize = AsyncMock(return_value={
+        "finalized": True, "invoice_number": "IE1/0460", "grand_total": 169510,
+    })
+    monkeypatch.setattr(approvals, "_finalize_weight_change_bill", finalize)
+
+    asyncio.run(approvals.approve_entry(
+        request("/approvals/approval-w1/approve"),
+        "approval-w1",
+        current_user=admin_user(),
+    ))
+
+    assert finalize.await_args.args[1] == "IE1"
+    assert db.pending_approvals.docs[0]["status"] == "approved"
+
+
 def test_approve_keeps_the_approval_when_the_bill_cannot_finalize(monkeypatch):
     db = install_approve_env(monkeypatch)
     finalize = AsyncMock(return_value={

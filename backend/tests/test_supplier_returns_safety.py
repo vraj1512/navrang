@@ -57,6 +57,35 @@ class ListCollection:
         return 1
 
 
+class _FakeSession:
+    """Session stand-in that runs the transaction body inline, no server."""
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_exc):
+        return False
+
+    async def with_transaction(self, fn):
+        return await fn(None)
+
+
+class _FakeClient:
+    async def start_session(self):
+        return _FakeSession()
+
+
+def _fake_mongo_client(monkeypatch):
+    """create/delete need a client; without one they refuse with 503.
+
+    Patching it here keeps these tests from depending on whatever another
+    test file left in app.database.
+    """
+    monkeypatch.setattr(
+        supplier_returns.database, "get_mongo_client", lambda: _FakeClient()
+    )
+
+
 def test_supplier_return_list_uses_real_collection_cursor(monkeypatch):
     collection = ListCollection()
     monkeypatch.setattr(
@@ -81,6 +110,7 @@ def test_supplier_return_list_uses_real_collection_cursor(monkeypatch):
 
 
 def test_concurrent_duplicate_supplier_return_is_rejected(monkeypatch):
+    _fake_mongo_client(monkeypatch)
     supplier = {"id": "supplier-1", "name": "Supplier One", "deleted_at": None}
     entry = {
         "id": "entry-1",
@@ -139,7 +169,75 @@ def test_concurrent_duplicate_supplier_return_is_rejected(monkeypatch):
     assert "already been returned" in exc_info.value.detail
 
 
+def test_return_is_stamped_with_the_entry_firm_not_the_session_firm(monkeypatch):
+    # IE1 is an owner-wide view. Returning an NJ supplier's item from it used to
+    # stamp IE1 and hide the return from the NJ ledger.
+    supplier = {"id": "supplier-1", "name": "Astmangal", "deleted_at": None}
+    entry = {
+        "id": "entry-1",
+        "firm_id": "NJ",
+        "items": [{"supplier_id": "supplier-1"}],
+    }
+    approvals_collection = SimpleNamespace(insert_one=AsyncMock())
+    returns = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        supplier_returns.database,
+        "db",
+        SimpleNamespace(
+            suppliers=SimpleNamespace(find_one=AsyncMock(return_value=supplier)),
+            jewellery_entries=SimpleNamespace(find_one=AsyncMock(return_value=entry)),
+            supplier_returns=returns,
+            pending_approvals=approvals_collection,
+        ),
+    )
+    monkeypatch.setattr(supplier_returns, "verify_firm_access", lambda firm, _request: firm)
+
+    body = SupplierReturnCreate(
+        supplier_id="supplier-1",
+        supplier_name="Astmangal",
+        entry_id="entry-1",
+        entry_date="2026-12-17",
+        item_index=0,
+        item_description="Ring",
+        purity=91.6,
+        gross_weight=5,
+        net_weight=5,
+        fine_metal_returned=4.58,
+        return_reason="faulty",
+        insurance_value=10000,
+        courier="Hand delivery",
+    )
+
+    asyncio.run(supplier_returns.create_supplier_return(
+        request=Request({
+            "type": "http",
+            "method": "POST",
+            "path": "/supplier-returns",
+            "headers": [],
+            "client": ("127.0.0.1", 12345),
+        }),
+        supplier_return=body,
+        firm_id="IE1",
+        current_user={
+            "id": "staff-1",
+            "role": "staff",
+            "username": "vivek",
+            "full_name": "Vivek",
+            "requires_approval": True,
+        },
+    ))
+
+    approval = approvals_collection.insert_one.await_args.args[0]
+    assert approval["firm_id"] == "NJ"
+    assert approval["data"]["firm_id"] == "NJ"
+    assert returns.insert_one.await_count == 0
+
+
 def test_soft_delete_lost_race_returns_conflict_without_cache_or_audit(monkeypatch):
+    _fake_mongo_client(monkeypatch)
     collection = SimpleNamespace(
         find_one=AsyncMock(return_value={
             "id": "return-1",
