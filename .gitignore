@@ -95,3 +95,7 @@ zaveri-re/capture/flows/
 zaveri-re/capture/capture.log
 zaveri-re/*.png
 zaveri-re/capture/vps/certs/
+
+# Navrang System Ops snapshots: runtime output written every 5 min by root cron
+# (backend/scripts/collect_server_snapshot.sh). Not source; keep on disk only.
+server_snapshots/
