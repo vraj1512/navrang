@@ -2,6 +2,9 @@
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
+  {date:"2026-12-18",updates:[
+    {type:"fix",title:"Keep resumed quotations separate from local drafts and guard invoice loading",commit:"5331690c"}
+  ]},
   {date:"2026-12-10",updates:[
     {type:"feat",title:"feat(settlements): add payment_method field (rtgs/cash) — informational metadata on settlements, threaded through create/update routes and ledger API",commit:"30bdc40c"}
   ]},
