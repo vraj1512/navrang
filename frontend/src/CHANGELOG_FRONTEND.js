@@ -1346,6 +1346,38 @@ const CHANGELOG = [
       eli5: 'A large amount now prints as ₹2,34,60,334.46, with lakh and crore commas. The amount itself does not change.',
     }],
   },
+  {
+    version: 'v2.24.0',
+    date: '2026-12-18',
+    title: 'Previous outstanding, payment modes and safer billing',
+    changes: [
+      {
+        emoji: '💳',
+        what: 'Payment mode on settlements and rate cuts',
+        eli5: 'Money settlements and rate-cut entries can now be marked RTGS or Cash. The tag shows in the ledger, and a small pencil button lets you correct it in place without deleting the row.',
+      },
+      {
+        emoji: '📒',
+        what: 'Previous outstanding (udhar) is shown throughout billing',
+        eli5: 'When a customer still owes money from an earlier bill, that old balance can be carried onto the new bill and quotation. It is printed clearly on the PDF, kept out of the round-off calculation, and shown beside the discount in the Excel export.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Safer quotation resume and stable HM charges',
+        eli5: 'Resuming a saved quotation no longer lets an unrelated unfinished POS draft replace its items or pull in stale totals. A quotation also keeps the HM stamp charges it had when it was saved.',
+      },
+      {
+        emoji: '⚖️',
+        what: 'HUID weights stay put after the nightly check',
+        eli5: 'A weight recovered from a delivery voucher is no longer wiped out when the nightly BIS check still says weight is not available. Tiny rounding differences also stop a correctly weighed piece from being flagged by mistake.',
+      },
+      {
+        emoji: '📈',
+        what: 'Steadier trade history and AI reviews',
+        eli5: 'Re-delivered broker fills now resolve to the same trade instead of counting twice, and a malformed AI review response is retried rather than leaving an incomplete review.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

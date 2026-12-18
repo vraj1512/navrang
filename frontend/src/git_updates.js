@@ -2,12 +2,6 @@
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
-  {date:"2026-12-18",updates:[
-    {type:"fix",title:"Keep resumed quotations separate from local drafts and guard invoice loading",commit:"5331690c"}
-  ]},
-  {date:"2026-12-10",updates:[
-    {type:"feat",title:"feat(settlements): add payment_method field (rtgs/cash) — informational metadata on settlements, threaded through create/update routes and ledger API",commit:"30bdc40c"}
-  ]},
   {date:"2025-09-30",updates:[
     {type:"chore",title:"Initial commit",commit:"0226c45"}
   ]},
@@ -2915,6 +2909,42 @@ const GIT_UPDATES = [
   {date:"2026-12-01",updates:[
     {type:"feat",title:"feat(advances): choose the actual payment date and generate a shareable/downloadable receipt image after saving",commit:"64027c5a"},
     {type:"feat",title:"feat(advances): Add Money on an existing advance — one running total per customer, every deposit keeps its own dated receipt (v2.20.0)",commit:"b96b6af1"}
+  ]},
+  {date:"2026-12-08",updates:[
+    {type:"fix",title:"fix(settlements): allow settlements above the fine payable amount instead of refusing them",commit:"ac4b5dc8"}
+  ]},
+  {date:"2026-12-09",updates:[
+    {type:"fix",title:"fix(huid): keep recovered HUID voucher weight through nightly recheck and fix weight tolerance rounding",commit:"7cc4333a"},
+    {type:"feat",title:"feat(exports): show round off beside discount in invoice Excel export",commit:"2223438d"}
+  ]},
+  {date:"2026-12-10",updates:[
+    {type:"feat",title:"feat(settlements): record payment mode (RTGS/Cash) on settlements through create/update and the ledger API",commit:"30bdc40c"},
+    {type:"feat",title:"feat(frontend): add payment mode selector for rate cuts",commit:"8134bdad"},
+    {type:"feat",title:"feat(settlements): extend payment mode to money settlements with inline ledger edit",commit:"1b67c6b2"}
+  ]},
+  {date:"2026-12-12",updates:[
+    {type:"feat",title:"feat(udhar): show customer previous outstanding on all invoice PDFs",commit:"07142783"},
+    {type:"feat",title:"feat(udhar): add customer udhar balance endpoint and auto-create customer debit on invoice finalize",commit:"edc1d1bd"},
+    {type:"fix",title:"fix(udhar): keep udhar_amount on the Invoice model for API completeness",commit:"33ab570d"},
+    {type:"infra",title:"chore(udhar): include udhar_amount in invoice serialization, fingerprints and field whitelists",commit:"d745326d"},
+    {type:"fix",title:"fix(udhar): exclude previous outstanding from invoice round-off",commit:"cf027c7b"},
+    {type:"feat",title:"feat(udhar): add udhar support to POS billing and customer mini 360",commit:"7c8ab5da"},
+    {type:"fix",title:"fix(udhar): fix old invoices failing print when udhar_amount is missing",commit:"123c5b6d"}
+  ]},
+  {date:"2026-12-17",updates:[
+    {type:"fix",title:"fix(pos): preserve historical quotation HM charges when resuming a quotation",commit:"aab2a4a2"}
+  ]},
+  {date:"2026-12-18",updates:[
+    {type:"fix",title:"fix: show previous outstanding in quotation print totals",commit:"e35ec165"},
+    {type:"fix",title:"fix(pos): keep resumed quotations separate from local drafts and guard invoice loading",commit:"5331690c"},
+    {type:"fix",title:"fix(pos): ignore stale draft restore during invoice resume",commit:"9354d622"},
+    {type:"fix",title:"fix: use Indian currency grouping on invoice prints",commit:"f576e365"},
+    {type:"infra",title:"refactor(billing): split billing router into six domain modules (no behavior change)",commit:"a9c932e2"},
+    {type:"infra",title:"build(frontend): migrate from CRA/craco + Jest to Vite 7 + Vitest 5",commit:"3bf307d6"},
+    {type:"infra",title:"feat(backend): add p95 per-route latency middleware with 5-minute rollups and admin latency endpoint",commit:"13ec01d8"},
+    {type:"infra",title:"refactor(backend): replace deprecated Pydantic v1 .dict() calls with .model_dump()",commit:"de560d13"},
+    {type:"fix",title:"fix(angeltrade): make trade history idempotent across re-delivered fills",commit:"8a2997e8"},
+    {type:"fix",title:"fix(angeltrade): retry malformed AI review JSON and fail closed",commit:"d4cbe1e5"}
   ]},
 ];
 export default GIT_UPDATES;
