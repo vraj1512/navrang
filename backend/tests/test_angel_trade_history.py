@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pymongo.errors import DuplicateKeyError
 
 from app import database
 from app.services import angel_trade_history as hist
@@ -182,6 +183,61 @@ def test_fill_dedupe_by_identity(env):
     partial = dict(fill, fillsize="5")
     run(hist.record_trades("acc1", "V12345", "Vraj", [partial]))
     assert len(env.trades.docs) == 2
+
+
+def test_fill_identity_canonical_for_numeric_values(env):
+    fill = {"orderid": "o1", "filltime": "2026-11-24T10:15:00+05:30",
+            "fillsize": 10, "fillprice": 2485.5, "transactiontype": "BUY",
+            "tradingsymbol": "RELIANCE-EQ"}
+    run(hist.record_trades("acc1", "V12345", "Vraj", [fill]))
+    # Re-delivery with equivalent numeric/string spellings must match the
+    # stored identity instead of inserting a duplicate row.
+    run(hist.record_trades("acc1", "V12345", "Vraj",
+                           [dict(fill, fillsize=10.0, fillprice="2485.50")]))
+    run(hist.record_trades("acc1", "V12345", "Vraj",
+                           [dict(fill, fillsize="10.00", fillprice=2485.5)]))
+    run(hist.record_trades("acc1", "V12345", "Vraj",
+                           [dict(fill, fillsize="10", fillprice="2485.5")]))
+    assert len(env.trades.docs) == 1
+    doc = next(iter(env.trades.docs.values()))
+    assert doc["fillsize"] == "10"
+    assert doc["fillprice"] == "2485.5"
+    assert doc["orderid"] == "o1"
+
+
+class RacingTradesCollection(FakeCollection):
+    """Simulates a concurrent writer winning the upsert insert race once."""
+
+    def __init__(self):
+        super().__init__()
+        self.races_left = 1
+        self.raced_first_seen = None
+
+    async def update_one(self, query, update, upsert=False):
+        if upsert and self.races_left:
+            self.races_left -= 1
+            await FakeCollection.update_one(self, query, update, upsert=True)
+            stored = await self.find_one(query)
+            self.raced_first_seen = stored.get("first_seen_epoch")
+            raise DuplicateKeyError("E11000 duplicate key error", 11000)
+        return await super().update_one(query, update, upsert=upsert)
+
+
+def test_fill_upsert_recovers_from_duplicate_key_race(env):
+    racing = RacingTradesCollection()
+    database.db.angel_trade_trades = racing
+    fill = {"orderid": "o1", "filltime": "2026-11-24T10:15:00+05:30",
+            "fillsize": 10, "fillprice": 2485.0, "transactiontype": "BUY"}
+    later = dict(fill, orderid="o2", filltime="2026-11-24T10:16:00+05:30")
+    written = run(hist.record_trades("acc1", "V12345", "Vraj", [fill, later]))
+    assert written == 2
+    assert len(racing.docs) == 2
+    assert {d["orderid"] for d in racing.docs.values()} == {"o1", "o2"}
+    raced = next(d for d in racing.docs.values() if d["orderid"] == "o1")
+    # Retry updated the winning row in place, keeping its first_seen stamp.
+    assert raced["first_seen_epoch"] == racing.raced_first_seen
+    assert raced["fillsize"] == "10"
+    assert raced["fillprice"] == "2485"
 
 
 def test_garbage_rows_skipped(env):

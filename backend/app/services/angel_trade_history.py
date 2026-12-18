@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import logging
 import time
+from decimal import Decimal, InvalidOperation
 from typing import Optional
+
+from pymongo.errors import DuplicateKeyError
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +57,44 @@ def _num(value) -> float:
         return float(value)
     except (TypeError, ValueError):
         return 0.0
+
+
+def _identity_str(value) -> str:
+    """Canonical string for fill identity fields.
+
+    Stored documents and the upsert filter must agree, otherwise a numeric
+    broker value (10 / 10.0) is stored as a number while the next run filters
+    on the string form and inserts a duplicate. Integral floats collapse to
+    the plain integer spelling so 10, 10.0 and "10" share one identity.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _fill_number_str(value) -> str:
+    """Canonical decimal spelling for fillsize/fillprice identities.
+
+    Numeric and string spellings of the same amount (10, 10.0, "10.00",
+    "2485.50") collapse to one value so a redelivered fill matches the
+    already-stored row.
+    """
+    text = _identity_str(value).strip()
+    if not text:
+        return ""
+    try:
+        dec = Decimal(text)
+    except (InvalidOperation, ValueError):
+        return text
+    if not dec.is_finite():
+        return text
+    if dec == 0:
+        return "0"
+    return format(dec.normalize(), "f")
 
 
 def _position_avgs(p: dict) -> tuple:
@@ -174,10 +215,10 @@ async def record_trades(account_id: str, client_code: str, label: str,
                 continue
             key = {
                 "account_id": account_id,
-                "orderid": str(fill.get("orderid") or ""),
-                "filltime": str(fill.get("filltime") or ""),
-                "fillsize": str(fill.get("fillsize") or ""),
-                "fillprice": str(fill.get("fillprice") or ""),
+                "orderid": _identity_str(fill.get("orderid")),
+                "filltime": _identity_str(fill.get("filltime")),
+                "fillsize": _fill_number_str(fill.get("fillsize")),
+                "fillprice": _fill_number_str(fill.get("fillprice")),
             }
             if not key["orderid"] and not key["filltime"]:
                 continue
@@ -188,16 +229,27 @@ async def record_trades(account_id: str, client_code: str, label: str,
                 "tradingsymbol": fill.get("tradingsymbol"),
                 "exchange": fill.get("exchange"),
                 "transactiontype": fill.get("transactiontype"),
-                "fillsize": fill.get("fillsize"),
-                "fillprice": fill.get("fillprice"),
-                "filltime": fill.get("filltime"),
                 "fill_epoch": _epoch(fill.get("filltime")),
                 "last_seen_epoch": now,
             }
-            await col.update_one(
-                key,
-                {"$set": doc, "$setOnInsert": {"first_seen_epoch": now}},
-                upsert=True)
+            try:
+                await col.update_one(
+                    key,
+                    {"$set": doc, "$setOnInsert": {"first_seen_epoch": now}},
+                    upsert=True)
+            except DuplicateKeyError:
+                # Concurrent writer inserted the same fill identity between
+                # our match and insert. Update the winner's row in place; no
+                # duplicate insert and no lost fill.
+                try:
+                    await col.update_one(key, {"$set": doc}, upsert=False)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "[AngelTrade] trade dedupe race unresolved: %s", exc)
+                    continue
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("[AngelTrade] trade history write failed: %s", exc)
+                continue
             written += 1
     except Exception as exc:  # noqa: BLE001
         logger.warning("[AngelTrade] trade history write failed: %s", exc)
