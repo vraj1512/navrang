@@ -11,9 +11,12 @@ Two bugs lived here:
 import glob
 import os
 import tempfile
+import pytest
 
 from app.services.invoice_renderer import (
     _fmt_inr_indian,
+    _fmt_inr,
+    _fmt_num,
     _ghat_display,
     render_invoice_html,
     render_invoice_pdf,
@@ -100,6 +103,27 @@ def test_v2_amounts_use_indian_grouping():
     assert _fmt_inr_indian("100000") == "1,00,000"
     assert _fmt_inr_indian("+0.47") == "+0.47"
     assert _fmt_inr_indian("—") == "—"
+
+
+@pytest.mark.parametrize("value,amount,number", [
+    (0, "0.00", "0"),
+    (50000, "50,000.00", "50,000"),
+    (100000, "1,00,000.00", "1,00,000"),
+    (23460334.46, "2,34,60,334.46", "2,34,60,334.46"),
+    (-123456.25, "-1,23,456.25", "-1,23,456.25"),
+])
+def test_currency_grouping_preserves_precision(value, amount, number):
+    assert _fmt_inr(value) == amount
+    assert _fmt_num(value) == number
+
+
+@pytest.mark.parametrize("firm_id", ["NJ", "IE1"])
+@pytest.mark.parametrize("template_format", [None, "quotation"])
+def test_shared_renderer_indian_currency_grouping(firm_id, template_format):
+    invoice = _invoice(firm_id=firm_id, grand_total=23460334.46, balance_due=23460334.46)
+    html = render_invoice_html(invoice, template_format=template_format)
+    assert "2,34,60,334.46" in html
+    assert "23,460,334.46" not in html
 
 
 def test_v1_is_default_and_v2_is_the_preview(monkeypatch):

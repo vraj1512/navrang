@@ -6310,20 +6310,8 @@ async def get_invoice_html(
         if inv_firm == "IE1":
             raise HTTPException(status_code=404, detail="Invoice not found")
 
-    # ── Helper: format Indian currency ──
-    def fmt_inr(n):
-        if n is None:
-            return "0.00"
-        return f"{float(n):,.2f}"
-
-    # ── Helper: format without trailing .00 (for rate / making columns) ──
-    def fmt_num(n):
-        if n is None:
-            return "0"
-        val = float(n)
-        if val == int(val):
-            return f"{int(val):,}"
-        return f"{val:,.2f}"
+    # Share grouping and precision with the PDF renderer.
+    from app.services.invoice_renderer import _fmt_inr as fmt_inr, _fmt_num as fmt_num
 
     # ── Helper: number to words (Indian) ──
     def num_to_words(n: float) -> str:

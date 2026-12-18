@@ -42,15 +42,25 @@ def split_invoice(firm_id):
     }
 
 
-def render(monkeypatch, invoice):
+def render(monkeypatch, invoice, template_format=None):
     invoices = SimpleNamespace(find_one=AsyncMock(return_value=invoice))
     monkeypatch.setattr(billing.database, "db", SimpleNamespace(invoices=invoices))
     monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, request: firm_id)
     monkeypatch.setattr(billing, "_get_logo_b64", lambda name: "")
     response = asyncio.run(billing.get_invoice_html(
-        invoice["id"], request=SimpleNamespace(), firm_id=invoice["firm_id"], format=None, current_user={"role": "admin"},
+        invoice["id"], request=SimpleNamespace(), firm_id=invoice["firm_id"], format=template_format, current_user={"role": "admin"},
     ))
     return response.body.decode()
+
+
+@pytest.mark.parametrize("firm_id", ["NJ", "IE1"])
+@pytest.mark.parametrize("template_format", [None, "quotation"])
+def test_browser_print_indian_currency_grouping(monkeypatch, firm_id, template_format):
+    invoice = split_invoice(firm_id)
+    invoice.update(grand_total=23460334.46, balance_due=23460334.46)
+    html = render(monkeypatch, invoice, template_format)
+    assert "2,34,60,334.46" in html
+    assert "23,460,334.46" not in html
 
 
 @pytest.mark.parametrize("firm_id", ["NJ", "IE1"])
@@ -60,7 +70,7 @@ def test_invoice_html_shows_average_rate_calculation_below_amount_words(monkeypa
     assert "Average Rate Calculation" in html
     assert "42.500 g × ₹ 14,497.00/g" in html
     assert "6.890 g × ₹ 14,700.00/g" in html
-    assert "₹ 717,405.50 ÷ 49.390 g" in html
+    assert "₹ 7,17,405.50 ÷ 49.390 g" in html
     assert "Avg ₹ 14,525.32/g" in html
     assert html.index("Amount in words") < html.index("Average Rate Calculation")
     assert html.index("Average Rate Calculation") < html.index("Payments received")

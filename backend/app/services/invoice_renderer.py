@@ -66,16 +66,11 @@ def _read_b64(filename: str) -> str:
 def _fmt_inr(n) -> str:
     if n is None:
         return "0.00"
-    return f"{float(n):,.2f}"
+    return _fmt_inr_indian(f"{float(n):.2f}")
 
 
 def _fmt_inr_indian(value) -> str:
-    """Regroup an already-formatted amount as 12,09,940.31 (v2 only).
-
-    The rest of the ERP keeps the western grouping it has always printed.
-    v2 opts in through the Jinja filter so old templates and API strings do
-    not change under existing callers.
-    """
+    """Regroup an already-formatted amount without changing its precision."""
     if value is None:
         return ""
     s = str(value).strip()
@@ -104,7 +99,7 @@ def _fmt_num(n) -> str:
     if n is None:
         return "0"
     val = float(n)
-    return f"{int(val):,}" if val == int(val) else f"{val:,.2f}"
+    return _fmt_inr_indian(f"{int(val)}" if val == int(val) else f"{val:.2f}")
 
 
 def _num_to_words(n: float) -> str:
