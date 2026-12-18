@@ -6,10 +6,12 @@ import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCha
 
 
 const mockNavigate = jest.fn();
+let mockSearch = 'resume=invoice-82&mode=correction';
+const mockDraftOptions = jest.fn();
 
 jest.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
-  useSearchParams: () => [new URLSearchParams('resume=invoice-82&mode=correction')],
+  useSearchParams: () => [new URLSearchParams(mockSearch)],
 }), { virtual: true });
 jest.mock('sonner', () => ({
   toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), message: jest.fn() },
@@ -30,12 +32,60 @@ jest.mock('../contexts/AuthContext', () => ({
 jest.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ currentFirmId: 'NJ', isSecondFirmMode: false }),
 }));
-jest.mock('../hooks/useAutoDraft', () => () => ({ clearDraft: jest.fn() }));
+jest.mock('../hooks/useAutoDraft', () => (...args) => { mockDraftOptions(args[4]); return { clearDraft: jest.fn() }; });
 jest.mock('../components/billing/ImagePickerModal', () => () => null);
 jest.mock('../components/ImageModal', () => () => null);
 jest.mock('../components/billing/CashfreeCollectionSheet', () => () => null);
 jest.mock('browser-image-compression', () => jest.fn());
 
+
+describe('POS quotation resume safety', () => {
+  let container, root;
+  beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
+  afterAll(() => { delete globalThis.IS_REACT_ACT_ENVIRONMENT; });
+  beforeEach(() => {
+    mockSearch = 'resume=quote-a&mode=quotation';
+    mockDraftOptions.mockClear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    get.mockReset();
+    mockSearch = 'resume=invoice-82&mode=correction';
+  });
+
+  test('blocks editing while loading or on failure and disables unrelated local drafts', async () => {
+    let rejectInvoice;
+    get.mockImplementation(url => url === '/invoices/quote-a'
+      ? new Promise((resolve, reject) => { rejectInvoice = reject; })
+      : Promise.resolve({ data: {} }));
+    await act(async () => { root.render(<POSNew />); });
+    expect(container.textContent).toContain('Opening quotation');
+    expect(mockDraftOptions.mock.calls.at(-1)[0].enabled).toBe(false);
+    await act(async () => { rejectInvoice(new Error('offline')); });
+    expect(container.textContent).toContain('Could not open invoice');
+    expect(container.textContent).not.toContain('Save quotation');
+  });
+
+  test('ignores an old response when the requested quotation changes', async () => {
+    const pending = {};
+    get.mockImplementation(url => url.startsWith('/invoices/')
+      ? new Promise(resolve => { pending[url] = resolve; })
+      : Promise.resolve({ data: {} }));
+    await act(async () => { root.render(<POSNew />); });
+    mockSearch = 'resume=quote-b&mode=quotation';
+    await act(async () => { root.render(<POSNew />); });
+    await act(async () => { pending['/invoices/quote-a']({ data: { id: 'quote-a', status: 'Estimate', customer_name: 'Wrong customer', items: [] } }); });
+    expect(container.textContent).toContain('Opening quotation');
+    await act(async () => { pending['/invoices/quote-b']({ data: { id: 'quote-b', status: 'Estimate', customer_name: 'Correct customer', items: [] } }); });
+    expect(container.textContent).not.toContain('Wrong customer');
+    expect(container.textContent).not.toContain('Opening quotation');
+    expect(toast.success).toHaveBeenCalledWith('Resuming Estimate — add more items then save');
+  });
+});
 
 describe('POS item entry calculations', () => {
   test('automatically keeps multiple no-barcode items off-book', () => {

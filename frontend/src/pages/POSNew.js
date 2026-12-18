@@ -615,8 +615,9 @@ export default function POSNew() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const correctionRequested = searchParams.get('mode') === 'correction';
+  const requestedResumeId = searchParams.get('resume');
   const quotationMode = searchParams.get('mode') === 'quotation';
-  const [invoiceLoadState, setInvoiceLoadState] = useState(correctionRequested ? 'loading' : 'ready');
+  const [invoiceLoadState, setInvoiceLoadState] = useState(requestedResumeId || correctionRequested ? 'loading' : 'ready');
   const [resumeId, setResumeId] = useState(null);
   const [correctionInvoice, setCorrectionInvoice] = useState(null);
   const [correctionTaxMode, setCorrectionTaxMode] = useState('cgst_sgst');
@@ -743,9 +744,11 @@ export default function POSNew() {
 
   // Resume a draft/estimate, or load a finalized invoice in explicit correction mode.
   useEffect(() => {
-    const rid = searchParams.get('resume');
-    if (!rid) { setInvoiceLoadState('ready'); return; }
+    const rid = requestedResumeId;
+    if (!rid) { setResumeId(null); setInvoiceLoadState('ready'); return; }
     if (authLoading) return;
+    let cancelled = false;
+    setInvoiceLoadState('loading');
     if (correctionRequested && user?.role !== 'admin') {
       setInvoiceLoadState('failed');
       toast.error('Only an admin can edit a finalized invoice');
@@ -753,6 +756,7 @@ export default function POSNew() {
       return;
     }
     get(`/invoices/${rid}`).then(r => {
+      if (cancelled) return;
       const inv = r.data || r;
       const isFinalizedCorrection = correctionRequested && inv.status === 'Finalized';
       if (inv.status === 'Finalized' && !isFinalizedCorrection) {
@@ -780,6 +784,7 @@ export default function POSNew() {
       occasionCustomerId.current = inv.customer_id || null;
       if (inv.customer_id) {
         get(`/customers/${inv.customer_id}`).then(response => {
+          if (cancelled) return;
           const profile = response.data || response;
           setCustomer(current => ({ ...current, birthday: profile.birthday || '', anniversary: profile.anniversary || '' }));
         }).catch(() => toast.error('Could not load customer dates'));
@@ -797,9 +802,8 @@ export default function POSNew() {
         community: loadedCommunity,
         delivery_location: inv.delivery_location || 'Gujarat',
       });
-      if (inv.customer_gstin) setCustomerType('firm');
-      if (inv.items?.length) {
-        setItems(inv.items.map(i => {
+      setCustomerType(inv.customer_gstin ? 'firm' : 'individual');
+      setItems((inv.items || []).map(i => {
           const itemImages = normalizePosItemImages(i);
           const legacyAddonAmount = Number(i.addons_total || i.stone_charge) || 0;
           const loadedAddons = (i.addons || []).length
@@ -828,7 +832,6 @@ export default function POSNew() {
             other_charges: String(i.other_charges || ''),
           }), loadedTaxMode);
         }));
-      }
       const loadedDiscount = inferCorrectionDiscount(inv);
       if (loadedDiscount.mode === 'percent') {
         setDiscountMode('percent');
@@ -857,11 +860,13 @@ export default function POSNew() {
         ? `Editing finalized invoice ${inv.invoice_number}`
         : `Resuming ${inv.status} — add more items then save`);
     }).catch(() => {
+      if (cancelled) return;
       setInvoiceLoadState('failed');
       toast.error(correctionRequested ? 'Could not open the finalized invoice for editing' : 'Could not load invoice to resume');
       if (correctionRequested) navigate('/invoices', { replace: true });
     });
-  }, [authLoading]); // eslint-disable-line
+    return () => { cancelled = true; };
+  }, [authLoading, requestedResumeId, correctionRequested, user?.role, navigate]);
 
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
@@ -881,7 +886,7 @@ export default function POSNew() {
   }, [editing.purity, customerDefaultGhat]); // eslint-disable-line
 
   // Auto-draft (verbatim)
-  const { clearDraft } = useAutoDraft(
+  const { clearDraft: clearLocalDraft } = useAutoDraft(
     'pos',
     user?.id,
     { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, udharAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, occasionChanges, editing, showForm },
@@ -904,7 +909,7 @@ export default function POSNew() {
       if (saved.showForm) setShowForm(true);
     },
     {
-      enabled: step !== 'done' && !correctionRequested,
+      enabled: step !== 'done' && !correctionRequested && !requestedResumeId,
       serialize: (state) => ({
         items: state.items,
         discountMode: state.discountMode,
@@ -916,6 +921,9 @@ export default function POSNew() {
       }),
     }
   );
+
+  // A resumed invoice never owns the shared new-sale draft.
+  const clearDraft = () => { if (!requestedResumeId) clearLocalDraft(); };
 
   // Net weight auto-calc (verbatim)
   useEffect(() => {
@@ -1641,7 +1649,7 @@ export default function POSNew() {
       payload.customer_id = customerId || null;
       let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); await put(`/invoices/${resumeId}/to-estimate`); }
-      else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; await put(`/invoices/${invoiceId}/to-estimate`); }
+      else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; setResumeId(invoiceId); await put(`/invoices/${invoiceId}/to-estimate`); }
       toast.success('Quotation saved — open Quotations to review or finalize');
       reset();
       navigate('/gst-queue');
@@ -1797,10 +1805,10 @@ export default function POSNew() {
     </div>
   ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, oldGoldExchangeValue, udhar, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
 
-  if (correctionRequested && invoiceLoadState !== 'ready') {
+  if ((correctionRequested || requestedResumeId) && (invoiceLoadState !== 'ready' || (requestedResumeId && resumeId !== requestedResumeId))) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm font-semibold text-stone-600 dark:text-stone-300">
-        {invoiceLoadState === 'loading' ? 'Opening finalized invoice...' : 'Returning to invoices...'}
+        {invoiceLoadState === 'failed' ? 'Could not open invoice.' : correctionRequested ? 'Opening finalized invoice...' : 'Opening quotation...'}
       </div>
     );
   }
