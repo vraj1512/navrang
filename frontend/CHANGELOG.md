@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - IE1 quotation printing and resume safety
+
+IE1 quotation printing uses the IE1 layout and shows previous outstanding (udhar) when it is included in the total. Resuming a quotation is protected from unrelated saved POS drafts.
+
 ## Unreleased - Supplier Ledger: Settlements stop refusing valid amounts
 
 ### A settlement bigger than what is owed is an advance, not an error

@@ -1314,6 +1314,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.22.0',
+    date: '2026-12-18',
+    title: 'IE1 quotation printing and safer resume',
+    changes: [
+      {
+        emoji: '🧾',
+        what: 'IE1 quotations use the IE1 print layout',
+        eli5: 'Printing an IE1 quotation uses the IE1 quotation instead of the GST quotation layout.',
+      },
+      {
+        emoji: '➕',
+        what: 'Previous outstanding is visible on the quotation',
+        eli5: 'When udhar is added to a quotation, the printed total explains that extra amount instead of hiding it.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Safer quotation resume',
+        eli5: 'An unrelated unfinished POS draft cannot silently replace the items in the quotation you chose to continue.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
