@@ -126,6 +126,25 @@ def test_shared_renderer_indian_currency_grouping(firm_id, template_format):
     assert "23,460,334.46" not in html
 
 
+@pytest.mark.parametrize("firm_id", ["NJ", "IE1"])
+def test_reportlab_invoice_pdf_indian_currency_grouping(monkeypatch, firm_id):
+    from reportlab.pdfgen.canvas import Canvas
+    from app.services.pdf_generator import generate_invoice_pdf
+
+    printed = []
+    original = Canvas.drawString
+
+    def capture(canvas, x, y, text, *args, **kwargs):
+        printed.append(str(text))
+        return original(canvas, x, y, text, *args, **kwargs)
+
+    monkeypatch.setattr(Canvas, "drawString", capture)
+    invoice = _invoice(firm_id=firm_id, grand_total=23460334.46, balance_due=23460334.46)
+    assert generate_invoice_pdf(invoice).startswith(b"%PDF")
+    assert any("2,34,60,334.46" in text for text in printed)
+    assert not any("23,460,334.46" in text for text in printed)
+
+
 def test_v1_is_default_and_v2_is_the_preview(monkeypatch):
     monkeypatch.delenv("INVOICE_TEMPLATE_VERSION", raising=False)
     assert 'class="corner tl"' in render_invoice_html(_invoice())
