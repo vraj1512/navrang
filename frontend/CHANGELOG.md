@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Indian number grouping on invoice and quotation prints
+
+NJ and IE1 invoice and quotation print amounts use Indian comma grouping, such as ₹2,34,60,334.46. Only presentation changes, not stored values.
+
 ## Unreleased - IE1 quotation printing and resume safety
 
 IE1 quotation printing uses the IE1 layout and shows previous outstanding (udhar) when it is included in the total. Resuming a quotation is protected from unrelated saved POS drafts.

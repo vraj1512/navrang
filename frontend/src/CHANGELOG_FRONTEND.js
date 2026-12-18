@@ -1336,6 +1336,16 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.23.0',
+    date: '2026-12-18',
+    title: 'Indian number formatting on printed bills',
+    changes: [{
+      emoji: '🧾',
+      what: 'Invoice and quotation print amounts use Indian commas',
+      eli5: 'A large amount now prints as ₹2,34,60,334.46, with lakh and crore commas. The amount itself does not change.',
+    }],
+  },
 ];
 
 export default CHANGELOG;
