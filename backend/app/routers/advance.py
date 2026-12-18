@@ -165,7 +165,7 @@ async def create_advance(
         else:
             from app.models.customer import Customer
             new_customer = Customer(name=customer_name, contact=(phone and _re.sub(r'[^\d+]', '', phone)) or None)
-            cust_dict = new_customer.dict()
+            cust_dict = new_customer.model_dump()
             await database.db.customers.insert_one(cust_dict)
             customer_id = new_customer.id
             try:

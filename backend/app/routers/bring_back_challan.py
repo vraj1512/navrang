@@ -104,7 +104,7 @@ async def create_bring_back_challan(
         supplier_address=payload.supplier_address,
         supplier_contact=payload.supplier_contact,
         supplier_gstin=payload.supplier_gstin,
-        items=[item.dict() for item in payload.items],
+        items=[item.model_dump() for item in payload.items],
         insurance_value=payload.insurance_value,
         delivery_person_name=payload.delivery_person_name,
         delivery_person_phone=payload.delivery_person_phone,
@@ -120,7 +120,7 @@ async def create_bring_back_challan(
         created_by_name=current_user.get("full_name", ""),
     )
 
-    await database.db.bring_back_challans.insert_one(challan.dict())
+    await database.db.bring_back_challans.insert_one(challan.model_dump())
     
     await create_audit_log(
         action="create", resource_type="bring_back_challan",
@@ -135,7 +135,7 @@ async def create_bring_back_challan(
         ip_address=request.client.host if request.client else None,
     )
     
-    return sanitize_doc(challan.dict())
+    return sanitize_doc(challan.model_dump())
 
 
 # ── List ──────────────────────────────────────────────────────────────────────

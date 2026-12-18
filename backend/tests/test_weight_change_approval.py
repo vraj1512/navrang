@@ -625,7 +625,7 @@ def test_every_stored_approval_type_serializes_in_the_queue():
                 "data": {"invoice_id": "inv-1"},
             }
         )
-        assert approval.dict()["type"] == approval_type
+        assert approval.model_dump()["type"] == approval_type
 
 
 def test_weight_change_row_from_production_serializes():
@@ -651,7 +651,7 @@ def test_weight_change_row_from_production_serializes():
             }],
         },
     }
-    approval = PendingApproval(**row).dict()
+    approval = PendingApproval(**row).model_dump()
     assert approval["type"] == "stock_weight_change"
     assert approval["data"]["weight_changes"][0]["billed_net_weight"] == pytest.approx(11.18)
 

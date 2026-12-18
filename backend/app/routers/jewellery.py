@@ -77,7 +77,7 @@ async def create_jewellery_entry(
         verified_firm_id = verify_firm_access(firm_id, request)
         # 🚨 CRITICAL FIX: Filter out None values to allow default_factory to work
         # entry_date=None was overriding the default_factory, blocking new entries
-        entry_data = {k: v for k, v in entry.dict().items() if v is not None}
+        entry_data = {k: v for k, v in entry.model_dump().items() if v is not None}
         entry_obj = JewelleryEntry(**entry_data)
 
         # 🚨 P0 FIX: Validate items array is not empty
@@ -125,11 +125,11 @@ async def create_jewellery_entry(
             approval = PendingApproval(
                 firm_id=verified_firm_id,
                 type="jewellery_entry",
-                data={**entry_obj.dict(), "firm_id": verified_firm_id},
+                data={**entry_obj.model_dump(), "firm_id": verified_firm_id},
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
-            await database.db.pending_approvals.insert_one(approval.dict())
+            await database.db.pending_approvals.insert_one(approval.model_dump())
             # Notify admins (in-app feed + push). Best-effort — never block submit.
             try:
                 from app.utils.notify import notify_admins
@@ -143,7 +143,7 @@ async def create_jewellery_entry(
             return ApprovalResponse(message="Jewellery entry submitted for admin approval", approval_id=approval.id)
 
         # Admin can create directly - set status to "approved" automatically
-        entry_dict = entry_obj.dict()
+        entry_dict = entry_obj.model_dump()
         entry_dict["firm_id"] = verified_firm_id
         entry_dict["status"] = "approved"  # Admin-created entries are auto-approved
         # Set creator information for audit trail
@@ -225,7 +225,7 @@ async def get_jewellery_entries(
     valid_items = []
     for e in result["items"]:
         try:
-            entry_dict = JewelleryEntry(**e).dict()
+            entry_dict = JewelleryEntry(**e).model_dump()
             valid_items.append(entry_dict)
         except Exception as validation_error:
             # Log validation error but don't crash
@@ -270,7 +270,7 @@ async def update_jewellery_entry(
             raise HTTPException(status_code=404, detail="Entry not found")
 
         # FIX: Preserve existing entry_date if not provided in update
-        entry_dict = entry.dict()
+        entry_dict = entry.model_dump()
         if entry_dict.get('entry_date') is None:
             entry_dict['entry_date'] = result.get('entry_date')
 
@@ -304,7 +304,7 @@ async def update_jewellery_entry(
                     detail=f"Supplier name mismatch for ID '{item.supplier_id}'"
                 )
 
-        update_data = entry_obj.dict()
+        update_data = entry_obj.model_dump()
 
         # Preserve item fields the model does not know about.
         #

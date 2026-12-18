@@ -74,7 +74,7 @@ async def create_payment_reminder(
         firm_id=_resolve_firm(request),
     )
 
-    await database.db.payment_reminders.insert_one(reminder_obj.dict())
+    await database.db.payment_reminders.insert_one(reminder_obj.model_dump())
     return reminder_obj
 
 @router.get("/payment-reminders")
@@ -106,7 +106,7 @@ async def get_pending_reminders(
     )
 
     # Transform to PaymentReminder models
-    result["items"] = [PaymentReminder(**reminder).dict() for reminder in result["items"]]
+    result["items"] = [PaymentReminder(**reminder).model_dump() for reminder in result["items"]]
     # Scheduler docs store the payable amount in `amount_due` (amount=None).
     # Fill `amount` from the fallback so every row renders a value client-side.
     for item in result["items"]:

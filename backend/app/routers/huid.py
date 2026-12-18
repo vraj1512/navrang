@@ -361,7 +361,7 @@ async def create_huid_entry(
 
     doc = {
         "id": str(uuid.uuid4()),
-        **entry.dict(),
+        **entry.model_dump(),
         "created_by": current_user.get("username"),
         "created_by_name": current_user.get("full_name"),
         "created_at": get_ist_now_isoformat(),
@@ -407,7 +407,7 @@ async def update_huid_entry(
     if not existing:
         raise HTTPException(status_code=404, detail="HUID entry not found")
 
-    set_fields = updates.dict(exclude_none=True)
+    set_fields = updates.model_dump(exclude_none=True)
     set_fields["updated_at"] = get_ist_now_isoformat()
     set_fields["updated_by"] = current_user.get("username")
 

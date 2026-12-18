@@ -249,7 +249,7 @@ async def _record_installment_payment_atomic(
             created_by=current_user["username"],
             idempotency_key=caller_key,
         )
-        payment_document = payment_obj.dict()
+        payment_document = payment_obj.model_dump()
         if caller_key:
             payment_document["idempotency_fingerprint"] = request_fingerprint
 
@@ -313,7 +313,7 @@ async def create_installment_plan(
     )
 
     try:
-        schedules = generate_installment_schedule(plan_obj.dict())
+        schedules = generate_installment_schedule(plan_obj.model_dump())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -331,11 +331,11 @@ async def create_installment_plan(
             detail="Installment plan safety transaction is unavailable. No plan was created.",
         )
 
-    schedule_dicts = [schedule.dict() for schedule in schedules]
+    schedule_dicts = [schedule.model_dump() for schedule in schedules]
     try:
         async with await client.start_session() as session:
             async def create_plan_transaction(active_session):
-                await database.db.installment_plans.insert_one(plan_obj.dict(), session=active_session)
+                await database.db.installment_plans.insert_one(plan_obj.model_dump(), session=active_session)
                 await database.db.installment_schedules.insert_many(schedule_dicts, session=active_session)
                 return plan_obj
 
@@ -408,7 +408,7 @@ async def update_installment_plan(
     if not existing_plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
-    update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
+    update_data = {k: v for k, v in plan_update.model_dump().items() if v is not None}
     if update_data:
         update_data['updated_at'] = get_ist_now_isoformat()
         old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
@@ -427,7 +427,7 @@ async def update_installment_plan(
                 raise HTTPException(status_code=400, detail=str(e))
             if not schedules:
                 raise HTTPException(status_code=400, detail="Cannot create an installment plan with no schedule.")
-            schedule_dicts = [schedule.dict() for schedule in schedules]
+            schedule_dicts = [schedule.model_dump() for schedule in schedules]
 
         client = database.get_mongo_client()
         if client is None:

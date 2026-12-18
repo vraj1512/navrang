@@ -452,7 +452,7 @@ async def create_customer_interaction(
     firm_id = verify_firm_access(firm_id or "NJ", request)
     customer = await _get_customer(customer_id, firm_id)
     interaction = CustomerInteraction(
-        **payload.dict(),
+        **payload.model_dump(),
         customer_id=customer_id,
         customer_name=customer.get("name", ""),
         firm_id=firm_id,
@@ -461,7 +461,7 @@ async def create_customer_interaction(
         created_by_id=current_user.get("id"),
         created_by_name=current_user.get("full_name") or current_user.get("username"),
     )
-    await database.db.customer_interactions.insert_one(interaction.dict())
+    await database.db.customer_interactions.insert_one(interaction.model_dump())
     await create_audit_log(
         action="customer_interaction_created",
         resource_type="customer_interaction",
@@ -547,14 +547,14 @@ async def create_customer_ai_proposal(
         customer_id=customer_id,
     )
     proposal = CustomerAIProposal(
-        **payload.dict(),
+        **payload.model_dump(),
         customer_id=customer_id,
         customer_name=customer.get("name", ""),
         firm_id=firm_id,
         created_by_id=current_user.get("id"),
         created_by_name=current_user.get("full_name") or current_user.get("username"),
     )
-    await database.db.customer_ai_proposals.insert_one(proposal.dict())
+    await database.db.customer_ai_proposals.insert_one(proposal.model_dump())
     await record_assisted_action(
         action=ACTION_PROPOSAL_CREATE,
         decision=decision,

@@ -144,7 +144,7 @@ async def list_templates(
 
         return {
             "success": True,
-            "templates": [t.dict() if hasattr(t, 'dict') else t.model_dump() for t in template_list],
+            "templates": [t.model_dump() if hasattr(t, 'model_dump') else t.dict() for t in template_list],
             "total": len(template_list)
         }
 

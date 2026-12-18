@@ -242,7 +242,7 @@ async def _insert_jewellery_entry_from_approval(approval: dict, session) -> dict
     # Process through Pydantic model to run validators and normalization
     # (ensures normalize_voucher_images validator runs)
     entry_obj = JewelleryEntry(**entry_data)
-    normalized_data = entry_obj.dict()
+    normalized_data = entry_obj.model_dump()
 
     await database.db.jewellery_entries.insert_one(normalized_data, session=session)
 
@@ -292,7 +292,7 @@ async def _materialize_supplier_return_approval(approval: dict, session=None) ->
         await invalidate_cache("ledger:*")
         return existing, True
 
-    return_data = return_obj.dict()
+    return_data = return_obj.model_dump()
     if return_data.get("firm_id") not in _APPROVAL_FIRMS:
         # The entry that owns the item is the authority on its firm; an approval
         # written before returns were stamped may carry no firm at all.
@@ -573,7 +573,7 @@ async def submit_for_approval(
         submitted_by_name=current_user["full_name"]
     )
 
-    await database.db.pending_approvals.insert_one(approval.dict())
+    await database.db.pending_approvals.insert_one(approval.model_dump())
 
     # AUDIT LOG
     await create_audit_log(
@@ -648,7 +648,7 @@ async def get_pending_approvals(
     )
 
     # Transform to PendingApproval models
-    result["items"] = [PendingApproval(**approval).dict() for approval in result["items"]]
+    result["items"] = [PendingApproval(**approval).model_dump() for approval in result["items"]]
     return result
 
 @router.post("/approvals/{approval_id}/approve")
@@ -1141,7 +1141,7 @@ async def edit_and_approve_entry(
         if original_approval["type"] == "jewellery_entry":
             from app.models.jewellery import JewelleryEntry
             entry_obj = JewelleryEntry(**entry_data)
-            normalized_data = entry_obj.dict()
+            normalized_data = entry_obj.model_dump()
             logging.info(f"Inserting jewellery entry from approval {approval_id} (edit-and-approve)")
             await database.db.jewellery_entries.insert_one(normalized_data, session=session)
 

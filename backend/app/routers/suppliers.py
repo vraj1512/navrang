@@ -33,11 +33,11 @@ async def create_supplier(
     supplier: SupplierCreate,
     _: dict = Depends(require_supplier_access)
 ):
-    supplier_obj = Supplier(**supplier.dict())
+    supplier_obj = Supplier(**supplier.model_dump())
 
     # 🚨 P1 FIX: Handle race condition with unique index on supplier name
     try:
-        await database.db.suppliers.insert_one(supplier_obj.dict())
+        await database.db.suppliers.insert_one(supplier_obj.model_dump())
     except Exception as e:
         # Check for duplicate key error (DuplicateKeyError from pymongo)
         if "duplicate" in str(e).lower() or "E11000" in str(e):
@@ -84,7 +84,7 @@ async def get_suppliers(
     )
 
     # Transform to Supplier models
-    result["items"] = [Supplier(**s).dict() for s in result["items"]]
+    result["items"] = [Supplier(**s).model_dump() for s in result["items"]]
     return result
 
 @router.put("/suppliers/{supplier_id}", response_model=Supplier)
@@ -104,7 +104,7 @@ async def update_supplier(
         if not existing:
             raise HTTPException(status_code=404, detail="Supplier not found or has been deleted")
 
-        update_data = supplier.dict()
+        update_data = supplier.model_dump()
         update_data['updated_at'] = get_ist_now_isoformat()
 
         # Update without strict timestamp check (admin should be able to update)
@@ -536,9 +536,9 @@ async def save_captured_cards(
             skipped.append({"name": name, "reason": "already exists"})
             continue
 
-        supplier_obj = Supplier(**card.dict())
+        supplier_obj = Supplier(**card.model_dump())
         try:
-            await database.db.suppliers.insert_one(supplier_obj.dict())
+            await database.db.suppliers.insert_one(supplier_obj.model_dump())
         except Exception as exc:
             if "duplicate" in str(exc).lower() or "E11000" in str(exc):
                 skipped.append({"name": name, "reason": "already exists"})

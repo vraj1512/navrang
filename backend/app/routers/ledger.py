@@ -231,7 +231,7 @@ async def get_ledger(
         # 10-50 times per day, so 30 min TTL dramatically reduces DB load.
         # Cache is invalidated immediately on any write (create/update/delete settlement or entry).
         # FIX: Convert Pydantic models to dicts before caching to prevent serialization issues
-        ledger_dicts = [item.dict() for item in ledger]
+        ledger_dicts = [item.model_dump() for item in ledger]
         await set_cached(cache_key, ledger_dicts, ttl=1800)
 
         return ledger
@@ -538,7 +538,7 @@ async def get_supplier_ledger(
 
         # Prepare result with calculation breakdown
         result = {
-            "supplier": Supplier(**supplier).dict(),
+            "supplier": Supplier(**supplier).model_dump(),
             "total_fine_pending": round(total_fine, 3),
             "total_cash_pending": round(total_cash, 2),
             "entries": entry_details,

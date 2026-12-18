@@ -76,7 +76,7 @@ async def create_challan(
     # Auto-derive HSN for each item based on purity
     items = []
     for item in payload.items:
-        item_dict = item.dict()
+        item_dict = item.model_dump()
         if not item_dict.get("hsn") or item_dict["hsn"] == "7114":
             item_dict["hsn"] = PURITY_HSN_MAP.get(
                 item_dict.get("purity", ""), "7113"
@@ -109,14 +109,14 @@ async def create_challan(
         created_by=current_user.get("username", ""),
     )
 
-    await database.db.challans.insert_one(challan.dict())
+    await database.db.challans.insert_one(challan.model_dump())
     await create_audit_log(
         action="create", resource_type="challan",
         resource_id=challan.id, user=current_user,
         details={"challan_number": challan_number, "consignee": payload.consignee_name, "purpose": payload.purpose},
         ip_address=request.client.host if request.client else None,
     )
-    return sanitize_doc(challan.dict())
+    return sanitize_doc(challan.model_dump())
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
@@ -372,7 +372,7 @@ async def close_challan(
         "status": "closed",
         "return_date": payload.return_date,
         "return_notes": payload.return_notes,
-        "items_returned": [r.dict() for r in payload.items_returned],
+        "items_returned": [r.model_dump() for r in payload.items_returned],
         "updated_at": get_ist_now_isoformat(),
     }
     result = await database.db.challans.find_one_and_update(

@@ -483,7 +483,7 @@ async def create_order(
                         detail="Order total must be greater than zero. If this is a gift/promo order, please use the appropriate workflow."
                     )
 
-                await database.db.orders.insert_one(order.dict(), session=session)
+                await database.db.orders.insert_one(order.model_dump(), session=session)
 
                 # Record advance payment if provided (INSIDE TRANSACTION)
                 if order_data.advance_amount and order_data.advance_amount > 0:
@@ -509,7 +509,7 @@ async def create_order(
                         received_by_name=current_user.get("username")
                     )
 
-                    await database.db.order_payments.insert_one(payment.dict(), session=session)
+                    await database.db.order_payments.insert_one(payment.model_dump(), session=session)
 
                     # Update order payment tracking (INSIDE TRANSACTION)
                     await database.db.orders.update_one(
@@ -574,7 +574,7 @@ async def create_order(
             NotificationType
         )
 
-        message = format_order_confirmation_message(order.dict())
+        message = format_order_confirmation_message(order.model_dump())
         whatsapp_result = await _notify_customer_whatsapp(
             notification_type=NotificationType.ORDER_CONFIRMATION,
             phone=order.customer_phone,
@@ -800,7 +800,7 @@ async def update_order(
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    update_dict = {k: v for k, v in order_data.dict().items() if v is not None}
+    update_dict = {k: v for k, v in order_data.model_dump().items() if v is not None}
 
     # 🚨 CRITICAL FIX #3: Prevent staff from modifying pricing fields
     is_staff = current_user.get("role") in {UserRole.STAFF.value, UserRole.MANAGER.value}
@@ -882,7 +882,7 @@ async def update_order(
             created_by=current_user["id"],
             created_by_name=current_user.get("username")
         )
-        await database.db.order_changes.insert_one(change.dict())
+        await database.db.order_changes.insert_one(change.model_dump())
 
     # SECURITY FIX #10: Enforce optimistic locking - always check version
     query = {"id": order_id, "deleted_at": None}
@@ -1126,7 +1126,7 @@ async def add_order_item(
             "status": {"$nin": ["delivered", "cancelled"]}
         },
         {
-            "$push": {"items": new_item.dict()},
+            "$push": {"items": new_item.model_dump()},
             "$set": {
                 "updated_at": timestamp_push,
                 "updated_by": current_user["id"]
@@ -1178,7 +1178,7 @@ async def add_order_item(
         created_by=current_user["id"],
         created_by_name=current_user.get("username")
     )
-    await database.db.order_changes.insert_one(change.dict())
+    await database.db.order_changes.insert_one(change.model_dump())
 
     updated = await database.db.orders.find_one({"id": order_id})
     return Order(**updated)
@@ -1201,7 +1201,7 @@ async def update_order_item(
     if existing["status"] in ["delivered", "cancelled"]:
         raise HTTPException(status_code=400, detail="Cannot modify delivered/cancelled orders")
 
-    update_dict = {k: v for k, v in item_data.dict().items() if v is not None}
+    update_dict = {k: v for k, v in item_data.model_dump().items() if v is not None}
 
     if not update_dict:
         return Order(**existing)
@@ -1269,7 +1269,7 @@ async def update_order_item(
         created_by=current_user["id"],
         created_by_name=current_user.get("username")
     )
-    await database.db.order_changes.insert_one(change.dict())
+    await database.db.order_changes.insert_one(change.model_dump())
 
     updated = await database.db.orders.find_one({"id": order_id})
     return Order(**updated)
@@ -1360,7 +1360,7 @@ async def remove_order_item(
         created_by=current_user["id"],
         created_by_name=current_user.get("username")
     )
-    await database.db.order_changes.insert_one(change.dict())
+    await database.db.order_changes.insert_one(change.model_dump())
 
     updated = await database.db.orders.find_one({"id": order_id})
     return Order(**updated)
@@ -1533,7 +1533,7 @@ async def _record_payment_atomic(
                     received_by_name=current_user.get("username"),
                     idempotency_key=caller_key,
                 )
-                payment_document = payment.dict()
+                payment_document = payment.model_dump()
                 if caller_key:
                     payment_document["idempotency_fingerprint"] = request_fingerprint
                 await database.db.order_payments.insert_one(
@@ -1758,7 +1758,7 @@ async def get_order_payments(
     }).sort("created_at", 1).to_list(None)
 
     # Return as object with "payments" key for frontend compatibility
-    return {"payments": [OrderPayment(**p).dict() for p in payments]}
+    return {"payments": [OrderPayment(**p).model_dump() for p in payments]}
 
 
 @router.patch("/orders/{order_id}/status")
@@ -1929,7 +1929,7 @@ async def update_order_status(
 
     # Fetch updated order
     updated_order = await database.db.orders.find_one({"id": order_id})
-    return Order(**updated_order).dict()
+    return Order(**updated_order).model_dump()
 
 
 @router.get("/orders/{order_id}/pdf")
@@ -2093,7 +2093,7 @@ async def confirm_delivery(
 
     # Fetch updated order
     updated_order = await database.db.orders.find_one({"id": order_id})
-    return Order(**updated_order).dict()
+    return Order(**updated_order).model_dump()
 
 
 @router.get("/orders/analytics/sales-report")
@@ -2418,7 +2418,7 @@ async def list_all_payments(
     for p in result["items"]:
         total_amount += p.get("amount", 0)
 
-    result["items"] = [OrderPayment(**p).dict() for p in result["items"]]
+    result["items"] = [OrderPayment(**p).model_dump() for p in result["items"]]
     result["page_total_amount"] = total_amount
 
     return result
@@ -2505,7 +2505,7 @@ async def log_order_change(
         created_by_name=current_user.get("username")
     )
 
-    await database.db.order_changes.insert_one(change.dict())
+    await database.db.order_changes.insert_one(change.model_dump())
     return change
 
 
@@ -2862,7 +2862,7 @@ async def get_orders_due_soon(
         ))
 
     # Return as object with "orders" key for frontend compatibility
-    return {"orders": [item.dict() for item in result]}
+    return {"orders": [item.model_dump() for item in result]}
 
 
 @router.get("/orders/dashboard/by-karigar")

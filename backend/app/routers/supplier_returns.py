@@ -55,7 +55,7 @@ async def create_supplier_return(
     try:
         firm_id = firm_id if isinstance(firm_id, str) else "NJ"
         verified_firm_id = verify_firm_access(firm_id, request)
-        return_obj = SupplierReturn(**supplier_return.dict())
+        return_obj = SupplierReturn(**supplier_return.model_dump())
 
         # Validate supplier exists and is not deleted
         supplier = await database.db.suppliers.find_one({
@@ -125,7 +125,7 @@ async def create_supplier_return(
             approval = PendingApproval(
                 firm_id=verified_firm_id,
                 type="supplier_return",
-                data=return_obj.dict(),
+                data=return_obj.model_dump(),
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
@@ -160,7 +160,7 @@ async def create_supplier_return(
             )
 
         # Admin can create directly
-        return_dict = return_obj.dict()
+        return_dict = return_obj.model_dump()
         return_dict["created_by"] = current_user["username"]
         return_dict["created_by_name"] = current_user["full_name"]
 
@@ -338,7 +338,7 @@ async def update_supplier_return(
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
-        update_dict = {k: v for k, v in update_data.dict().items() if v is not None}
+        update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
 
         if not update_dict:
             raise HTTPException(status_code=400, detail="No fields to update")

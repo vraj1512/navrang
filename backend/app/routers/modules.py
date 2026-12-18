@@ -63,7 +63,7 @@ async def toggle_module(
             is_enabled=False,
             updated_by=current_user["username"]
         )
-        await database.db.module_settings.insert_one(module_setting.dict())
+        await database.db.module_settings.insert_one(module_setting.model_dump())
         new_status = False
 
     return {"module_id": module_id, "is_enabled": new_status}

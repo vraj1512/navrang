@@ -495,7 +495,7 @@ async def verify_data_integrity(
                 # dicts on a cache hit - normalise so both work here.
                 if not isinstance(ledger_entry, dict):
                     ledger_entry = (
-                        ledger_entry.dict() if hasattr(ledger_entry, "dict") else dict(vars(ledger_entry))
+                        ledger_entry.model_dump() if hasattr(ledger_entry, "model_dump") else (ledger_entry.dict() if hasattr(ledger_entry, "dict") else dict(vars(ledger_entry)))
                     )
                 supplier_id = ledger_entry['supplier_id']
 

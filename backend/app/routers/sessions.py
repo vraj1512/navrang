@@ -78,7 +78,7 @@ async def create_session(request: Request, session_data: SessionCreate, current_
     )
 
     # Insert into database
-    await database.db.sessions.insert_one(session.dict())
+    await database.db.sessions.insert_one(session.model_dump())
 
     # Audit log
     await create_audit_log(

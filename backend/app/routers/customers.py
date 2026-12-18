@@ -99,7 +99,7 @@ async def create_customer(
             )
         customer.contact = sanitized_phone
 
-    customer_obj = Customer(**customer.dict())
+    customer_obj = Customer(**customer.model_dump())
 
     # Never write optional fields as explicit nulls. The customers collection
     # has unique indexes on fields that are absent for most rows (notably
@@ -108,7 +108,7 @@ async def create_customer(
     # as None — made the second such customer impossible to insert. The
     # resulting DuplicateKeyError was reported as "phone number already
     # exists", pointing at a phone that did not exist (or at "None").
-    insert_doc = customer_obj.dict(exclude_none=True)
+    insert_doc = customer_obj.model_dump(exclude_none=True)
 
     try:
         if customer_obj.contact:
@@ -240,7 +240,7 @@ async def get_customers(
         max_page_size=2000  # directory fetches all rows; default cap of 100 truncated it
     )
 
-    customers_out = [Customer(**c).dict() for c in result["items"]]
+    customers_out = [Customer(**c).model_dump() for c in result["items"]]
 
     # Batch-enrich with totals (single aggregation pass each — no N+1)
     cust_ids = [c.get("id") for c in result["items"] if c.get("id")]
@@ -669,7 +669,7 @@ async def customer_directory(
             int(merged_counts.get(doc.get("id"), 0)),
         )
 
-    items = [Customer(**doc).dict() for doc in raw_items]
+    items = [Customer(**doc).model_dump() for doc in raw_items]
     firm_filter = firm_scope_filter(firm_id)
     inv_by_id, inv_by_name, inv_by_phone = {}, {}, {}
     async for row in database.db.invoices.aggregate([
@@ -952,7 +952,7 @@ async def merge_customers(
         ip_address=request.client.host if request.client else None,
     )
     updated = await database.db.customers.find_one({"id": keeper_id}, {"_id": 0})
-    keeper_item = Customer(**updated).dict()
+    keeper_item = Customer(**updated).model_dump()
     keeper_item["auto_tags"] = source_tags(updated)
     keeper_item["phone_valid"] = phone_valid(updated)
     return {"keeper": keeper_item, "merged": len(duplicates), "moved": moved}
@@ -1071,7 +1071,7 @@ async def update_customer(
     # A PUT carries only the fields the editor actually changed. Using the
     # parsed defaults here would null out household links, tags, default
     # wastage, and other fields the form never touched. Keep omitted fields.
-    update_data = customer.dict(exclude_unset=True)
+    update_data = customer.model_dump(exclude_unset=True)
     update_data['updated_at'] = get_ist_now_isoformat()
 
     # Optimistic locking
@@ -1375,7 +1375,7 @@ async def create_sales_entry(
         created_by=current_user["username"]
     )
 
-    await database.db.sales_entries.insert_one(entry_obj.dict())
+    await database.db.sales_entries.insert_one(entry_obj.model_dump())
     return entry_obj
 
 @router.get("/sales-entries/{customer_id}")
@@ -1404,7 +1404,7 @@ async def update_sales_entry(
 
     # Update entry
     # Preserve audit trail - don't overwrite created_by/created_at
-    update_data = entry.dict()
+    update_data = entry.model_dump()
     # Remove fields that should NOT be updated (preserve original creator and timestamp)
     update_data.pop("id", None)  # Never update ID
     update_data.pop("created_by", None)  # Preserve original creator

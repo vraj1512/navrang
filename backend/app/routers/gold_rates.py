@@ -610,7 +610,7 @@ async def create_gold_rate(
         created_by_name=current_user.get("username")
     )
 
-    await database.db.gold_rates.insert_one(gold_rate.dict())
+    await database.db.gold_rates.insert_one(gold_rate.model_dump())
 
     # Notify all staff of the new gold rate (in-app + push). Best-effort.
     try:
@@ -663,7 +663,7 @@ async def update_gold_rate(
     if not existing:
         raise HTTPException(status_code=404, detail="Rate not found")
 
-    update_dict = {k: v for k, v in rate_data.dict().items() if v is not None}
+    update_dict = {k: v for k, v in rate_data.model_dump().items() if v is not None}
     update_dict["updated_at"] = get_ist_now_isoformat()
 
     await database.db.gold_rates.update_one(

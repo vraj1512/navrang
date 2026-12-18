@@ -142,7 +142,7 @@ async def _record_debit_payment_atomic(
                 ),
             )
 
-        payment_data = payment.dict()
+        payment_data = payment.model_dump()
         payment_data.update({
             "id": str(uuid.uuid4()),
             "debit_id": debit_id,
@@ -218,7 +218,7 @@ async def create_customer_debit(
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    debit_data = debit.dict()
+    debit_data = debit.model_dump()
     debit_data.update({
         "id": str(uuid.uuid4()),
         "customer_name": customer["name"],
@@ -349,7 +349,7 @@ async def get_customer_debits(
     valid_debits = []
     for debit in debits:
         try:
-            valid_debits.append(CustomerDebit(**debit).dict())
+            valid_debits.append(CustomerDebit(**debit).model_dump())
         except Exception as e:
             # Log model validation error but continue
             logging.error(f"Failed to validate debit {debit.get('id')}: {e}")

@@ -162,7 +162,7 @@ async def update_customer_address(
     A missing customer is a 404, an empty body is a 400. The audit entry is
     written after the update and never blocks it (see create_audit_log).
     """
-    changes = payload.dict(exclude_unset=True)
+    changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=400, detail="No address fields supplied")
 

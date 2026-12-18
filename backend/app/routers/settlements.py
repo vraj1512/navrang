@@ -376,7 +376,7 @@ async def get_settlements(
     )
 
     # Transform to Settlement models
-    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    result["items"] = [Settlement(**s).model_dump() for s in result["items"]]
     return result
 
 @router.get("/settlements/supplier/{supplier_id}")
@@ -404,7 +404,7 @@ async def get_supplier_settlements(
     )
 
     # Transform to Settlement models
-    result["items"] = [Settlement(**s).dict() for s in result["items"]]
+    result["items"] = [Settlement(**s).model_dump() for s in result["items"]]
     return result
 
 @router.put("/settlements/{settlement_id}", response_model=Settlement)
@@ -426,7 +426,7 @@ async def update_settlement(
         if not result:
             pending = await _pending_settlement_approval(settlement_id)
             if pending:
-                settlement_obj = Settlement(**settlement.dict())
+                settlement_obj = Settlement(**settlement.model_dump())
                 supplier = await database.db.suppliers.find_one({
                     "id": settlement_obj.supplier_id,
                     "deleted_at": None,
@@ -470,7 +470,7 @@ async def update_settlement(
         if not result:
             raise HTTPException(status_code=404, detail="Settlement not found")
 
-        settlement_obj = Settlement(**settlement.dict())
+        settlement_obj = Settlement(**settlement.model_dump())
 
         # SECURITY FIX #62: Check if settlement is locked
         # Settlements that are "finalized" cannot be modified
@@ -499,7 +499,7 @@ async def update_settlement(
                 detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'"
             )
 
-        update_data = settlement_obj.dict()
+        update_data = settlement_obj.model_dump()
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)

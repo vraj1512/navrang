@@ -56,7 +56,7 @@ async def list_segments(_: dict = Depends(require_customer_access)):
 
 @router.post("")
 async def create_segment(spec: SegmentSpec, current_user: dict = Depends(require_customer_access)):
-    segment = {"id": str(uuid.uuid4()), "name": spec.name, "filters": spec.filters.dict(exclude_none=True),
+    segment = {"id": str(uuid.uuid4()), "name": spec.name, "filters": spec.filters.model_dump(exclude_none=True),
                "created_at": get_ist_now_isoformat(), "created_by": (current_user or {}).get("username")}
     await database.db.customer_segments.insert_one(dict(segment))
     return {"segment": segment}
