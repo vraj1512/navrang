@@ -6596,6 +6596,7 @@ async def get_invoice_html(
     grand_total = float(invoice.get("grand_total", 0) or 0)
     discount = float(invoice.get("discount_amount", 0) or 0)
     advance = float(invoice.get("advance_amount", 0) or 0)
+    udhar = float(invoice.get("udhar_amount", 0) or 0)
     balance_due = float(invoice.get("balance_due", 0) or 0)
     round_off = float(invoice.get("round_off", 0) or 0)
 
@@ -6700,6 +6701,8 @@ async def get_invoice_html(
             "grand_total_formatted": fmt_inr(grand_total),
             "advance_amount": advance,
             "advance_formatted": fmt_inr(advance),
+            "udhar_amount": udhar,
+            "udhar_formatted": fmt_inr(udhar),
             "total_paid": total_paid,
             "total_paid_formatted": fmt_inr(total_paid),
             "balance_due_formatted": fmt_inr(balance_due),
