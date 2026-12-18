@@ -25,7 +25,7 @@ os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
 os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "test_db")
 
-from app.routers import billing
+from app.routers import billing, billing_huid
 
 
 class FakeTransaction:
@@ -171,7 +171,7 @@ def install_database(monkeypatch, state):
             pass
         state.audit_calls.append({"action": action, **kwargs})
 
-    monkeypatch.setattr(billing, "create_audit_log", fake_audit)
+    monkeypatch.setattr(billing_huid, "create_audit_log", fake_audit)
     return state
 
 

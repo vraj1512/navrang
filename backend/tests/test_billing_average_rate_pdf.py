@@ -10,7 +10,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.routers import billing
+from app.routers import billing, billing_print
 
 
 def split_invoice(firm_id):
@@ -45,9 +45,9 @@ def split_invoice(firm_id):
 def render(monkeypatch, invoice, template_format=None):
     invoices = SimpleNamespace(find_one=AsyncMock(return_value=invoice))
     monkeypatch.setattr(billing.database, "db", SimpleNamespace(invoices=invoices))
-    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, request: firm_id)
-    monkeypatch.setattr(billing, "_get_logo_b64", lambda name: "")
-    response = asyncio.run(billing.get_invoice_html(
+    monkeypatch.setattr(billing_print, "verify_firm_access", lambda firm_id, request: firm_id)
+    monkeypatch.setattr(billing_print, "_get_logo_b64", lambda name: "")
+    response = asyncio.run(billing_print.get_invoice_html(
         invoice["id"], request=SimpleNamespace(), firm_id=invoice["firm_id"], format=template_format, current_user={"role": "admin"},
     ))
     return response.body.decode()
