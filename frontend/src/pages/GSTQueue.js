@@ -293,7 +293,7 @@ export default function GSTQueue() {
                   const tax = item.tax_details || {};
                   const gst = (tax.cgst_amount || 0) + (tax.sgst_amount || 0);
                   const lines = [
-                    `*GST Quotation — Navrang Jewellers*`,
+                    `*${item.firm_id === 'IE1' ? 'Quotation' : 'GST Quotation'} — Navrang Jewellers*`,
                     `Customer: ${item.customer_name || ''}`,
                     `Items: ${(item.items || []).length}`,
                     `Amount: ₹${(item.grand_total || 0).toLocaleString('en-IN')}`,
@@ -392,7 +392,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(quotationUrl, { pdfUrl: quotationPdfUrl, filename: `${fileName}.pdf`, title: 'GST Quotation' }); }}
+                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(quotationUrl, { pdfUrl: quotationPdfUrl, filename: `${fileName}.pdf`, title: item.firm_id === 'IE1' ? 'Quotation' : 'GST Quotation' }); }}
                         className="flex items-center gap-1.5 bg-stone-800 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Quotation
                       </button>

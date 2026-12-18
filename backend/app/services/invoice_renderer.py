@@ -354,7 +354,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
         "purity_decl":      purity_decl,
         "inv": {
             "quotation_number": invoice.get("quotation_number") or "",
-            "invoice_number":   invoice.get("invoice_number") or "DRAFT",
+            "invoice_number":   (invoice.get("quotation_number") or "") if is_quotation else (invoice.get("invoice_number") or "DRAFT"),
             "invoice_date":     invoice_date,
             "firm_id":          firm_id,
             "is_ie1":           is_ie1,
@@ -406,10 +406,10 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True, template_form
     # v1 is the live design. v2 stays available for preview/iteration only.
     template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v1").strip().lower()
     if template_version == "v1":
-        if template_format == "quotation":
-            template_file = "v1_quotation.html"
-        elif invoice.get("firm_id") == "IE1":
+        if invoice.get("firm_id") == "IE1":
             template_file = "v1_ie1.html"
+        elif template_format == "quotation":
+            template_file = "v1_quotation.html"
         elif invoice.get("irn"):
             template_file = "v1_einvoice.html"
         else:

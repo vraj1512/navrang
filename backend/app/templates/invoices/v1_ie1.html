@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
-<title>{{ inv.invoice_number }} — Invoice</title>
+<title>{{ inv.invoice_number }} — {{ 'Quotation' if inv.is_quotation else 'Invoice' }}</title>
 <!-- Non-blocking Google Fonts: page renders immediately with system fonts, Google Fonts swap in when ready -->
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -279,7 +279,7 @@
 <body>
 
 <div class="toolbar">
-  <span class="toolbar-title" style="padding:6px 4px;">Invoice</span>
+  <span class="toolbar-title" style="padding:6px 4px;">{{ 'Quotation' if inv.is_quotation else 'Invoice' }}</span>
   <button type="button" onclick="goBack()" aria-label="Back to the app">&#8592; Back</button>
   <button id="print-btn" class="accent" type="button" onclick="printInvoice()">Print / Save PDF</button>
   <span id="print-status" role="status" aria-live="polite" style="display:none;width:100%;text-align:center;font-size:10px;letter-spacing:0.06em;"></span>
@@ -297,14 +297,14 @@
   <!-- ══ MASTHEAD ══ -->
   <header class="masthead">
     <div class="doc-kicker">Customer Copy</div>
-    <div class="doc-title">Estimate Invoice</div>
+    <div class="doc-title">{{ 'Quotation' if inv.is_quotation else 'Estimate Invoice' }}</div>
     <div class="doc-grid">
       <div class="cell">
-        <div class="lbl">Invoice No.</div>
+        <div class="lbl">{{ 'Quotation No.' if inv.is_quotation else 'Invoice No.' }}</div>
         <div class="val maroon">{{ inv.invoice_number }}</div>
       </div>
       <div class="cell">
-        <div class="lbl">Invoice Date</div>
+        <div class="lbl">{{ 'Quotation Date' if inv.is_quotation else 'Invoice Date' }}</div>
         <div class="val">{{ inv.invoice_date }}</div>
       </div>
     </div>

@@ -6717,10 +6717,10 @@ async def get_invoice_html(
     template_dir = os.path.abspath(template_dir)
     template_version = (os.getenv("INVOICE_TEMPLATE_VERSION") or "v1").strip().lower()
     if template_version == "v1":
-        if format == "quotation":
-            template_file = "v1_quotation.html"
-        elif invoice.get("firm_id") == "IE1":
+        if invoice.get("firm_id") == "IE1":
             template_file = "v1_ie1.html"
+        elif format == "quotation":
+            template_file = "v1_quotation.html"
         elif invoice.get("irn"):
             template_file = "v1_einvoice.html"
         else:
