@@ -14,6 +14,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import os
+import asyncio
 import logging
 import time
 
@@ -23,9 +24,11 @@ from app.database import connect_to_mongodb, close_mongodb_connection, db
 from app.services.cache_service import connect_redis, close_redis
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.real_ip import RealIPMiddleware
+from app.middleware.latency_metrics import LatencyMetricsMiddleware
 from app.middleware.auth_middleware import AuthenticationMiddleware
 from app.dependencies import require_role
 from app.routers.family_rollups import router as family_rollups_router
+from app.routers.perf_latency import router as perf_latency_router
 from app.models.user import UserRole
 from app.utils.security import decode_token
 
@@ -444,6 +447,7 @@ app.include_router(ledger_router, prefix="/api")
 app.include_router(analytics_router, prefix="/api")
 # 🎯 NEW PHASE IMPLEMENTATIONS
 app.include_router(health_router, prefix="/api")
+app.include_router(perf_latency_router, prefix="/api")
 app.include_router(exports_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
 app.include_router(purge_router, prefix="/api")
@@ -601,9 +605,35 @@ async def add_security_headers(request: Request, call_next):
 # get_remote_address, SimpleRateLimitMiddleware, and session/audit logging all
 # see the real visitor IP with zero per-router edits. Headers from public
 # peers are never trusted. See app/middleware/real_ip.py.
+
+# ============ PER-ROUTE LATENCY METRICS (Step 4) ============
+# Registered just inside RealIPMiddleware (which must stay outermost per
+# test_real_ip_middleware_is_outermost), so it measures every layer below
+# RealIP: rate limit, CORS, CSRF, auth, gzip and the route itself. Labels use
+# route templates (never raw URLs), so memory is bounded. Drained every 5 min
+# to Mongo by _latency_rollup_loop below. Read at GET /api/perf/latency.
+app.add_middleware(LatencyMetricsMiddleware)
 app.add_middleware(RealIPMiddleware)
 
 # ============ BACKGROUND JOBS ============
+
+_latency_rollup_task = None
+
+
+async def _latency_rollup_loop(interval_seconds: int = 300):
+    """Flush the in-memory latency histogram to Mongo every 5 minutes."""
+    from app import database as _database
+    from app.services.latency_rollups import flush_latency_rollups
+
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            await flush_latency_rollups(_database.db)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logging.warning("Latency rollup flush failed: %s", exc)
+
 
 
 
@@ -689,6 +719,12 @@ async def startup_event():
     else:
         logging.info("ℹ️  RAG: skipped (RAG_ENABLED=false or OPENAI_API_KEY not set)")
 
+    # Per-route latency rollups: flush every 5 minutes (Step 4)
+    global _latency_rollup_task
+    if _latency_rollup_task is None or _latency_rollup_task.done():
+        _latency_rollup_task = asyncio.create_task(_latency_rollup_loop())
+        logging.info("✅ Latency rollup task started (flush every 300s)")
+
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
     logging.info("=" * 80)
@@ -697,6 +733,17 @@ async def startup_event():
 async def shutdown_event():
     """Clean up resources on shutdown"""
     logging.info("🛑 Shutting down Navrang Jewellers API...")
+
+    # Stop the latency rollup loop
+    global _latency_rollup_task
+    if _latency_rollup_task is not None and not _latency_rollup_task.done():
+        _latency_rollup_task.cancel()
+        try:
+            await _latency_rollup_task
+        except asyncio.CancelledError:
+            pass
+        except Exception as exc:
+            logging.warning("Latency rollup task ended with error: %s", exc)
 
     # Close Redis connection
     await close_redis()
