@@ -891,6 +891,8 @@ export default function POSNew() {
     user?.id,
     { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, udharAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, occasionChanges, editing, showForm },
     (saved) => {
+      // An earlier Restore toast may outlive a navigation into a resumed invoice.
+      if (requestedResumeId || correctionRequested) return;
       if (saved.customer) setCustomer(saved.customer);
       if (saved.items?.length) setItems(saved.items.map(normalizeInvoiceItemTracking));
       if (saved.payments?.length) setPayments(saved.payments);

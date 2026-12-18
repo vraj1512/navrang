@@ -8,6 +8,7 @@ import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCha
 const mockNavigate = jest.fn();
 let mockSearch = 'resume=invoice-82&mode=correction';
 const mockDraftOptions = jest.fn();
+let mockDraftRestore;
 
 jest.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
@@ -32,7 +33,7 @@ jest.mock('../contexts/AuthContext', () => ({
 jest.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ currentFirmId: 'NJ', isSecondFirmMode: false }),
 }));
-jest.mock('../hooks/useAutoDraft', () => (...args) => { mockDraftOptions(args[4]); return { clearDraft: jest.fn() }; });
+jest.mock('../hooks/useAutoDraft', () => (...args) => { mockDraftRestore = args[3]; mockDraftOptions(args[4]); return { clearDraft: jest.fn() }; });
 jest.mock('../components/billing/ImagePickerModal', () => () => null);
 jest.mock('../components/ImageModal', () => () => null);
 jest.mock('../components/billing/CashfreeCollectionSheet', () => () => null);
@@ -84,6 +85,15 @@ describe('POS quotation resume safety', () => {
     expect(container.textContent).not.toContain('Wrong customer');
     expect(container.textContent).not.toContain('Opening quotation');
     expect(toast.success).toHaveBeenCalledWith('Resuming Estimate — add more items then save');
+  });
+
+  test('ignores a previously displayed draft restore action while resuming', async () => {
+    get.mockImplementation(url => url === '/invoices/quote-a'
+      ? Promise.resolve({ data: { id: 'quote-a', status: 'Estimate', customer_name: 'Correct customer', items: [] } })
+      : Promise.resolve({ data: {} }));
+    await act(async () => { root.render(<POSNew />); });
+    await act(async () => { mockDraftRestore({ items: [{ description: 'WRONG DRAFT ITEM', total_value: 1 }] }); });
+    expect(container.textContent).not.toContain('WRONG DRAFT ITEM');
   });
 });
 
