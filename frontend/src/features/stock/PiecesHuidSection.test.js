@@ -4,13 +4,13 @@ import { get, post } from '../../utils/api';
 import PiecesHuidSection from './PiecesHuidSection';
 import { makeHuidSlot, slotFromHuidManagerEntry } from './stockBatchUtils';
 
-jest.mock('../../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => fallback),
+vi.mock('../../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => fallback),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), message: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), message: vi.fn() },
 }));
 
 const FULL_ENTRY = {
@@ -76,7 +76,7 @@ describe('PiecesHuidSection HUID Manager import', () => {
 
   test('import copies every HUID Manager detail into the piece', async () => {
     get.mockResolvedValue(groupsPayload([FULL_ENTRY]));
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const huids = [makeHuidSlot(), makeHuidSlot(), makeHuidSlot()];
 
     await act(async () => {
@@ -138,7 +138,7 @@ describe('PiecesHuidSection HUID Manager import', () => {
           purity="916"
           enableHuidManagerImport
           huidManagerEntryIdsInUse={[]}
-          onChange={jest.fn()}
+          onChange={vi.fn()}
         />,
       );
     });
@@ -163,7 +163,7 @@ describe('PiecesHuidSection HUID Manager import', () => {
 
   test('an already imported HUID is disabled for the other pieces', async () => {
     get.mockResolvedValue(groupsPayload([FULL_ENTRY]));
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const imported = slotFromHuidManagerEntry(FULL_ENTRY);
     const huids = [imported, makeHuidSlot(), makeHuidSlot()];
     // This is what the parent must pass for the guard to work.
@@ -217,7 +217,7 @@ describe('PiecesHuidSection HUID Manager import', () => {
           grossWeightGrams={8.019}
           purity="916"
           enableHuidManagerImport
-          onChange={jest.fn()}
+          onChange={vi.fn()}
         />,
       );
     });
@@ -332,8 +332,8 @@ describe('PiecesHuidSection BIS auto-check', () => {
 
   test('a full 6-char HUID auto-fetches BIS and autofills the slot', async () => {
     post.mockResolvedValue(checkResponse('ABC123'));
-    const onChange = jest.fn();
-    const onBisVerified = jest.fn();
+    const onChange = vi.fn();
+    const onBisVerified = vi.fn();
 
     await renderControlled({
       initialHuids: [makeHuidSlot({ huid: 'ABC123', centre: 'SHREEJI' })],
@@ -369,7 +369,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
   test('autofill does not re-trigger a fetch and restored drafts stay quiet', async () => {
     post.mockResolvedValue(checkResponse('ABC123'));
     let huids = [makeHuidSlot({ huid: 'ABC123' })];
-    const onChange = jest.fn((patch) => {
+    const onChange = vi.fn((patch) => {
       if (patch.huids) huids = patch.huids;
     });
     const props = { category: 'RING', itemName: 'Ring', grossWeightGrams: 4.125, purity: '916', onChange };
@@ -402,7 +402,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
     post.mockResolvedValue(checkResponse('ABC12'));
     await renderSection({
       huids: [makeHuidSlot({ huid: 'ABC12' })],
-      onChange: jest.fn(),
+      onChange: vi.fn(),
     });
     await settle(600);
     expect(post).not.toHaveBeenCalled();
@@ -411,8 +411,8 @@ describe('PiecesHuidSection BIS auto-check', () => {
 
   test('not-found warns without clearing fields and keeps editing open', async () => {
     post.mockResolvedValue(checkResponse('ABC123', { found: false, bis: null, bis_status: '' }));
-    const onChange = jest.fn();
-    const onBisVerified = jest.fn();
+    const onChange = vi.fn();
+    const onBisVerified = vi.fn();
     const start = makeHuidSlot({ huid: 'ABC123', weight_grams: '2.5', category: 'RING' });
 
     await renderControlled({ initialHuids: [start], onChangeSpy: onChange, onBisVerified });
@@ -437,7 +437,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
     await renderSection({
       huids: [imported],
       enableHuidManagerImport: true,
-      onChange: jest.fn(),
+      onChange: vi.fn(),
     });
     await settle(600);
     expect(post).not.toHaveBeenCalled();
@@ -447,7 +447,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
   test('manual badge recheck forces a fresh BIS lookup', async () => {
     post.mockResolvedValue(checkResponse('ABC123'));
     let huids = [makeHuidSlot({ huid: 'ABC123' })];
-    const onChange = jest.fn((patch) => {
+    const onChange = vi.fn((patch) => {
       if (patch.huids) huids = patch.huids;
     });
     const props = { category: 'RING', itemName: 'Ring', grossWeightGrams: 4.125, purity: '916', onChange };
@@ -473,7 +473,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
 
   test('BIS alert (Sold) shows a warning without blocking the slot', async () => {
     post.mockResolvedValue(checkResponse('ABC123', { alert: true, bis_status: 'Sold' }));
-    await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })], onChangeSpy: jest.fn() });
+    await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })], onChangeSpy: vi.fn() });
     await settle(600);
 
     expect(document.body.textContent).toContain('BIS: Sold');
@@ -486,7 +486,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
     post.mockResolvedValue(checkResponse('ABC123', {
       bis: { touch: '916', purity_raw: '22K916', product: '', weight_grams: null, hallmark_date: null, centre: 'OTHER' },
     }));
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const start = makeHuidSlot({
       huid: 'ABC123', weight_grams: '2.5', _weight_auto: false,
       issue_date: '2025-01-01', centre: 'SHREEJI', category: 'BANGLES', _category_auto: false,
@@ -537,7 +537,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
 
   test('Details modal recheck uses the stock-entry endpoint and applies results', async () => {
     post.mockResolvedValue(checkResponse('ABC123'));
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     await renderControlled({ initialHuids: [makeHuidSlot({ huid: 'ABC123' })], onChangeSpy: onChange });
     await settle(600);
     expect(post).toHaveBeenCalledTimes(1);
@@ -575,7 +575,7 @@ describe('PiecesHuidSection BIS auto-check', () => {
     await renderSection({
       huids: [imported],
       enableHuidManagerImport: true,
-      onChange: jest.fn(),
+      onChange: vi.fn(),
     });
     await settle(600);
     expect(post).not.toHaveBeenCalled();

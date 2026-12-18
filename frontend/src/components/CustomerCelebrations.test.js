@@ -1,5 +1,5 @@
-jest.mock('../utils/api', () => ({
-  get: jest.fn(),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(),
   getApiErrorMessage: (_error, fallback) => fallback,
 }));
 

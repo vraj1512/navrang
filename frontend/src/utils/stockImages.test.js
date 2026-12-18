@@ -1,6 +1,6 @@
 import { getStockImageDisplayEntries, getStockImageReferences, getStockImageUrls } from './stockImages';
 
-jest.mock('./imageUtils', () => ({
+vi.mock('./imageUtils', () => ({
   convertToApiUrl: (value) => value ? `api:${value}` : null,
 }));
 

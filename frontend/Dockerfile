@@ -1,5 +1,5 @@
 # Build stage
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 # Copy package files
@@ -24,8 +24,8 @@ ENV REACT_APP_CASHFREE_ENABLED=$REACT_APP_CASHFREE_ENABLED
 # Copy all files (no .env needed — vars injected above)
 COPY . .
 
-# Build without source maps (prevents source code exposure in production)
-RUN GENERATE_SOURCEMAP=false npm run build \
+# Build (Vite emits no source maps by default, so nothing to disable here)
+RUN npm run build \
  && if [ -n "$GIT_SHA" ]; then printf '%s' "$GIT_SHA" > build/VERSION; \
     else date -u +%Y%m%d%H%M%S > build/VERSION; fi \
  && echo "VERSION stamped: $(cat build/VERSION)"

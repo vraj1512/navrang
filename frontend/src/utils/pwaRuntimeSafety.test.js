@@ -81,9 +81,9 @@ describe('Safari PWA boot-loop safety', () => {
 
   test('cache recovery deletes only Navrang static caches', async () => {
     const originalCaches = window.caches;
-    const deleteCache = jest.fn().mockResolvedValue(true);
+    const deleteCache = vi.fn().mockResolvedValue(true);
     window.caches = {
-      keys: jest.fn().mockResolvedValue(['navrang-static-v1', 'other-app-cache']),
+      keys: vi.fn().mockResolvedValue(['navrang-static-v1', 'other-app-cache']),
       delete: deleteCache,
     };
 
@@ -94,18 +94,18 @@ describe('Safari PWA boot-loop safety', () => {
   });
 
   test('registers the service worker even when window load already fired', () => {
-    const register = jest.fn().mockResolvedValue({});
+    const register = vi.fn().mockResolvedValue({});
     expect(ensurePwaServiceWorkerRegistration({
       serviceWorker: { register },
-      windowObject: { addEventListener: jest.fn() },
+      windowObject: { addEventListener: vi.fn() },
       documentObject: { readyState: 'complete' },
     })).toBe('immediate');
     expect(register).toHaveBeenCalledWith('/service-worker.js');
   });
 
   test('defers service-worker registration once when page is still loading', () => {
-    const register = jest.fn().mockResolvedValue({});
-    const addEventListener = jest.fn();
+    const register = vi.fn().mockResolvedValue({});
+    const addEventListener = vi.fn();
     expect(ensurePwaServiceWorkerRegistration({
       serviceWorker: { register },
       windowObject: { addEventListener },

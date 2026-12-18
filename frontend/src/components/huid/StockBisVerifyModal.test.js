@@ -2,12 +2,12 @@
  * Tag-level BIS check: voucher-sourced weights get a "(voucher)" marker,
  * BIS-sourced and missing weights stay exactly as before.
  */
-jest.mock('../../utils/api', () => ({
-  post: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => fallback),
+vi.mock('../../utils/api', () => ({
+  post: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => fallback),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
 import React from 'react';
@@ -54,7 +54,7 @@ describe('StockBisVerifyModal voucher weight marker', () => {
   async function runVerify(pieces) {
     post.mockResolvedValue({ data: { pieces, stock_status: 'in_stock' } });
     await act(async () => {
-      root.render(<StockBisVerifyModal tagNumber={14673} itemName="RING" onClose={jest.fn()} />);
+      root.render(<StockBisVerifyModal tagNumber={14673} itemName="RING" onClose={vi.fn()} />);
     });
     const button = [...document.body.querySelectorAll('button')]
       .find((b) => b.textContent.includes('Verify all pieces with BIS'));

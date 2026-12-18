@@ -2,20 +2,21 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import imageCompression from 'browser-image-compression';
 import { del, postFormData } from '../../utils/api';
+import { toast } from 'sonner';
 import { IMAGE_COMPRESS_OPTIONS } from '../../utils/imageCompress';
 import StockImageField from './StockImageField';
 
-jest.mock('browser-image-compression', () => jest.fn());
-jest.mock('../../utils/api', () => ({ del: jest.fn(), postFormData: jest.fn() }));
-jest.mock('../../utils/imageUtils', () => ({
+vi.mock('browser-image-compression', () => ({ default: vi.fn() }));
+vi.mock('../../utils/api', () => ({ del: vi.fn(), postFormData: vi.fn() }));
+vi.mock('../../utils/imageUtils', () => ({
   convertToApiUrl: (url) => (url ? `preview:${url}` : null),
   getImageKey: (url) => url?.split('/').pop() || null,
 }));
-jest.mock('sonner', () => ({
+vi.mock('sonner', () => ({
   toast: {
-    error: jest.fn(),
-    loading: jest.fn(() => 'stock-image-toast'),
-    success: jest.fn(),
+    error: vi.fn(),
+    loading: vi.fn(() => 'stock-image-toast'),
+    success: vi.fn(),
   },
 }));
 
@@ -46,7 +47,7 @@ describe('StockImageField', () => {
   });
 
   test('compresses through the shared app-wide settings before upload', async () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const original = new File([new Uint8Array(300 * 1024)], 'ring.jpg', { type: 'image/jpeg' });
     const compressed = new File(['compressed'], 'ring.jpg', { type: 'image/jpeg' });
     imageCompression.mockResolvedValue(compressed);
@@ -70,7 +71,7 @@ describe('StockImageField', () => {
   });
 
   test('a 25MB phone photo is compressed and uploaded, not rejected', async () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const big = new File(['x'], 's25-ultra.jpg', { type: 'image/jpeg' });
     Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 });
     const compressed = new File(['small'], 's25-ultra.jpg', { type: 'image/jpeg' });
@@ -93,7 +94,7 @@ describe('StockImageField', () => {
   });
 
   test('only rejects when the photo is STILL over 10MB after compression', async () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const big = new File(['x'], 'huge.jpg', { type: 'image/jpeg' });
     Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 });
     // Compression fails: shared helper returns the original untouched.
@@ -111,7 +112,6 @@ describe('StockImageField', () => {
 
     expect(postFormData).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
-    const { toast } = require('sonner');
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining('still over 10 MB after compression'),
       expect.anything(),
@@ -124,7 +124,7 @@ describe('StockImageField', () => {
         <StockImageField
           label="Supplier tag photo"
           value="/api/images/tag.jpg"
-          onChange={jest.fn()}
+          onChange={vi.fn()}
         />,
       );
     });
@@ -135,7 +135,7 @@ describe('StockImageField', () => {
   });
 
   test('rotates a selected jewellery photo and reports its saved orientation', async () => {
-    const onRotationsChange = jest.fn();
+    const onRotationsChange = vi.fn();
 
     await act(async () => {
       root.render(
@@ -143,7 +143,7 @@ describe('StockImageField', () => {
           label="Jewellery photo"
           value={['/api/images/ring.jpg']}
           rotations={[90]}
-          onChange={jest.fn()}
+          onChange={vi.fn()}
           onRotationsChange={onRotationsChange}
           multiple
         />,
@@ -159,7 +159,7 @@ describe('StockImageField', () => {
   });
 
   test('deletes a removed draft upload from cloud storage', async () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     del.mockResolvedValue({ success: true });
 
     await act(async () => {
@@ -184,7 +184,7 @@ describe('StockImageField', () => {
   });
 
   test('retake replaces the old photo and deletes it from cloud storage', async () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const replacement = new File(['new'], 'tag-back.jpg', { type: 'image/jpeg' });
     imageCompression.mockResolvedValue(replacement);
     postFormData.mockResolvedValue({ url: '/api/images/tag-back.jpg' });

@@ -3,16 +3,17 @@
  *
  * IMPORTANT: Build-time validation is INFORMATIONAL ONLY
  *
- * React applications receive environment variables at RUNTIME via webpack's
- * DefinePlugin, not at Node.js build time. The process.env in Node.js build
- * context does not contain values from .env files - those are only available
- * when React actually runs in the browser.
+ * React applications receive environment variables at build time via Vite's
+ * `define` (see vite.config.js, which replaces webpack's DefinePlugin), not at
+ * Node.js build time. The process.env in Node.js build context does not contain
+ * values from .env files - those are only available when React actually runs in
+ * the browser.
  *
  * Therefore, this validator only logs warnings during build. Real validation
  * happens at runtime when the React app loads and uses process.env.
  *
  * During Docker build, the .env file is copied but Node.js process.env won't
- * have those values until webpack injects them at runtime.
+ * have those values until Vite bakes them into the bundle at build time.
  */
 
 const requiredEnvVars = [
@@ -43,12 +44,12 @@ function validateEnv() {
   }
 
   // BUILD-TIME VALIDATION: Log warnings only, don't throw
-  // Missing vars at build time is OK - they'll be injected at runtime by webpack
+  // Missing vars at build time is OK - CI and Docker pass them in from the environment.
   if (missing.length > 0) {
     console.warn('NOTE: The following environment variables are not set at build time:');
     console.warn(missing.map(v => '  - ' + v).join('\n'));
     console.warn('This is expected during Docker build. These vars will be available');
-    console.warn('at runtime via webpack DefinePlugin from the .env file.');
+    console.warn('at runtime via Vite define from the build environment or .env file.');
   }
 
   // Invalid values are still a problem though - warn about them

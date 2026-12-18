@@ -1,8 +1,8 @@
 // The ESM-only @simplewebauthn/browser bundle can't load under CRA jest;
 // the RP-host guard is pure, so stub the browser dependency.
-jest.mock('@simplewebauthn/browser', () => ({
-  startRegistration: jest.fn(),
-  startAuthentication: jest.fn(),
+vi.mock('@simplewebauthn/browser', () => ({
+  startRegistration: vi.fn(),
+  startAuthentication: vi.fn(),
   browserSupportsWebAuthn: () => true,
 }));
 

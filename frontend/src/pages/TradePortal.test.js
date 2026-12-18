@@ -1,5 +1,5 @@
-jest.mock('react-router-dom', () => ({ Link: ({ children }) => children }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ Link: ({ children }) => children }), { virtual: true });
+vi.mock('lucide-react', () => ({
   AlertTriangle: () => null,
   ArrowLeft: () => null,
   Bell: () => null,
@@ -19,10 +19,10 @@ jest.mock('lucide-react', () => ({
   TrendingUp: () => null,
   X: () => null,
 }), { virtual: true });
-jest.mock('../utils/api', () => ({
-  get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), del: jest.fn(),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), del: vi.fn(),
 }));
-jest.mock('./TradePortal.css', () => ({}), { virtual: true });
+vi.mock('./TradePortal.css', () => ({}), { virtual: true });
 
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';

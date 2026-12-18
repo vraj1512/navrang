@@ -3,12 +3,9 @@
  * nothing at all, because window.open() returns null in a home-screen web app.
  */
 
-const load = () => {
-  let mod;
-  jest.isolateModules(() => {
-    mod = require('./printDocument');
-  });
-  return mod;
+const load = async () => {
+  vi.resetModules();
+  return import('./printDocument');
 };
 
 describe('openPrintDocument', () => {
@@ -16,9 +13,9 @@ describe('openPrintDocument', () => {
   let assign;
 
   beforeEach(() => {
-    assign = jest.fn();
+    assign = vi.fn();
     delete window.navigator.standalone;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: false });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: { assign },
@@ -27,14 +24,14 @@ describe('openPrintDocument', () => {
 
   afterEach(() => {
     window.open = realOpen;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
-  test('opens a new tab when the browser supports it', () => {
-    const fakeWindow = { focus: jest.fn() };
-    window.open = jest.fn().mockReturnValue(fakeWindow);
+  test('opens a new tab when the browser supports it', async () => {
+    const fakeWindow = { focus: vi.fn() };
+    window.open = vi.fn().mockReturnValue(fakeWindow);
 
-    const { openPrintDocument } = load();
+    const { openPrintDocument } = await load();
     const result = openPrintDocument('https://api.example.com/api/invoices/1/html');
 
     // No 'noopener' feature string: a window opened with it returns null by
@@ -50,22 +47,22 @@ describe('openPrintDocument', () => {
     expect(result).toBe(fakeWindow);
   });
 
-  test('navigates in place when the browser hands back no window', () => {
+  test('navigates in place when the browser hands back no window', async () => {
     // Popup blocked, or a WebView that cannot open one.
-    window.open = jest.fn().mockReturnValue(null);
+    window.open = vi.fn().mockReturnValue(null);
 
-    const { openPrintDocument } = load();
+    const { openPrintDocument } = await load();
     const result = openPrintDocument('https://api.example.com/api/invoices/7/html');
 
     expect(assign).toHaveBeenCalledWith('https://api.example.com/api/invoices/7/html');
     expect(result).toBeNull();
   });
 
-  test('navigates in place on an installed iOS PWA, where there are no tabs', () => {
+  test('navigates in place on an installed iOS PWA, where there are no tabs', async () => {
     window.navigator.standalone = true;
-    window.open = jest.fn();
+    window.open = vi.fn();
 
-    const { openPrintDocument } = load();
+    const { openPrintDocument } = await load();
     openPrintDocument('https://api.example.com/api/invoices/9/html');
 
     // window.open is what silently did nothing before; it must not be used.
@@ -73,11 +70,11 @@ describe('openPrintDocument', () => {
     expect(assign).toHaveBeenCalledWith('https://api.example.com/api/invoices/9/html');
   });
 
-  test('treats display-mode:standalone as a PWA too (Android/desktop installs)', () => {
-    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
-    window.open = jest.fn();
+  test('treats display-mode:standalone as a PWA too (Android/desktop installs)', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    window.open = vi.fn();
 
-    const { openPrintDocument, isStandalonePWA } = load();
+    const { openPrintDocument, isStandalonePWA } = await load();
 
     expect(isStandalonePWA()).toBe(true);
     openPrintDocument('https://api.example.com/api/invoices/11/html');
@@ -85,21 +82,21 @@ describe('openPrintDocument', () => {
     expect(assign).toHaveBeenCalled();
   });
 
-  test('a window.open that throws is treated as a refusal', () => {
-    window.open = jest.fn(() => {
+  test('a window.open that throws is treated as a refusal', async () => {
+    window.open = vi.fn(() => {
       throw new Error('blocked');
     });
 
-    const { openPrintDocument } = load();
+    const { openPrintDocument } = await load();
     openPrintDocument('https://api.example.com/api/invoices/12/html');
 
     expect(assign).toHaveBeenCalledWith('https://api.example.com/api/invoices/12/html');
   });
 
-  test('a missing url is a no-op rather than navigating to "undefined"', () => {
-    window.open = jest.fn();
+  test('a missing url is a no-op rather than navigating to "undefined"', async () => {
+    window.open = vi.fn();
 
-    const { openPrintDocument } = load();
+    const { openPrintDocument } = await load();
     expect(openPrintDocument('')).toBeNull();
     expect(window.open).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
@@ -107,8 +104,8 @@ describe('openPrintDocument', () => {
 });
 
 describe('appendPrintHints', () => {
-  test('adds the PDF, filename and title the invoice document reads', () => {
-    const { appendPrintHints } = load();
+  test('adds the PDF, filename and title the invoice document reads', async () => {
+    const { appendPrintHints } = await load();
     const url = appendPrintHints('https://api.example.com/api/invoices/5/html', {
       pdfUrl: 'https://api.example.com/api/invoices/5/print.pdf',
       filename: 'NJ-INV-0847.pdf',
@@ -122,8 +119,8 @@ describe('appendPrintHints', () => {
     expect(parsed.searchParams.get('print_title')).toBe('Invoice NJ/1/INV/0847');
   });
 
-  test('keeps the firm query string intact for IE1 documents', () => {
-    const { appendPrintHints } = load();
+  test('keeps the firm query string intact for IE1 documents', async () => {
+    const { appendPrintHints } = await load();
     const url = appendPrintHints(
       'https://api.example.com/api/invoices/5/html?firm_id=IE1&firm_token=abc',
       { pdfUrl: 'https://api.example.com/api/invoices/5/print.pdf?firm_id=IE1&firm_token=abc' },
@@ -135,8 +132,8 @@ describe('appendPrintHints', () => {
     expect(parsed.searchParams.get('print_pdf')).toContain('firm_token=abc');
   });
 
-  test('returns the original url when there are no hints', () => {
-    const { appendPrintHints } = load();
+  test('returns the original url when there are no hints', async () => {
+    const { appendPrintHints } = await load();
     expect(appendPrintHints('https://api.example.com/api/invoices/5/html'))
       .toBe('https://api.example.com/api/invoices/5/html');
   });
@@ -159,16 +156,16 @@ describe('isIOSDevice', () => {
     });
   };
 
-  test('catches iPhone and iPad Safari', () => {
-    const { isIOSDevice } = load();
+  test('catches iPhone and iPad Safari', async () => {
+    const { isIOSDevice } = await load();
     withUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)');
     expect(isIOSDevice()).toBe(true);
     withUserAgent('Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X)');
     expect(isIOSDevice()).toBe(true);
   });
 
-  test('does not mistake Android for iOS', () => {
-    const { isIOSDevice } = load();
+  test('does not mistake Android for iOS', async () => {
+    const { isIOSDevice } = await load();
     withUserAgent('Mozilla/5.0 (Linux; Android 15; Pixel 9)');
     expect(isIOSDevice()).toBe(false);
   });

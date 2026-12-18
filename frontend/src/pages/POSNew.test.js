@@ -5,39 +5,39 @@ import { toast } from 'sonner';
 import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCharges } from './POSNew';
 
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 let mockSearch = 'resume=invoice-82&mode=correction';
-const mockDraftOptions = jest.fn();
+const mockDraftOptions = vi.fn();
 let mockDraftRestore;
 
-jest.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
   useSearchParams: () => [new URLSearchParams(mockSearch)],
 }), { virtual: true });
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), message: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), message: vi.fn() },
 }), { virtual: true });
-jest.mock('../utils/api', () => ({
+vi.mock('../utils/api', () => ({
   __esModule: true,
-  default: { put: jest.fn() },
-  get: jest.fn(),
-  post: jest.fn(),
-  put: jest.fn(),
-  postFormData: jest.fn(),
+  default: { put: vi.fn() },
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  postFormData: vi.fn(),
   getApiFirmId: () => 'NJ',
   getApiFirmToken: () => '',
 }));
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'admin-1', role: 'admin' }, isLoading: false }),
 }));
-jest.mock('../contexts/SecondFirmContext', () => ({
+vi.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ currentFirmId: 'NJ', isSecondFirmMode: false }),
 }));
-jest.mock('../hooks/useAutoDraft', () => (...args) => { mockDraftRestore = args[3]; mockDraftOptions(args[4]); return { clearDraft: jest.fn() }; });
-jest.mock('../components/billing/ImagePickerModal', () => () => null);
-jest.mock('../components/ImageModal', () => () => null);
-jest.mock('../components/billing/CashfreeCollectionSheet', () => () => null);
-jest.mock('browser-image-compression', () => jest.fn());
+vi.mock('../hooks/useAutoDraft', () => ({ default: (...args) => { mockDraftRestore = args[3]; mockDraftOptions(args[4]); return { clearDraft: vi.fn() }; } }));
+vi.mock('../components/billing/ImagePickerModal', () => ({ default: () => null }));
+vi.mock('../components/ImageModal', () => ({ default: () => null }));
+vi.mock('../components/billing/CashfreeCollectionSheet', () => ({ default: () => null }));
+vi.mock('browser-image-compression', () => ({ default: vi.fn() }));
 
 
 describe('POS quotation resume safety', () => {
@@ -517,7 +517,7 @@ describe('POS BIS verification badges', () => {
   });
 
   test('sold-piece warning is an in-app sheet, not window.confirm, and never blocks', async () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     get.mockImplementation(url => {
       if (url === '/invoices/invoice-82') return new Promise(resolve => { resolveInvoice = resolve; });
       if (String(url).startsWith('/huid-entries/pos/verifications')) {

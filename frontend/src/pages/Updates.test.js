@@ -1,5 +1,5 @@
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => ({
   ArrowLeft: () => null,
   Sparkles: () => null,
   Bug: () => null,
@@ -11,7 +11,7 @@ jest.mock('lucide-react', () => ({
   ChevronDown: () => null,
   ChevronUp: () => null,
 }), { virtual: true });
-jest.mock('../contexts/SecondFirmContext', () => ({
+vi.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ isSecondFirmMode: false, ie1Aware: false }),
 }), { virtual: true });
 

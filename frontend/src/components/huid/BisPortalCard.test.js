@@ -3,14 +3,14 @@
  * password, graceful failure while the backend endpoints are still rolling
  * out, and busy-state guards on the two long-running actions.
  */
-jest.mock('../../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  put: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => error?.message || fallback),
+vi.mock('../../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => error?.message || fallback),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
 import React from 'react';
@@ -62,7 +62,7 @@ describe('BisPortalCard', () => {
     get.mockReset();
     post.mockReset();
     put.mockReset();
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     getApiErrorMessage.mockImplementation((error, fallback) => error?.message || fallback);
     get.mockResolvedValue({ data: STATUS });
   });

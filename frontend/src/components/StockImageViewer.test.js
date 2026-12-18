@@ -33,7 +33,7 @@ describe('StockImageViewer', () => {
         <StockImageViewer
           images={['front.jpg', 'side.jpg', 'detail.jpg']}
           title="Ring"
-          onClose={jest.fn()}
+          onClose={vi.fn()}
         />,
       );
     });

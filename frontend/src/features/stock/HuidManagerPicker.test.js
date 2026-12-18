@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { get, getApiErrorMessage } from '../../utils/api';
 import HuidManagerPicker from './HuidManagerPicker';
 
-jest.mock('../../utils/api', () => ({
-  get: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => (
+vi.mock('../../utils/api', () => ({
+  get: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => (
     typeof error?.response?.data?.detail === 'string'
       ? error.response.data.detail
       : fallback
@@ -43,7 +43,7 @@ describe('HuidManagerPicker', () => {
   });
 
   test('renders complete server groups while keeping individual HUID selection', async () => {
-    const onSelect = jest.fn();
+    const onSelect = vi.fn();
     get.mockResolvedValue({
       data: {
         groups: [{
@@ -71,7 +71,7 @@ describe('HuidManagerPicker', () => {
       root.render(
         <HuidManagerPicker
           open
-          onClose={jest.fn()}
+          onClose={vi.fn()}
           onSelect={onSelect}
         />,
       );
@@ -116,8 +116,8 @@ describe('HuidManagerPicker', () => {
         <HuidManagerPicker
           open
           excludedEntryIds={['already-used']}
-          onClose={jest.fn()}
-          onSelect={jest.fn()}
+          onClose={vi.fn()}
+          onSelect={vi.fn()}
         />,
       );
     });
@@ -145,8 +145,8 @@ describe('HuidManagerPicker', () => {
       root.render(
         <HuidManagerPicker
           open
-          onClose={jest.fn()}
-          onSelect={jest.fn()}
+          onClose={vi.fn()}
+          onSelect={vi.fn()}
         />,
       );
     });

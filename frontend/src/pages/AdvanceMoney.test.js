@@ -5,8 +5,8 @@ import { generateVoucherImage } from '../utils/voucherGenerator';
 import AdvanceMoney from './AdvanceMoney';
 
 
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => ({
   ArrowDownCircle: () => null,
   CheckCircle: () => null,
   Download: () => null,
@@ -18,29 +18,29 @@ jest.mock('lucide-react', () => ({
   Wallet: () => null,
   X: () => null,
 }), { virtual: true });
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }), { virtual: true });
-jest.mock('../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  put: jest.fn(),
-  del: jest.fn(),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  del: vi.fn(),
   getApiFirmId: () => 'NJ',
   getApiFirmToken: () => '',
 }));
-jest.mock('../contexts/SecondFirmContext', () => ({
+vi.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ currentFirmId: 'NJ' }),
 }));
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'admin' } }),
 }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
-jest.mock('../components/BottomNavigation', () => () => null);
-jest.mock('../components/billing/BillingPipeline', () => () => null);
-jest.mock('../utils/voucherGenerator', () => ({
-  generateVoucherImage: jest.fn(() => Promise.resolve('data:image/png;base64,receipt')),
-  shareToWhatsAppWithImage: jest.fn(() => Promise.resolve({ success: true })),
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../components/BottomNavigation', () => ({ default: () => null }));
+vi.mock('../components/billing/BillingPipeline', () => ({ default: () => null }));
+vi.mock('../utils/voucherGenerator', () => ({
+  generateVoucherImage: vi.fn(() => Promise.resolve('data:image/png;base64,receipt')),
+  shareToWhatsAppWithImage: vi.fn(() => Promise.resolve({ success: true })),
 }));
 
 

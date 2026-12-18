@@ -1,5 +1,5 @@
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => ({
   AlertTriangle: () => null,
   CheckCircle2: () => null,
   Eye: () => null,
@@ -14,8 +14,8 @@ jest.mock('lucide-react', () => ({
   Wallet: () => null,
   X: () => null,
 }), { virtual: true });
-jest.mock('../utils/api', () => ({ get: jest.fn(), post: jest.fn(), patch: jest.fn(), del: jest.fn() }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
+vi.mock('../utils/api', () => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() }));
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
 
 import { inr, pnlClass } from './AngelOneMonitor';
 

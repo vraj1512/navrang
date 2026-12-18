@@ -4,8 +4,8 @@ import { get } from '../utils/api';
 import { toast } from 'sonner';
 import GoldInventory from './GoldInventory';
 
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => ({
   AlertCircle: () => null,
   ChevronLeft: () => null,
   Package: () => null,
@@ -14,10 +14,10 @@ jest.mock('lucide-react', () => ({
   TrendingDown: () => null,
   TrendingUp: () => null,
 }), { virtual: true });
-jest.mock('sonner', () => ({ toast: { error: jest.fn() } }), { virtual: true });
-jest.mock('../utils/api', () => ({ get: jest.fn() }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
-jest.mock('../components/BottomNavigation', () => () => null);
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }), { virtual: true });
+vi.mock('../utils/api', () => ({ get: vi.fn() }));
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../components/BottomNavigation', () => ({ default: () => null }));
 
 const balanceResponse = (purity = '22K', stock = 10) => ({
   data: {

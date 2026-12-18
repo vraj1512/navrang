@@ -3,19 +3,19 @@
  * mocked API, so the behaviour the shop actually clicks through is exercised:
  * load the tag list, switch tag, activate a tag, save changes.
  */
-jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
-jest.mock('lucide-react', () => ({
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('lucide-react', () => ({
   AlertTriangle: () => null,
   CheckCircle2: () => null,
   RefreshCw: () => null,
   Ruler: () => null,
   Tags: () => null,
 }));
-jest.mock('../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  put: jest.fn(),
-  del: jest.fn(),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  del: vi.fn(),
 }));
 
 import React from 'react';
@@ -88,7 +88,7 @@ async function render(props) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   get.mockImplementation((url) => {
     if (url === '/stock/label-profiles') return Promise.resolve(LIST);
     if (url === '/stock/label-profiles/srk_tags') return Promise.resolve(profile('srk_tags', true));

@@ -3,20 +3,20 @@ import { createRoot } from 'react-dom/client';
 
 import SettingsPage from './SettingsPage';
 
-const mockNavigate = jest.fn();
-const mockLogout = jest.fn();
+const mockNavigate = vi.fn();
+const mockLogout = vi.fn();
 
-jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }), { virtual: true });
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }), { virtual: true });
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'admin' }, logout: mockLogout }),
 }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
-jest.mock('../utils/push', () => ({
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../utils/push', () => ({
   pushSupported: () => false,
-  ensurePushSubscription: jest.fn(),
+  ensurePushSubscription: vi.fn(),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), info: jest.fn(), success: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 
 describe('SettingsPage actions', () => {
@@ -36,7 +36,7 @@ describe('SettingsPage actions', () => {
     mockLogout.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: jest.fn(() => ({ matches: false })),
+      value: vi.fn(() => ({ matches: false })),
     });
     container = document.createElement('div');
     document.body.appendChild(container);

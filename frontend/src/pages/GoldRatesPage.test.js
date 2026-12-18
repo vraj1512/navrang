@@ -1,15 +1,15 @@
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => ({
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => ({
   AlertCircle: () => null,
   ChevronLeft: () => null,
   RefreshCw: () => null,
   TrendingDown: () => null,
   TrendingUp: () => null,
 }), { virtual: true });
-jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }), { virtual: true });
-jest.mock('../utils/api', () => ({ get: jest.fn(), post: jest.fn() }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
-jest.mock('../components/BottomNavigation', () => () => null);
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }), { virtual: true });
+vi.mock('../utils/api', () => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../components/BottomNavigation', () => ({ default: () => null }));
 
 import { formatRate, RATE_CARDS } from './GoldRatesPage';
 

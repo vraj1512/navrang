@@ -8,39 +8,39 @@
  * so an admin who wanted the advances BACK had no way to cancel the bill.
  * Staff without billing.delete_finalized must still see neither button.
  */
-jest.mock('../../utils/api', () => ({
+vi.mock('../../utils/api', () => ({
   __esModule: true,
-  default: { post: jest.fn(), put: jest.fn(), patch: jest.fn() },
-  get: jest.fn(),
-  put: jest.fn(),
-  del: jest.fn(),
-  postFormData: jest.fn(),
-  getApiFirmId: jest.fn(() => 'IE1'),
-  getApiFirmToken: jest.fn(() => 'tok'),
+  default: { post: vi.fn(), put: vi.fn(), patch: vi.fn() },
+  get: vi.fn(),
+  put: vi.fn(),
+  del: vi.fn(),
+  postFormData: vi.fn(),
+  getApiFirmId: vi.fn(() => 'IE1'),
+  getApiFirmToken: vi.fn(() => 'tok'),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), loading: jest.fn(), message: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), loading: vi.fn(), message: vi.fn(), info: vi.fn() },
 }));
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
-jest.mock('../../utils/imageCompress', () => ({ compressImageFile: jest.fn() }));
-jest.mock('../../utils/printDocument', () => ({ openPrintDocument: jest.fn() }));
-jest.mock('./ImagePickerModal', () => () => null);
-jest.mock('./JewelleryCardsModal', () => () => null);
-jest.mock('./InvoiceItemPhoto', () => () => null);
-jest.mock('./CashfreeCollectionSheet', () => () => null);
-jest.mock('./SplitCollectionModal', () => () => null);
-jest.mock('./TakeMoneyModal', () => () => null);
-jest.mock('./InvoiceSplitModal', () => () => null);
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('../../utils/imageCompress', () => ({ compressImageFile: vi.fn() }));
+vi.mock('../../utils/printDocument', () => ({ openPrintDocument: vi.fn() }));
+vi.mock('./ImagePickerModal', () => ({ default: () => null }));
+vi.mock('./JewelleryCardsModal', () => ({ default: () => null }));
+vi.mock('./InvoiceItemPhoto', () => ({ default: () => null }));
+vi.mock('./CashfreeCollectionSheet', () => ({ default: () => null }));
+vi.mock('./SplitCollectionModal', () => ({ default: () => null }));
+vi.mock('./TakeMoneyModal', () => ({ default: () => null }));
+vi.mock('./InvoiceSplitModal', () => ({ default: () => null }));
 
 const authState = { user: { role: 'admin', username: 'owner' }, perms: [] };
-jest.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: authState.user,
     // Mirrors the real helper: admin bypasses, staff needs the permission id.
     hasModuleAccess: (id) => authState.user?.role === 'admin' || authState.perms.includes(id),
   }),
 }));
-jest.mock('../../contexts/SecondFirmContext', () => ({
+vi.mock('../../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ ie1Aware: true, currentFirmId: 'IE1' }),
 }));
 
@@ -74,7 +74,7 @@ const findBtn = (label) => buttons().find((b) => labelOf(b) === label);
 
 const renderOpenCard = async (invoice = IE1_BILL) => {
   await act(async () => {
-    root.render(<InvoiceCard invoice={invoice} onRefresh={jest.fn()} />);
+    root.render(<InvoiceCard invoice={invoice} onRefresh={vi.fn()} />);
   });
   // Expand the card so the action row mounts.
   const header = container.querySelector('[data-inv-id] > div');

@@ -1,36 +1,36 @@
-jest.mock('../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
   getApiErrorMessage: (_error, fallback) => fallback,
   getApiBase: () => 'http://test.invalid/api',
 }));
 // Side-effect import registers the <altcha-widget> custom element. jsdom does
 // not need the real PoW widget: tests fire its DOM events on the plain element.
-jest.mock('altcha', () => ({}));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+vi.mock('altcha', () => ({}));
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }));
 // The shadcn ui primitives import '@/lib/utils', an alias jest does not
 // resolve (webpack-only). Stub them with plain elements: this suite tests
 // Turnstile gating, not styling.
-jest.mock('../components/ui/card', () => {
-  const React = require('react');
+vi.mock('../components/ui/card', async () => {
+  const React = await vi.importActual('react');
   return { Card: ({ children, ...props }) => React.createElement('div', props, children) };
 });
-jest.mock('../components/ui/button', () => {
-  const React = require('react');
+vi.mock('../components/ui/button', async () => {
+  const React = await vi.importActual('react');
   return { Button: ({ children, ...props }) => React.createElement('button', props, children) };
 });
-jest.mock('../components/ui/input', () => {
-  const React = require('react');
+vi.mock('../components/ui/input', async () => {
+  const React = await vi.importActual('react');
   return { Input: (props) => React.createElement('input', props) };
 });
-jest.mock('../components/ui/label', () => {
-  const React = require('react');
+vi.mock('../components/ui/label', async () => {
+  const React = await vi.importActual('react');
   return { Label: ({ children, ...props }) => React.createElement('label', props, children) };
 });
-jest.mock('../components/ui/badge', () => {
-  const React = require('react');
+vi.mock('../components/ui/badge', async () => {
+  const React = await vi.importActual('react');
   return { Badge: ({ children, ...props }) => React.createElement('span', props, children) };
 });
 
@@ -48,19 +48,19 @@ let container, root;
 let turnstileMock;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   delete window.turnstile;
   document.querySelectorAll(`script[src="${TURNSTILE_SRC}"]`).forEach((s) => s.remove());
 
   // Fake Turnstile global: capture render options so tests can fire the
   // success callback the real widget would fire after a solved challenge.
   turnstileMock = {
-    render: jest.fn((el, options) => {
+    render: vi.fn((el, options) => {
       turnstileMock.lastOptions = options;
       return 'widget-1';
     }),
-    reset: jest.fn(),
-    remove: jest.fn(),
+    reset: vi.fn(),
+    remove: vi.fn(),
     lastOptions: null,
   };
 
@@ -250,7 +250,7 @@ test('altcha enabled: blocks tracking until verified, sends payload, resets afte
   await fillForm();
 
   const widget = altchaWidget();
-  widget.reset = jest.fn();
+  widget.reset = vi.fn();
 
   // Not solved yet: no request goes out.
   await act(async () => {

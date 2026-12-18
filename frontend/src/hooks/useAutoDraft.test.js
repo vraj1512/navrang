@@ -2,9 +2,9 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import useAutoDraft from './useAutoDraft';
 
-jest.mock('../utils/api', () => ({ getApiFirmId: () => 'NJ' }));
-jest.mock('sonner', () => ({
-  toast: Object.assign(jest.fn(), { success: jest.fn() }),
+vi.mock('../utils/api', () => ({ getApiFirmId: () => 'NJ' }));
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn() }),
 }));
 
 function Harness({ value, onRestore, controlsRef, serialize, restoreMode = 'auto' }) {
@@ -40,7 +40,7 @@ describe('useAutoDraft', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     localStorage.clear();
     controlsRef = { current: null };
     container = document.createElement('div');
@@ -51,12 +51,12 @@ describe('useAutoDraft', () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   test('automatically restores the current user and import item draft', async () => {
-    const onRestore = jest.fn();
+    const onRestore = vi.fn();
     localStorage.setItem(storageKey, JSON.stringify({
       state: { value: 'restored photo URL' },
       savedAt: new Date().toISOString(),
@@ -71,13 +71,13 @@ describe('useAutoDraft', () => {
   });
 
   test('saves a changed form without waiting for the normal interval', async () => {
-    const onRestore = jest.fn();
+    const onRestore = vi.fn();
 
     await act(async () => {
       root.render(<Harness value="first" onRestore={onRestore} controlsRef={controlsRef} />);
     });
     await act(async () => {
-      jest.advanceTimersByTime(350);
+      vi.advanceTimersByTime(350);
     });
 
     expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ value: 'first' });
@@ -86,14 +86,14 @@ describe('useAutoDraft', () => {
       root.render(<Harness value="updated" onRestore={onRestore} controlsRef={controlsRef} />);
     });
     await act(async () => {
-      jest.advanceTimersByTime(350);
+      vi.advanceTimersByTime(350);
     });
 
     expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ value: 'updated' });
   });
 
   test('waits for an explicit decision without overwriting an available draft', async () => {
-    const onRestore = jest.fn();
+    const onRestore = vi.fn();
     const savedDraft = {
       state: { value: 'saved batch' },
       savedAt: new Date().toISOString(),
@@ -111,7 +111,7 @@ describe('useAutoDraft', () => {
       );
     });
     await act(async () => {
-      jest.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(10000);
     });
 
     expect(onRestore).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe('useAutoDraft', () => {
       root.render(
         <Harness
           value="fresh batch"
-          onRestore={jest.fn()}
+          onRestore={vi.fn()}
           controlsRef={controlsRef}
           restoreMode="manual"
         />,
@@ -146,17 +146,17 @@ describe('useAutoDraft', () => {
     expect(container.querySelector('span').dataset.status).toBe('discarded');
 
     await act(async () => {
-      jest.advanceTimersByTime(350);
+      vi.advanceTimersByTime(350);
     });
     expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ value: 'fresh batch' });
   });
 
   test('does not recreate a successfully cleared draft during unmount', async () => {
     await act(async () => {
-      root.render(<Harness value="saved stock" onRestore={jest.fn()} controlsRef={controlsRef} />);
+      root.render(<Harness value="saved stock" onRestore={vi.fn()} controlsRef={controlsRef} />);
     });
     await act(async () => {
-      jest.advanceTimersByTime(350);
+      vi.advanceTimersByTime(350);
     });
     expect(localStorage.getItem(storageKey)).not.toBeNull();
 
@@ -172,14 +172,14 @@ describe('useAutoDraft', () => {
       root.render(
         <Harness
           value={{ item: 'Ring', customer: { aadhar: '123456789012' }, payment: { reference: 'secret' } }}
-          onRestore={jest.fn()}
+          onRestore={vi.fn()}
           controlsRef={controlsRef}
           serialize={(state) => ({ item: state.value.item })}
         />,
       );
     });
     await act(async () => {
-      jest.advanceTimersByTime(350);
+      vi.advanceTimersByTime(350);
     });
 
     expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ item: 'Ring' });

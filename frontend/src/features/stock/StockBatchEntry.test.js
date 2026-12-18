@@ -4,44 +4,44 @@ import StockBatchEntry from './StockBatchEntry';
 import useAutoDraft from '../../hooks/useAutoDraft';
 import { get } from '../../utils/api';
 
-const mockNavigate = jest.fn();
-const mockRestoreDraft = jest.fn();
-const mockDiscardDraft = jest.fn();
+const mockNavigate = vi.fn();
+const mockRestoreDraft = vi.fn();
+const mockDiscardDraft = vi.fn();
 
-jest.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({ search: '?mode=batch', state: null }),
 }), { virtual: true });
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), message: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() },
 }));
-jest.mock('../../components/AppLayout', () => ({ children }) => <div>{children}</div>);
-jest.mock('../../components/ConfirmDialog', () => ({ open, onConfirm, confirmText }) => open ? (
+vi.mock('../../components/AppLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
+vi.mock('../../components/ConfirmDialog', () => ({ default: ({ open, onConfirm, confirmText }) => open ? (
   <div role="alertdialog"><button type="button" onClick={onConfirm}>{confirmText}</button></div>
-) : null);
-jest.mock('../../contexts/AuthContext', () => ({
+) : null }));
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'admin-1', role: 'admin' } }),
 }));
-jest.mock('../../hooks/useAutoDraft');
-jest.mock('../../utils/api', () => ({
-  del: jest.fn(() => Promise.resolve()),
-  get: jest.fn((url) => Promise.resolve(url === '/stock/batch/next'
+vi.mock('../../hooks/useAutoDraft');
+vi.mock('../../utils/api', () => ({
+  del: vi.fn(() => Promise.resolve()),
+  get: vi.fn((url) => Promise.resolve(url === '/stock/batch/next'
     ? { batch_id: 'NJ-260817-01' }
     : { items: [] })),
-  getApiErrorMessage: jest.fn((_, fallback) => fallback),
-  post: jest.fn(),
-  put: jest.fn(),
+  getApiErrorMessage: vi.fn((_, fallback) => fallback),
+  post: vi.fn(),
+  put: vi.fn(),
 }));
-jest.mock('./StockImageField', () => () => <div data-testid="stock-image-field" />);
-jest.mock('./PiecesHuidSection', () => () => <div data-testid="pieces-huid-section" />);
-jest.mock('./HallmarkStatusSection', () => () => <div data-testid="hallmark-status-section" />);
-jest.mock('./useHuidCategories', () => () => ({
-  categories: [], loading: false, error: '', rememberCategories: jest.fn(),
-}));
+vi.mock('./StockImageField', () => ({ default: () => <div data-testid="stock-image-field" /> }));
+vi.mock('./PiecesHuidSection', () => ({ default: () => <div data-testid="pieces-huid-section" /> }));
+vi.mock('./HallmarkStatusSection', () => ({ default: () => <div data-testid="hallmark-status-section" /> }));
+vi.mock('./useHuidCategories', () => ({ default: () => ({
+  categories: [], loading: false, error: '', rememberCategories: vi.fn(),
+}) }));
 
 function draftControls(status = 'empty') {
   return {
-    clearDraft: jest.fn(),
+    clearDraft: vi.fn(),
     restoreStatus: status,
     restoreAvailableDraft: mockRestoreDraft,
     discardAvailableDraft: mockDiscardDraft,

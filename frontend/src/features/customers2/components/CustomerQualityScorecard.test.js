@@ -6,7 +6,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 let container;
 let root;
-const props = () => ({ facets: { all: 10, no_phone: 3 }, duplicateCount: 2, onMissingPhone: jest.fn(), onDuplicates: jest.fn() });
+const props = () => ({ facets: { all: 10, no_phone: 3 }, duplicateCount: 2, onMissingPhone: vi.fn(), onDuplicates: vi.fn() });
 const render = (values) => act(() => root.render(<CustomerQualityScorecard {...values} />));
 const button = (name) => [...container.querySelectorAll('button')].find((item) => item.textContent === name);
 

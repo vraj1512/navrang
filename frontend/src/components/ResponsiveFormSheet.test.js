@@ -61,7 +61,7 @@ describe('ResponsiveFormSheet', () => {
       root.render(
         <ResponsiveFormSheet
           title="Share customer gallery"
-          onClose={jest.fn()}
+          onClose={vi.fn()}
           footer={<button type="button">Create secure link</button>}
         >
           <input aria-label="Recipient name" />

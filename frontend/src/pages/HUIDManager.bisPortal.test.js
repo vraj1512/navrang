@@ -1,20 +1,20 @@
 /**
  * The BIS Portal (weight recovery) card is admin-only on HUID Manager.
  */
-jest.mock('../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  put: jest.fn(),
-  del: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => fallback),
+vi.mock('../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  del: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => fallback),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
 const mockAuth = { user: { role: 'admin', username: 'vraj' } };
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
-jest.mock('../contexts/SecondFirmContext', () => ({ useSecondFirm: () => ({ currentFirmId: 'NJ' }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
+vi.mock('../contexts/SecondFirmContext', () => ({ useSecondFirm: () => ({ currentFirmId: 'NJ' }) }));
 
 import React from 'react';
 import { act } from 'react';

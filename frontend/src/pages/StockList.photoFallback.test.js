@@ -6,20 +6,23 @@
  * still held a live photo of the same piece; the list now receives both and the
  * tile paints the first one that loads.
  */
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('lucide-react', () => new Proxy({}, { get: () => () => null }), { virtual: true });
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn() },
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }), { virtual: true });
+vi.mock('lucide-react', () => {
+  const Icon = () => null;
+  return { AlertTriangle: Icon, Barcode: Icon, Boxes: Icon, Calendar: Icon, CheckCircle2: Icon, ChevronLeft: Icon, ChevronRight: Icon, ClipboardCheck: Icon, Combine: Icon, Filter: Icon, ImageOff: Icon, Library: Icon, Link2: Icon, MapPin: Icon, Package: Icon, Pencil: Icon, Plus: Icon, Printer: Icon, RefreshCw: Icon, ScanLine: Icon, Search: Icon, Send: Icon, ShieldCheck: Icon, Tag: Icon, Tags: Icon, Trash2: Icon, Unlink: Icon, Weight: Icon, X: Icon };
+}, { virtual: true });
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }), { virtual: true });
-jest.mock('../utils/api', () => ({ get: jest.fn(), post: jest.fn(), del: jest.fn() }));
-jest.mock('../components/AppLayout', () => ({ children }) => children);
-jest.mock('../components/StockImageViewer', () => () => null);
+vi.mock('../utils/api', () => ({ get: vi.fn(), post: vi.fn(), del: vi.fn() }));
+vi.mock('../components/AppLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../components/StockImageViewer', () => ({ default: () => null }));
 const mockAuth = { user: { role: 'admin', username: 'vraj' }, hasModuleAccess: () => true };
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
-jest.mock('../contexts/SecondFirmContext', () => ({ useSecondFirm: () => ({ currentFirmId: 'NJ' }) }));
-jest.mock('../features/stock/stockBatchUtils', () => ({ getBatchList: () => [] }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
+vi.mock('../contexts/SecondFirmContext', () => ({ useSecondFirm: () => ({ currentFirmId: 'NJ' }) }));
+vi.mock('../features/stock/stockBatchUtils', () => ({ getBatchList: () => [] }));
 let mockImageEntries = [];
-jest.mock('../utils/stockImages', () => ({
+vi.mock('../utils/stockImages', () => ({
   getStockImageDisplayEntries: () => mockImageEntries,
 }));
 
@@ -46,7 +49,7 @@ const ITEM = {
 };
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mockImageEntries = [];
   get.mockImplementation((url) => {
     if (url.startsWith('/stock?')) {

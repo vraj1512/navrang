@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: "18"
+          node-version: "22"
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -79,13 +79,9 @@ jobs:
         env:
           REACT_APP_BACKEND_URL: http://localhost:8000
           CI: "true"
-        run: npx craco test --watchAll=false --ci
+        run: npx vitest run
 
       - name: Build (compile gate)
         env:
           REACT_APP_BACKEND_URL: https://api.nj.zexus.co
-          # CI=false so pre-existing eslint warnings don't fail the compile gate;
-          # Docker prod build also runs without CI=true.
-          CI: "false"
-          GENERATE_SOURCEMAP: "false"
         run: npm run build

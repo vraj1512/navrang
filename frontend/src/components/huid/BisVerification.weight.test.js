@@ -4,13 +4,13 @@
  * and a green "Weight matches" tick appears only when a local weight is known
  * and BIS did not flag a weight mismatch.
  */
-jest.mock('../../utils/api', () => ({
-  get: jest.fn(),
-  post: jest.fn(),
-  getApiErrorMessage: jest.fn((error, fallback) => fallback),
+vi.mock('../../utils/api', () => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  getApiErrorMessage: vi.fn((error, fallback) => fallback),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
 import React from 'react';
@@ -60,7 +60,7 @@ describe('BisDetailModal weight provenance', () => {
 
   async function renderModal(props) {
     await act(async () => {
-      root.render(<BisDetailModal huid="ABC123" onClose={jest.fn()} {...props} />);
+      root.render(<BisDetailModal huid="ABC123" onClose={vi.fn()} {...props} />);
     });
   }
 

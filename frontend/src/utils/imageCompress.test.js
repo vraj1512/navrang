@@ -14,9 +14,9 @@ import {
   isCompressibleImage,
 } from './imageCompress';
 
-jest.mock('browser-image-compression', () => ({
+vi.mock('browser-image-compression', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: vi.fn(),
 }));
 
 const makeFile = (name, type, bytes) =>

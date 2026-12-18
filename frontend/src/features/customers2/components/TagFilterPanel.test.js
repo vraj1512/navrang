@@ -14,7 +14,7 @@ const entries = [
   ...Array.from({ length: 9 }, (_, index) => ({ tag: `tag-${index + 1}`, count: 1 })),
 ];
 
-const render = (props = {}) => act(() => root.render(<TagFilterPanel entries={entries} onTag={jest.fn()} {...props} />));
+const render = (props = {}) => act(() => root.render(<TagFilterPanel entries={entries} onTag={vi.fn()} {...props} />));
 const input = () => container.querySelector('input[aria-label="Search manual tags"]');
 const buttons = () => [...container.querySelectorAll('button')];
 const labelOf = (button) => (button.querySelector('span')?.textContent || button.textContent).trim();
@@ -49,7 +49,7 @@ test('filters the list as the user types and reports the match count', () => {
 });
 
 test('Enter applies the only match and Escape clears the query', () => {
-  const onTag = jest.fn();
+  const onTag = vi.fn();
   render({ onTag });
   type('nr');
   act(() => {
@@ -65,7 +65,7 @@ test('Enter applies the only match and Escape clears the query', () => {
 });
 
 test('clicking the active tag clears the filter', () => {
-  const onTag = jest.fn();
+  const onTag = vi.fn();
   render({ onTag, activeTag: 'nri' });
   act(() => buttonByText('Nri').click());
   expect(onTag).toHaveBeenCalledWith('');

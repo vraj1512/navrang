@@ -4,6 +4,11 @@
 > backend `1503 passed, 16 skipped` (1519 collected), frontend all suites pass, and the
 > production build passes. CI now runs the frontend suite as well as the backend suite. The
 > 2026-09-29 baseline is kept below as historical context.
+>
+> **Status update, 2026-12-18:** the frontend no longer uses CRA/craco. It builds with Vite 7 and
+> tests with Vitest (`npx vitest run`), same counts as the last CRA run: 71 files / 579 tests.
+> Commands in this file are updated; older `craco` references in dated sections are history.
+> See `docs/_verify/cra-to-vite-2026-12-18.md` for the parity evidence.
 
 Measured on **2026-09-29** at commit **f9e02bb2**, clean tree. Numbers are measured, not estimated.
 
@@ -12,7 +17,7 @@ Measured on **2026-09-29** at commit **f9e02bb2**, clean tree. Numbers are measu
 | Change area | Minimum |
 |---|---|
 | Backend | `cd backend && ../.venv311/bin/python -m pytest -q` (full suite, ~7.5s) |
-| Frontend | `cd frontend && CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx craco test --watchAll=false --ci` (~3s) |
+| Frontend | `cd frontend && CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx vitest run` (~10s) |
 | Billing / HUID | Both suites, plus the focused files below |
 
 Focused billing/HUID run (~1.4s):
@@ -25,7 +30,7 @@ cd backend && ../.venv311/bin/python -m pytest -q \
   tests/test_stock_huid_models.py \
   tests/test_billing_rate_splits.py
 
-cd frontend && CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx craco test --watchAll=false --ci \
+cd frontend && CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx vitest run \
   src/features/stock/HuidManagerPicker.test.js \
   src/features/stock/PiecesHuidSection.test.js \
   src/components/billing/InvoiceSplitModal.test.js
@@ -54,8 +59,8 @@ Tests:       2 failed, 152 passed, 154 total
 Time:        2.773 s
 ```
 
-`package.json` only defines `"test": "craco test"`, which enters interactive watch mode. A
-non-interactive run needs `--watchAll=false --ci` or `CI=true`.
+`package.json` defines `"test": "vitest"`, which enters interactive watch mode. A
+non-interactive (CI) run needs `npx vitest run` (or `CI=true npm test`).
 
 **`REACT_APP_BACKEND_URL` is mandatory.** Without it, `src/utils/api.js:18` throws at import time
 and two extra suites hard-fail, giving 4 failed suites / 150 tests instead of 2 / 154.
@@ -71,7 +76,7 @@ and two extra suites hard-fail, giving 4 failed suites / 150 tests instead of 2 
 So a green CI does **not** mean the tests pass, and frontend test rot is completely invisible.
 
 Two things worth fixing, in this order:
-1. Add a frontend test step: `CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx craco test --watchAll=false --ci`.
+1. Add a frontend test step: `CI=true REACT_APP_BACKEND_URL=http://localhost:8000 npx vitest run`.
 2. Burn down the 37 failures (below), then make CI fail on a red tree.
 
 ## The 37 pre-existing failures

@@ -4,9 +4,9 @@ import { post } from '../../utils/api';
 import InvoiceSplitModal from './InvoiceSplitModal';
 
 
-jest.mock('../../utils/api', () => ({ post: jest.fn() }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+vi.mock('../../utils/api', () => ({ post: vi.fn() }));
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }), { virtual: true });
 
 
@@ -27,7 +27,7 @@ describe('InvoiceSplitModal', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     post.mockResolvedValue({
       data: {
         source_invoice: { invoice_number: '82' },
@@ -61,7 +61,7 @@ describe('InvoiceSplitModal', () => {
     };
 
     await act(async () => {
-      root.render(<InvoiceSplitModal invoice={invoice} onClose={jest.fn()} onSplit={jest.fn()} />);
+      root.render(<InvoiceSplitModal invoice={invoice} onClose={vi.fn()} onSplit={vi.fn()} />);
       await Promise.resolve();
     });
 

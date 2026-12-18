@@ -7,13 +7,13 @@
  * the WhatsApp message text with no photo. These tests pin the fix: the bytes are
  * fetched during mount, and clicking Send shares the file without fetching again.
  */
-jest.mock('../../utils/api', () => ({
+vi.mock('../../utils/api', () => ({
   __esModule: true,
-  default: { post: jest.fn() },
-  get: jest.fn(),
+  default: { post: vi.fn() },
+  get: vi.fn(),
 }));
-jest.mock('sonner', () => ({
-  toast: { error: jest.fn(), success: jest.fn(), message: jest.fn(), info: jest.fn() },
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), info: vi.fn() },
 }));
 
 import React from 'react';
@@ -40,7 +40,7 @@ let fetchMock;
 let shareMock;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   get.mockResolvedValue({
     data: {
       invoice_id: 'inv-1',
@@ -54,13 +54,13 @@ beforeEach(() => {
   });
   apiClient.post.mockResolvedValue({ data: { sent_at: '2026-10-26T10:00:00Z' } });
 
-  fetchMock = jest.fn().mockResolvedValue({
+  fetchMock = vi.fn().mockResolvedValue({
     ok: true,
     blob: async () => new Blob(['jpeg-bytes'], { type: 'image/jpeg' }),
   });
   global.fetch = fetchMock;
 
-  shareMock = jest.fn().mockResolvedValue(undefined);
+  shareMock = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
   Object.defineProperty(navigator, 'share', { value: shareMock, configurable: true });
 });
@@ -117,7 +117,7 @@ test('a card without a photo still opens the chat with the message', async () =>
       items: [{ ...CARD, image_url: null }],
     },
   });
-  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
   const { root } = await render();
 
   expect(fetchMock).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ test('an untracked bill fetches nothing until the operator asks to send', async 
 
 test('a photo that failed to load is handed over instead of being denied', async () => {
   fetchMock.mockRejectedValue(new Error('network'));
-  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
   const { root } = await render();
 
   await act(async () => {
