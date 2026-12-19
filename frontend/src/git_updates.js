@@ -2944,7 +2944,10 @@ const GIT_UPDATES = [
     {type:"infra",title:"feat(backend): add p95 per-route latency middleware with 5-minute rollups and admin latency endpoint",commit:"13ec01d8"},
     {type:"infra",title:"refactor(backend): replace deprecated Pydantic v1 .dict() calls with .model_dump()",commit:"de560d13"},
     {type:"fix",title:"fix(angeltrade): make trade history idempotent across re-delivered fills",commit:"8a2997e8"},
-    {type:"fix",title:"fix(angeltrade): retry malformed AI review JSON and fail closed",commit:"d4cbe1e5"}
+    {type:"fix",title:"fix(angeltrade): retry malformed AI review JSON and fail closed",commit:"d4cbe1e5"},
+  ]},
+  {date:"2026-12-19",updates:[
+    {type:"fix",title:"fix(angeltrade): migrate legacy fill identities in place",commit:"7366ce68"}
   ]},
 ];
 export default GIT_UPDATES;

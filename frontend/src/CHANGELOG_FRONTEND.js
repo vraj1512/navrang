@@ -1374,7 +1374,7 @@ const CHANGELOG = [
       {
         emoji: '📈',
         what: 'Steadier trade history and AI reviews',
-        eli5: 'Re-delivered broker fills now resolve to the same trade instead of counting twice, and a malformed AI review response is retried rather than leaving an incomplete review.',
+        eli5: 'Re-delivered broker fills now resolve to the same trade instead of counting twice, existing history is updated in place on the first sync, and a malformed AI review response is retried rather than leaving an incomplete review.',
       },
     ],
   },
