@@ -205,6 +205,36 @@ def test_fill_identity_canonical_for_numeric_values(env):
     assert doc["orderid"] == "o1"
 
 
+def test_fill_upgrade_updates_legacy_string_identity_in_place(env):
+    legacy = {"_id": "legacy-string", "account_id": "acc1", "orderid": "o1",
+              "filltime": "2026-11-24T10:15:00+05:30", "fillsize": "10",
+              "fillprice": "2485.00", "first_seen_epoch": 111.0}
+    env.trades.docs[legacy["_id"]] = dict(legacy)
+    fill = {"orderid": "o1", "filltime": "2026-11-24T10:15:00+05:30",
+            "fillsize": "10", "fillprice": "2485.00", "transactiontype": "BUY"}
+    run(hist.record_trades("acc1", "V12345", "Vraj", [fill]))
+    assert len(env.trades.docs) == 1
+    doc = env.trades.docs["legacy-string"]
+    assert doc["fillsize"] == "10"
+    assert doc["fillprice"] == "2485"
+    assert doc["first_seen_epoch"] == 111.0
+
+
+def test_fill_upgrade_updates_legacy_numeric_identity_in_place(env):
+    legacy = {"_id": "legacy-numeric", "account_id": "acc1", "orderid": "o2",
+              "filltime": "2026-11-24T10:16:00+05:30", "fillsize": 10,
+              "fillprice": 2485.5, "first_seen_epoch": 222.0}
+    env.trades.docs[legacy["_id"]] = dict(legacy)
+    fill = {"orderid": "o2", "filltime": "2026-11-24T10:16:00+05:30",
+            "fillsize": 10, "fillprice": 2485.5, "transactiontype": "BUY"}
+    run(hist.record_trades("acc1", "V12345", "Vraj", [fill]))
+    assert len(env.trades.docs) == 1
+    doc = env.trades.docs["legacy-numeric"]
+    assert doc["fillsize"] == "10"
+    assert doc["fillprice"] == "2485.5"
+    assert doc["first_seen_epoch"] == 222.0
+
+
 class RacingTradesCollection(FakeCollection):
     """Simulates a concurrent writer winning the upsert insert race once."""
 

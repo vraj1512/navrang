@@ -97,6 +97,29 @@ def _fill_number_str(value) -> str:
     return format(dec.normalize(), "f")
 
 
+def _legacy_fill_keys(account_id: str, fill: dict, key: dict) -> list:
+    """Queries for fill rows written before identity canonicalization.
+
+    Older rows kept the broker's raw fillsize/fillprice/filltime values while
+    the upsert filter used their string forms. Match those shapes once so the
+    first run after upgrade updates the existing row instead of inserting a
+    duplicate beside it.
+    """
+    combinations = [{"account_id": account_id}]
+    for field in ("orderid", "filltime", "fillsize", "fillprice"):
+        raw = fill.get(field)
+        choices = [key[field]]
+        for candidate in (raw, "" if raw is None else str(raw)):
+            if candidate not in choices:
+                choices.append(candidate)
+        combinations = [
+            {**base, field: candidate}
+            for base in combinations
+            for candidate in choices
+        ]
+    return [query for query in combinations if query != key]
+
+
 def _position_avgs(p: dict) -> tuple:
     # Lazy import: angel_one_service imports this module inside functions.
     from app.services.angel_one_service import position_avgs
@@ -232,6 +255,30 @@ async def record_trades(account_id: str, client_code: str, label: str,
                 "fill_epoch": _epoch(fill.get("filltime")),
                 "last_seen_epoch": now,
             }
+            legacy_match = None
+            for legacy_query in _legacy_fill_keys(account_id, fill, key):
+                legacy_match = await col.find_one(legacy_query)
+                if legacy_match is not None:
+                    break
+            if legacy_match is not None:
+                try:
+                    await col.update_one(
+                        {"_id": legacy_match["_id"]}, {"$set": doc})
+                except DuplicateKeyError:
+                    # A canonical row already won; refresh it without
+                    # deleting either historical row.
+                    try:
+                        await col.update_one(key, {"$set": doc}, upsert=False)
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning(
+                            "[AngelTrade] legacy fill migration failed: %s", exc)
+                        continue
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "[AngelTrade] legacy fill migration failed: %s", exc)
+                    continue
+                written += 1
+                continue
             try:
                 await col.update_one(
                     key,
