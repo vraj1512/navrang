@@ -133,17 +133,21 @@ async def trigger_reindex(
 @router.post("/index-doc")
 async def index_single_doc(
     body: IndexDocRequest,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """
     Index a single document. Used internally after finalize/update operations.
     Upserts — safe to call multiple times.
     """
+    # Same rule as /ask: the middleware only sees the query string, so a body
+    # firm_id must clear verify_firm_access itself before touching IE1 data.
+    firm_id = verify_firm_access((body.firm_id or "NJ").strip(), request)
     ok = await rag_service.index_document(
         collection=body.collection,
         doc_id=body.doc_id,
         doc=body.doc,
-        firm_id=body.firm_id or "NJ",
+        firm_id=firm_id,
     )
     if not ok:
         raise HTTPException(400, f"Could not index document from collection '{body.collection}'")
