@@ -713,7 +713,7 @@ async def advance_receipt_pdf(
     current_user: dict = Depends(require_customer_finance_access),
 ):
     """Generate a simple A5 receipt PDF for an advance payment"""
-    firm_id = request.query_params.get("firm_id", "NJ")
+    firm_id = verify_firm_access((request.query_params.get("firm_id", "NJ") or "NJ").strip(), request)
     if firm_id and firm_id != "NJ":
         firm_filter: dict = {"firm_id": firm_id}
     else:
