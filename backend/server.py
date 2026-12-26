@@ -207,7 +207,10 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         # Only inspect requests that explicitly ask for IE1 data. BOTH (the
         # combined NJ+IE1 view) reads IE1 data too, so it needs the same token.
-        firm_id = request.query_params.get("firm_id", "NJ")
+        # Strip first: several routes normalise firm_id with str.strip(), and a
+        # padded value (?firm_id=%20IE1) would otherwise reach the handler
+        # without ever clearing this gate.
+        firm_id = (request.query_params.get("firm_id", "NJ") or "NJ").strip()
         if firm_id in ("IE1", "BOTH"):
             path = request.url.path
             if not any(path.startswith(p) for p in self.EXEMPT_PREFIXES):

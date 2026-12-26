@@ -855,8 +855,11 @@ async def permanently_delete_advance(
         raise HTTPException(status_code=404, detail="Advance not found")
 
     # Firm check mirrors single-read security (only for non-NJ records).
+    # Route the requested firm through verify_firm_access: a padded value such as
+    # ?firm_id=%20IE1 used to slip past the middleware gate and still match the
+    # IE1 record after the strip below.
     advance_firm = advance.get("firm_id") or "NJ"
-    requested_firm = (firm_id or "NJ").strip()
+    requested_firm = verify_firm_access((firm_id or "NJ").strip(), request)
     if advance_firm != "NJ" and requested_firm != advance_firm:
         raise HTTPException(status_code=404, detail="Advance not found")
 
