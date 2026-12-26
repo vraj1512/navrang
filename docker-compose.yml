@@ -10,7 +10,7 @@ volumes:
 
 services:
   mongodb:
-    image: mongo:8.0
+    image: mongo:8.3
     container_name: nj-mongodb
     restart: always
     # SECURITY FIX: No host port mapping. Access is via the internal Docker network only.
