@@ -15,7 +15,7 @@ black==25.9.0
 boto3==1.40.39
 Pillow==13.0.0
 botocore==1.40.39
-cbor2==5.8.0
+cbor2==5.9.0
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.4.3
