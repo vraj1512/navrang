@@ -96,7 +96,7 @@ PyJWT==2.15.1
 pymongo==4.20.1
 pyOpenSSL==26.4.0
 pyparsing==3.3.1
-pytest==8.4.2
+pytest==9.0.3
 # Async tests (geofence, customers directory) use @pytest.mark.asyncio; without
 # this plugin they fail with 'async def functions are not natively supported'.
 pytest-asyncio==1.4.0
