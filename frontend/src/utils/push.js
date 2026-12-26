@@ -25,6 +25,15 @@ export function pushSupported() {
   );
 }
 
+function sameKey(a, b) {
+  if (!a || !b) return false;
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  if (x.length !== y.length) return false;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
+}
+
 /**
  * Ensure this device is subscribed to push.
  * @param {{requestPermission?: boolean}} opts
@@ -52,11 +61,28 @@ export async function ensurePushSubscription({ requestPermission = false } = {})
 
   const reg = await navigator.serviceWorker.ready;
 
+  const serverKey = urlBase64ToUint8Array(publicKey);
   let sub = await reg.pushManager.getSubscription();
+  // A browser subscription is bound to the VAPID key it was created with. After
+  // the server key is rotated an old subscription can never be delivered to, so
+  // drop it and subscribe again under the current key.
+  if (sub && !sameKey(sub.options && sub.options.applicationServerKey, serverKey)) {
+    try {
+      await apiClient.post('/push/unsubscribe', { endpoint: sub.endpoint });
+    } catch {
+      /* best effort; the row is pruned server-side anyway */
+    }
+    try {
+      await sub.unsubscribe();
+    } catch {
+      /* ignore */
+    }
+    sub = null;
+  }
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
+      applicationServerKey: serverKey,
     });
   }
 
