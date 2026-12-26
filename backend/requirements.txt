@@ -83,7 +83,7 @@ platformdirs==4.4.0
 pluggy==1.6.0
 propcache==0.4.1
 proto-plus==1.27.0
-protobuf==4.25.8
+protobuf==5.29.6
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycodestyle==2.14.0
