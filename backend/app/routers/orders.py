@@ -365,7 +365,7 @@ async def create_order(
     This prevents "ghost data" where payment exists but order is missing.
     """
     # 🔒 P0 FIX: Wrap ALL database operations in a transaction
-    async with database.client.start_session() as session:
+    async with await database.client.start_session() as session:
         async with session.start_transaction():
             try:
                 # Generate order number (atomic counter - already thread-safe)
